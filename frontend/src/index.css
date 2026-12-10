@@ -3,24 +3,68 @@
 @tailwind utilities;
 
 @layer base {
-  body { @apply bg-ground text-ink font-sans antialiased; }
-  :focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
-  textarea, input { @apply font-sans; }
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-[#0A0C10] text-[#F8FAFC] font-sans antialiased selection:bg-[#FF5500]/30 selection:text-[#F8FAFC];
+  }
+  :focus-visible {
+    outline: 2px solid #FF5500;
+    outline-offset: 2px;
+  }
+  textarea,
+  input,
+  select {
+    @apply font-sans;
+  }
 }
 
 @layer components {
-  /* Markup on the client's message. Underline style differs by status so color is never the only cue. */
-  .mark { @apply cursor-pointer rounded-[2px] px-[1px] text-inherit; font: inherit; }
-  .mark-confirmed { background: #D9F0EC; text-decoration: underline solid #0F766E 2px; text-underline-offset: 4px; }
-  .mark-unclear { background: #FDECC8; text-decoration: underline wavy #B45309; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
-  .mark-active { box-shadow: 0 0 0 2px #14213D; background-color: #fff3bf; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-primary { @apply bg-ink text-white hover:bg-[#223158]; }
-  .btn-quiet { @apply border border-rule bg-white text-ink hover:bg-[#E8EDF2]; }
-  .field { @apply w-full resize-none rounded-md border border-rule bg-white px-3 py-2 text-[15px] leading-6 text-ink placeholder:text-soft/70; }
+  /* Inline verbatim quote highlights on dark canvas */
+  .mark {
+    @apply cursor-pointer rounded-[3px] px-1 py-0.5 text-inherit transition-colors duration-150;
+    font: inherit;
+  }
+  .mark-confirmed {
+    background: rgba(16, 185, 129, 0.14);
+    text-decoration: underline solid #10B981 1.5px;
+    text-underline-offset: 4px;
+  }
+  .mark-unclear {
+    background: rgba(217, 119, 6, 0.16);
+    text-decoration: underline wavy #D97706 1.5px;
+    text-underline-offset: 4px;
+  }
+  .mark-active {
+    box-shadow: 0 0 0 1.5px #FF5500;
+    background: rgba(255, 85, 0, 0.22);
+  }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .flash { animation: flash 1.4s ease-out; }
-  @keyframes flash { 0% { background-color: #fff3bf; } 100% { background-color: transparent; } }
+/* Subtle industrial dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0A0C10;
+}
+::-webkit-scrollbar-thumb {
+  background: #242A35;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #373E4D;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
