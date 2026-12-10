@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/app.js';
 import { fallbackExtract } from '../src/extractors/fallback.js';
-import vercelHandler from '../../api/index.js';
+import vercelApp from '../src/vercel.js';
 
 const extract = async (t) => ({ items: fallbackExtract(t), mode: 'fallback', provider: 'rules', model: null, warnings: [] });
 let server, base;
@@ -59,8 +59,8 @@ test('staticDir serves frontend SPA while preserving /api 404 JSON', async () =>
   }
 });
 
-test('vercel serverless handler serves /api/health and /api/analyze with proxy headers', async () => {
-  const srv = createServer((req, res) => vercelHandler(req, res)).listen(0);
+test('vercel express entrypoint serves /api/health and /api/analyze with proxy headers', async () => {
+  const srv = createServer(vercelApp).listen(0);
   const url = `http://127.0.0.1:${srv.address().port}`;
   try {
     const h = await fetch(url + '/api/health', { headers: { 'x-forwarded-for': '203.0.113.1' } });

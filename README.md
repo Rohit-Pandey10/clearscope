@@ -27,12 +27,12 @@ npm run dev             # frontend on :5173 (proxies /api) + backend on :8080
 
 ## Deploying on Vercel
 
-### Option 1: Single full-stack Vercel project (recommended)
-Import the repo root (`.`) into Vercel — `vercel.json` builds `frontend/dist`, serves the SPA, and routes `/api/*` to the Express serverless handler in `api/index.js`.
+### Option 1: Single multi-service Vercel project (recommended)
+Import the repo root (`.`) into Vercel with **Application Preset: Services** — [vercel.json](vercel.json) configures both `frontend` (Vite) and `backend` (Express via `backend/src/vercel.js`) in one project, routing `/api/*` to `backend` and `/*` to `frontend`.
 
 Add optional environment variables in Vercel Project Settings:
 - `GROQ_API_KEY` / `GEMINI_API_KEY` (works in rule-based mode even without keys)
 - `MONGODB_URI` (optional, enables saving/loading drafts)
 
 ### Option 2: Frontend-only on Vercel + separate backend
-Set Vercel's **Root Directory** to `frontend` (`frontend/vercel.json` handles SPA rewrites) and set `VITE_API_URL` to your backend URL (with `CORS_ORIGIN` set on the backend).
+Set Vercel's **Root Directory** to `frontend` and set `VITE_API_URL` to your backend URL (with `CORS_ORIGIN` set on the backend).
