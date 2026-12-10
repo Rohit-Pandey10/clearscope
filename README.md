@@ -24,3 +24,15 @@ npm run dev             # frontend on :5173 (proxies /api) + backend on :8080
 - `npm run eval` — run the offline rule-mode evaluation (`backend/eval/report-rules.md`)
 - `npm run eval:llm` — run Groq/Gemini + plain-chatbot baseline evaluation (`GROQ_API_KEY` or `GEMINI_API_KEY` required)
 - `npm run fixtures` — regenerate `backend/fixtures/*.json`
+
+## Deploying on Vercel
+
+### Option 1: Single full-stack Vercel project (recommended)
+Import the repo root (`.`) into Vercel — `vercel.json` builds `frontend/dist`, serves the SPA, and routes `/api/*` to the Express serverless handler in `api/index.js`.
+
+Add optional environment variables in Vercel Project Settings:
+- `GROQ_API_KEY` / `GEMINI_API_KEY` (works in rule-based mode even without keys)
+- `MONGODB_URI` (optional, enables saving/loading drafts)
+
+### Option 2: Frontend-only on Vercel + separate backend
+Set Vercel's **Root Directory** to `frontend` (`frontend/vercel.json` handles SPA rewrites) and set `VITE_API_URL` to your backend URL (with `CORS_ORIGIN` set on the backend).

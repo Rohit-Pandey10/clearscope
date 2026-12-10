@@ -1,0 +1,5 @@
+backend/eval
+backend/test
+backend/fixtures
+frontend/src/test
+.DS_Store

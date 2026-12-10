@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from '../src/app.js';
 import { fallbackExtract } from '../src/extractors/fallback.js';
+import vercelHandler from '../../api/index.js';
 
 const extract = async (t) => ({ items: fallbackExtract(t), mode: 'fallback', provider: 'rules', model: null, warnings: [] });
 let server, base;
@@ -54,5 +56,26 @@ test('staticDir serves frontend SPA while preserving /api 404 JSON', async () =>
   } finally {
     staticServer.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('vercel serverless handler serves /api/health and /api/analyze with proxy headers', async () => {
+  const srv = createServer((req, res) => vercelHandler(req, res)).listen(0);
+  const url = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const h = await fetch(url + '/api/health', { headers: { 'x-forwarded-for': '203.0.113.1' } });
+    assert.equal(h.status, 200);
+    assert.equal((await h.json()).ok, true);
+
+    const a = await fetch(url + '/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.1' },
+      body: JSON.stringify({ text: 'Build a modern website quickly.' }),
+    });
+    assert.equal(a.status, 200);
+    const body = await a.json();
+    assert.ok(body.items.length > 0 && body.questions.length > 0);
+  } finally {
+    srv.close();
   }
 });
