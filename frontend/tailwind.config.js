@@ -5,20 +5,26 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#0A0C10',
-        surface: '#14171E',
-        stroke: '#242A35',
-        'stroke-hover': '#373E4D',
+        canvas: '#0B0D10',
+        surface: '#111418',
+        elevated: '#161A20',
+        subtle: '#22262E',
+        strong: '#323844',
         accent: {
-          DEFAULT: '#FF5500',
-          hover: '#E04B00',
+          DEFAULT: '#F97316',
+          hover: '#EA580C',
         },
-        warn: '#D97706',
-        ok: '#10B981',
       },
       fontFamily: {
-        sans: ['"Inter"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+        sans: ['"IBM Plex Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
+      borderRadius: {
+        sm: '2px',
+        DEFAULT: '4px',
+        md: '4px',
+        lg: '4px',
+        xl: '4px',
       },
     },
   },

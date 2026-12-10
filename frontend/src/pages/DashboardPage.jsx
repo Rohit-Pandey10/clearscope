@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, FileCode2, MessageSquareMore, Radar, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
-import { ClarityRing } from '../components/ui/ClarityRing.jsx';
 import { Progress } from '../components/ui/Progress.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 
@@ -17,8 +16,8 @@ export default function DashboardPage() {
     <div className="mx-auto max-w-7xl space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]">Workspace Overview</h1>
-          <p className="mt-1 text-xs text-[#94A3B8]">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">Workspace Overview</h1>
+          <p className="mt-1 font-mono text-xs text-[#6B7280]">
             Projects / {activeProject.slug} / Dashboard
           </p>
         </div>
@@ -30,92 +29,68 @@ export default function DashboardPage() {
         </Link>
       </div>
 
-      {/* Top KPI Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-5 flex items-center justify-between gap-3">
-            <div>
-              <div className="text-xs text-[#94A3B8]">Scope Clarity</div>
-              <div className="mt-1 text-2xl font-bold text-[#F8FAFC] tabular-nums">{metrics.clarityPct}%</div>
-              <div className="mt-1 text-xs text-[#10B981] tabular-nums">+{metrics.clarityDelta}% vs initial draft</div>
-            </div>
-            <ClarityRing value={metrics.clarityPct} size={52} strokeWidth={5} />
-          </CardContent>
-        </Card>
+      {/* Unified Divided KPI Strip */}
+      <div className="rounded-[4px] border border-[#22262E] bg-[#111418] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#22262E]">
+        <div className="p-5">
+          <div className="section-header">01 // SCOPE CLARITY</div>
+          <div className="mt-2 text-[32px] leading-none font-semibold text-[#F3F4F6] tabular-nums">
+            {metrics.clarityPct}%
+          </div>
+          <div className="mt-2 font-mono text-xs text-[#6B7280]">
+            DELTA: +{metrics.clarityDelta}% FROM INITIAL
+          </div>
+        </div>
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="text-xs text-[#94A3B8]">Clarifying Questions</div>
-            <div className="mt-1 text-2xl font-bold text-[#F8FAFC] tabular-nums">{questions.length} Active</div>
-            <div className="mt-1 text-xs text-[#94A3B8] tabular-nums">
-              {metrics.pendingAmbiguities} pending resolution
-            </div>
-          </CardContent>
-        </Card>
+        <div className="p-5">
+          <div className="section-header">02 // QUESTIONS</div>
+          <div className="mt-2 text-[32px] leading-none font-semibold text-[#F3F4F6] tabular-nums">
+            {questions.length}
+          </div>
+          <div className="mt-2 font-mono text-xs text-[#6B7280]">
+            {metrics.pendingAmbiguities} PENDING RESOLUTION
+          </div>
+        </div>
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="text-xs text-[#94A3B8]">Open Scope Gaps</div>
-            <div className="mt-1 text-2xl font-bold text-[#F8FAFC] tabular-nums">{metrics.openGapsCount} Gaps</div>
-            <div className="mt-1 text-xs text-[#FF5500] tabular-nums">
-              {metrics.highCount} High • {metrics.medCount} Medium
-            </div>
-          </CardContent>
-        </Card>
+        <div className="p-5">
+          <div className="section-header">03 // OPEN GAPS</div>
+          <div className="mt-2 text-[32px] leading-none font-semibold text-[#F3F4F6] tabular-nums">
+            {metrics.openGapsCount}
+          </div>
+          <div className="mt-2 font-mono text-xs text-[#6B7280]">
+            {metrics.highCount} HIGH · {metrics.medCount} MED
+          </div>
+        </div>
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="text-xs text-[#94A3B8]">Deliverable Tasks</div>
-            <div className="mt-1 text-2xl font-bold text-[#F8FAFC] tabular-nums">
-              {doneTasks} / {totalTasks}
-            </div>
-            <div className="mt-2">
-              <Progress value={Math.round((doneTasks / Math.max(1, totalTasks)) * 100)} />
-            </div>
-          </CardContent>
-        </Card>
+        <div className="p-5">
+          <div className="section-header">04 // DELIVERABLE TASKS</div>
+          <div className="mt-2 text-[32px] leading-none font-semibold text-[#F3F4F6] tabular-nums">
+            {doneTasks}/{totalTasks}
+          </div>
+          <div className="mt-3">
+            <Progress value={Math.round((doneTasks / Math.max(1, totalTasks)) * 100)} />
+          </div>
+        </div>
       </div>
 
-      {/* Quick Workflow Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Link
-          to="/intake"
-          className="rounded-lg border border-[#242A35] bg-[#14171E] p-5 transition-colors hover:border-[#373E4D]"
-        >
-          <div className="flex items-center justify-between">
-            <SlidersHorizontal className="h-4 w-4 text-[#FF5500]" />
-            <span className="text-xs font-medium text-[#94A3B8]">01</span>
-          </div>
-          <h2 className="mt-3 text-sm font-semibold text-[#F8FAFC]">Requirement Intake</h2>
-          <p className="mt-1 text-xs text-[#94A3B8]">
+      {/* Quick Workflow Links */}
+      <div className="rounded-[4px] border border-[#22262E] bg-[#111418] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#22262E]">
+        <Link to="/intake" className="p-5 transition-colors hover:bg-[#161A20]">
+          <div className="section-header">01 // REQUIREMENT INTAKE</div>
+          <p className="mt-2 text-xs text-[#9CA3AF] leading-relaxed">
             Paste raw client messages, run verbatim quote extraction, and answer Socratic questions.
           </p>
         </Link>
 
-        <Link
-          to="/gap-radar"
-          className="rounded-lg border border-[#242A35] bg-[#14171E] p-5 transition-colors hover:border-[#373E4D]"
-        >
-          <div className="flex items-center justify-between">
-            <Radar className="h-4 w-4 text-[#D97706]" />
-            <span className="text-xs font-medium text-[#94A3B8]">02</span>
-          </div>
-          <h2 className="mt-3 text-sm font-semibold text-[#F8FAFC]">Scope Gap Radar</h2>
-          <p className="mt-1 text-xs text-[#94A3B8]">
+        <Link to="/gap-radar" className="p-5 transition-colors hover:bg-[#161A20]">
+          <div className="section-header">02 // SCOPE GAP RADAR</div>
+          <p className="mt-2 text-xs text-[#9CA3AF] leading-relaxed">
             Inspect security, caching, and integration risks across the 5-axis completeness matrix.
           </p>
         </Link>
 
-        <Link
-          to="/deliverables"
-          className="rounded-lg border border-[#242A35] bg-[#14171E] p-5 transition-colors hover:border-[#373E4D]"
-        >
-          <div className="flex items-center justify-between">
-            <FileCode2 className="h-4 w-4 text-[#10B981]" />
-            <span className="text-xs font-medium text-[#94A3B8]">03</span>
-          </div>
-          <h2 className="mt-3 text-sm font-semibold text-[#F8FAFC]">Deliverable Forge</h2>
-          <p className="mt-1 text-xs text-[#94A3B8]">
+        <Link to="/deliverables" className="p-5 transition-colors hover:bg-[#161A20]">
+          <div className="section-header">03 // DELIVERABLE FORGE</div>
+          <p className="mt-2 text-xs text-[#9CA3AF] leading-relaxed">
             Export clearscope_project_spec.md, milestones, and GitHub Issues payloads.
           </p>
         </Link>
@@ -124,11 +99,10 @@ export default function DashboardPage() {
       {/* Active Projects & Engine Status */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <Card className="lg:col-span-2">
-          <CardHeader className="border-b border-[#242A35] pb-3">
-            <CardTitle>Active Scoped Projects</CardTitle>
-            <MessageSquareMore className="h-4 w-4 text-[#94A3B8]" />
+          <CardHeader>
+            <CardTitle>01 // ACTIVE SCOPED PROJECTS</CardTitle>
           </CardHeader>
-          <CardContent className="pt-4 space-y-2.5">
+          <div className="divide-y divide-[#22262E]">
             {projects.map((p) => {
               const isCurrent = p.id === activeProject.id;
               return (
@@ -136,49 +110,44 @@ export default function DashboardPage() {
                   key={p.id}
                   type="button"
                   onClick={() => setActiveProjectId(p.id)}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#242A35] bg-[#0A0C10] px-4 py-3 text-left transition-colors hover:border-[#373E4D]"
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#161A20]"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-[#F8FAFC]">{p.name}</div>
-                    <div className="mt-0.5 truncate text-xs text-[#94A3B8]">
-                      {p.slug} • {p.repo}
+                    <div className="text-sm font-medium text-[#F3F4F6]">{p.name}</div>
+                    <div className="mt-0.5 truncate font-mono text-xs text-[#6B7280]">
+                      {p.slug} · {p.repo}
                     </div>
                   </div>
-                  <span
-                    className={`shrink-0 text-xs font-medium ${
-                      isCurrent ? 'text-[#FF5500]' : 'text-[#94A3B8]'
-                    }`}
-                  >
-                    {isCurrent ? 'Active' : 'Switch'}
+                  <span className="shrink-0 font-mono text-xs text-[#9CA3AF]">
+                    {isCurrent ? 'ACTIVE' : 'SWITCH'}
                   </span>
                 </button>
               );
             })}
-          </CardContent>
+          </div>
         </Card>
 
         <Card>
-          <CardHeader className="border-b border-[#242A35] pb-3">
-            <CardTitle>Engine Status</CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-[#10B981]" />
+          <CardHeader>
+            <CardTitle>02 // ENGINE STATUS</CardTitle>
           </CardHeader>
-          <CardContent className="pt-4 space-y-3 text-xs">
+          <CardContent className="space-y-2.5 font-mono text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#94A3B8]">Backend API</span>
-              <span className={`font-medium ${serverHealth.ok ? 'text-[#10B981]' : 'text-[#D97706]'}`}>
-                {serverHealth.ok ? 'Online (/api/health)' : 'Local Demo Mode'}
+              <span className="text-[#6B7280]">API</span>
+              <span className="text-[#F3F4F6]">
+                {serverHealth.ok ? 'ONLINE (/api/health)' : 'LOCAL DEMO'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#94A3B8]">Draft Persistence</span>
-              <span className="font-medium text-[#F8FAFC]">
-                {serverHealth.drafts ? 'MongoDB Ready' : 'LocalStorage'}
+              <span className="text-[#6B7280]">DRAFTS</span>
+              <span className="text-[#F3F4F6]">
+                {serverHealth.drafts ? 'MONGODB TTL' : 'LOCALSTORAGE'}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#94A3B8]">Resolved Gaps</span>
-              <span className="font-medium text-[#F8FAFC] tabular-nums">
-                {gaps.filter((g) => g.status === 'resolved').length}/{gaps.length}
+              <span className="text-[#6B7280]">GAPS</span>
+              <span className="text-[#F3F4F6]">
+                {gaps.filter((g) => g.status === 'resolved').length}/{gaps.length} RESOLVED
               </span>
             </div>
           </CardContent>

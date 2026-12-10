@@ -1,7 +1,5 @@
-import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
-import { StatusBadge } from '../components/ui/StatusBadge.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 import { cn } from '../lib/utils.js';
 
@@ -31,7 +29,6 @@ function ScopeRadarChart({ radar }) {
   return (
     <div className="flex flex-col items-center">
       <svg viewBox="0 0 420 264" className="w-full max-w-[420px] h-auto" role="img" aria-label="Scope Completeness Radar">
-        {/* Concentric grid pentagons */}
         {rings.map((ring) => {
           const pts = axes
             .map((a) => toPoint(a.angle, ring).map((n) => n.toFixed(1)).join(','))
@@ -41,13 +38,12 @@ function ScopeRadarChart({ radar }) {
               key={ring}
               points={pts}
               fill="none"
-              stroke="#242A35"
+              stroke="#22262E"
               strokeWidth="1"
             />
           );
         })}
 
-        {/* Axis spokes */}
         {axes.map((a) => {
           const [x, y] = toPoint(a.angle, 100);
           return (
@@ -57,35 +53,32 @@ function ScopeRadarChart({ radar }) {
               y1={cy}
               x2={x}
               y2={y}
-              stroke="#242A35"
+              stroke="#22262E"
               strokeWidth="1"
             />
           );
         })}
 
-        {/* Data polygon */}
         <polygon
           points={polygonPoints}
-          fill="rgba(255, 85, 0, 0.20)"
-          stroke="#FF5500"
-          strokeWidth="2"
-          className="transition-all duration-300 ease-out"
+          fill="rgba(249, 115, 22, 0.16)"
+          stroke="#F97316"
+          strokeWidth="1.75"
         />
 
-        {/* Vertex dots */}
         {dataPoints.map(([x, y], idx) => (
-          <circle
+          <rect
             key={axes[idx].key}
-            cx={x}
-            cy={y}
-            r="3.5"
-            fill="#FF5500"
-            stroke="#0A0C10"
-            strokeWidth="1.5"
+            x={x - 2.5}
+            y={y - 2.5}
+            width="5"
+            height="5"
+            fill="#F97316"
+            stroke="#0B0D10"
+            strokeWidth="1"
           />
         ))}
 
-        {/* Axis labels */}
         {axes.map((a) => {
           const [lx, ly] = toPoint(a.angle, 126);
           const anchor =
@@ -95,14 +88,14 @@ function ScopeRadarChart({ radar }) {
             <g key={a.key} transform={`translate(${lx.toFixed(1)}, ${(ly + yOffset).toFixed(1)})`}>
               <text
                 textAnchor={anchor}
-                className="fill-[#94A3B8] text-[11px] font-medium"
+                className="fill-[#9CA3AF] text-[11px] font-medium"
               >
                 {a.label}
               </text>
               <text
                 y="14"
                 textAnchor={anchor}
-                className="fill-[#F8FAFC] text-[11px] font-semibold"
+                className="fill-[#F3F4F6] font-mono text-[11px] font-medium"
               >
                 {a.value}%
               </text>
@@ -111,15 +104,10 @@ function ScopeRadarChart({ radar }) {
         })}
       </svg>
 
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-4 text-xs text-[#94A3B8]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-sm bg-[#FF5500]" />
-          Active Scope Coverage
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-sm bg-[#242A35]" />
-          100% Baseline Target
-        </span>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-4 font-mono text-[11px] text-[#6B7280]">
+        <span>ACTIVE COVERAGE (#F97316)</span>
+        <span>·</span>
+        <span>100% BASELINE TARGET</span>
       </div>
     </div>
   );
@@ -134,155 +122,115 @@ export default function GapRadarPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      {/* Header */}
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">
           Scope Gap Radar &amp; Risk Matrix
         </h1>
-        <p className="mt-1 text-xs text-[#94A3B8]">
+        <p className="mt-1 font-mono text-xs text-[#6B7280]">
           Projects / {activeProject.slug} / Gap Radar
         </p>
       </div>
 
-      {/* Top Metrics Row */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-5">
-            <div className="text-xs font-medium text-[#94A3B8]">Total Gaps Identified</div>
-            <div className="mt-2 text-2xl font-bold text-[#F8FAFC] tabular-nums">
-              {metrics.openGapsCount} {metrics.openGapsCount === 1 ? 'Gap' : 'Gaps'}
-            </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs tabular-nums">
-              <span className="text-[#FF5500]">{metrics.highCount} High Risk</span>
-              <span className="text-[#475569]">•</span>
-              <span className="text-[#D97706]">{metrics.medCount} Medium Risk</span>
-              <span className="text-[#475569]">•</span>
-              <span className="text-[#10B981]">{metrics.lowCount} Low Risk</span>
-            </div>
-          </CardContent>
-        </Card>
+      {/* Unified Divided Metrics Strip */}
+      <div className="rounded-[4px] border border-[#22262E] bg-[#111418] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#22262E]">
+        <div className="p-5">
+          <div className="section-header">01 // TOTAL GAPS</div>
+          <div className="mt-2 text-2xl font-semibold text-[#F3F4F6] tabular-nums">
+            {metrics.openGapsCount} {metrics.openGapsCount === 1 ? 'Gap' : 'Gaps'}
+          </div>
+          <div className="mt-1.5 font-mono text-xs text-[#9CA3AF]">
+            {metrics.highCount} HIGH · {metrics.medCount} MED · {metrics.lowCount} LOW
+          </div>
+        </div>
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="text-xs font-medium text-[#94A3B8]">Risk Score</div>
-            <div className="mt-2 text-2xl font-bold text-[#F8FAFC] tabular-nums">
-              {metrics.riskLabel} ({metrics.riskScore}/100)
-            </div>
-            <div className="mt-1.5 text-xs text-[#94A3B8] tabular-nums">
-              → Improved from <span className="text-[#F8FAFC] font-medium">32/100</span> after clarification
-            </div>
-          </CardContent>
-        </Card>
+        <div className="p-5">
+          <div className="section-header">02 // RISK SCORE</div>
+          <div className="mt-2 text-2xl font-semibold text-[#F3F4F6] tabular-nums">
+            {metrics.riskLabel} ({metrics.riskScore}/100)
+          </div>
+          <div className="mt-1.5 font-mono text-xs text-[#6B7280]">
+            IMPROVED FROM 32/100 AFTER CLARIFICATION
+          </div>
+        </div>
 
-        <Card>
-          <CardContent className="p-5">
-            <div className="text-xs font-medium text-[#94A3B8]">Audit Status</div>
-            <div className="mt-2 text-2xl font-bold text-[#F8FAFC]">Completed</div>
-            <div className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[#10B981]">
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>5 Core Areas Evaluated</span>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="p-5">
+          <div className="section-header">03 // AUDIT STATUS</div>
+          <div className="mt-2 text-2xl font-semibold text-[#F3F4F6]">Completed</div>
+          <div className="mt-1.5 font-mono text-xs text-[#6B7280]">
+            5 CORE AREAS EVALUATED
+          </div>
+        </div>
       </div>
 
       {/* Main Two-Column Grid */}
       <div className="flex flex-col xl:flex-row gap-6 items-start">
-        {/* Left Column: Gap Inventory */}
-        <section className="w-full xl:flex-[1.2] flex flex-col gap-4 min-w-0">
-          <h2 className="text-base font-semibold text-[#F8FAFC]">Risk Matrix &amp; Gap Inventory</h2>
-
+        <section className="w-full xl:flex-[1.2] min-w-0">
           <Card>
-            <CardContent className="p-4 space-y-3.5">
+            <CardHeader>
+              <CardTitle>01 // RISK MATRIX &amp; GAP INVENTORY</CardTitle>
+              <span className="font-mono text-[11px] text-[#6B7280]">
+                {openGaps.length} OPEN · {resolvedGaps.length} RESOLVED
+              </span>
+            </CardHeader>
+
+            <div className="divide-y divide-[#22262E]">
               {openGaps.length === 0 ? (
-                <div className="rounded-lg border border-[#10B981]/20 bg-[#10B981]/5 p-5 text-center">
-                  <CheckCircle2 className="mx-auto h-6 w-6 text-[#10B981]" />
-                  <div className="mt-2 text-sm font-semibold text-[#F8FAFC]">All Scope Gaps Resolved</div>
-                  <p className="mt-1 text-xs text-[#94A3B8]">
-                    Every identified security, export, and architecture risk has been added to your PRD.
+                <div className="p-6 text-center space-y-1">
+                  <div className="text-sm font-semibold text-[#F3F4F6]">All Scope Gaps Resolved</div>
+                  <p className="text-xs text-[#9CA3AF]">
+                    Every identified security, export, and architecture risk is added to your PRD.
                   </p>
                 </div>
               ) : (
                 openGaps.map((gap) => {
-                  const isHigh = gap.risk === 'high';
-                  const isMed = gap.risk === 'medium';
-
+                  const riskLabel =
+                    gap.risk === 'high' ? 'HIGH RISK' : gap.risk === 'medium' ? 'MED RISK' : 'LOW RISK';
                   return (
-                    <div
-                      key={gap.id}
-                      className={cn(
-                        'p-4 rounded-lg border space-y-2.5',
-                        isHigh
-                          ? 'border-[#FF5500]/30 bg-[#FF5500]/5'
-                          : isMed
-                            ? 'border-[#D97706]/30 bg-[#D97706]/5'
-                            : 'border-[#242A35] bg-[#0A0C10]'
-                      )}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 font-semibold text-sm text-[#F8FAFC]">
-                          {isHigh ? (
-                            <ShieldAlert className="h-4 w-4 text-[#FF5500] shrink-0" />
-                          ) : (
-                            <AlertTriangle className="h-4 w-4 text-[#D97706] shrink-0" />
-                          )}
-                          <span>{gap.title}</span>
-                        </div>
-                        <StatusBadge tone={isHigh ? 'orange' : isMed ? 'amber' : 'neutral'}>
-                          {isHigh ? 'High Risk' : isMed ? 'Medium Risk' : 'Low Risk'}
-                        </StatusBadge>
+                    <div key={gap.id} className="p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <div className="text-sm font-semibold text-[#F3F4F6]">{gap.title}</div>
+                        <span className="font-mono text-[11px] font-medium text-[#F3F4F6] shrink-0">
+                          {riskLabel}
+                        </span>
                       </div>
-
-                      <p className="text-xs leading-relaxed text-[#94A3B8]">{gap.description}</p>
-
-                      <button
-                        type="button"
-                        onClick={() => resolveGap(gap.id)}
-                        className={cn(
-                          'mt-1 text-xs font-semibold bg-[#14171E] text-[#F8FAFC] px-3 py-1.5 rounded border text-left whitespace-normal transition-colors hover:bg-[#242A35]',
-                          isHigh ? 'border-[#FF5500]/30' : 'border-[#242A35]'
-                        )}
-                      >
-                        {gap.actionLabel || 'Add to Scope'}
-                      </button>
+                      <p className="text-[15px] leading-[1.6] text-[#9CA3AF]">{gap.description}</p>
+                      <div className="pt-1">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="whitespace-normal text-left"
+                          onClick={() => resolveGap(gap.id)}
+                        >
+                          {gap.actionLabel || 'Add to Scope'}
+                        </Button>
+                      </div>
                     </div>
                   );
                 })
               )}
 
-              {/* Resolved Items */}
-              <div className="pt-1 space-y-2.5">
-                {resolvedGaps.map((gap) => (
-                  <div
-                    key={gap.id}
-                    className="border border-[#10B981]/20 bg-[#10B981]/5 p-3.5 rounded-lg flex flex-wrap items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-sm font-medium text-[#F8FAFC]">
-                        <CheckCircle2 className="h-4 w-4 text-[#10B981] shrink-0" />
-                        <span>{gap.title}</span>
-                      </div>
-                      <div className="mt-0.5 pl-6 text-xs text-[#94A3B8]">
-                        {gap.resolvedText || gap.description}
-                      </div>
+              {resolvedGaps.map((gap) => (
+                <div
+                  key={gap.id}
+                  className="p-4 flex flex-wrap items-baseline justify-between gap-2 bg-[#111418]"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-[#9CA3AF]">{gap.title}</div>
+                    <div className="mt-0.5 text-xs text-[#6B7280]">
+                      {gap.resolvedText || gap.description}
                     </div>
-                    <StatusBadge tone="green">Resolved</StatusBadge>
                   </div>
-                ))}
-              </div>
-            </CardContent>
+                  <span className="font-mono text-[11px] text-[#6B7280] shrink-0">RESOLVED</span>
+                </div>
+              ))}
+            </div>
           </Card>
         </section>
 
-        {/* Right Column: Radar Chart & Actionable Recommendations */}
-        <aside className="w-full xl:flex-1 flex flex-col gap-4 min-w-0">
-          <h2 className="text-base font-semibold text-[#F8FAFC]">
-            Scope Completeness Radar &amp; Recommendations
-          </h2>
-
+        <aside className="w-full xl:flex-1 flex flex-col gap-5 min-w-0">
           <Card>
-            <CardHeader className="pb-1">
-              <CardTitle>Scope Completeness Radar</CardTitle>
+            <CardHeader>
+              <CardTitle>02 // SCOPE COMPLETENESS RADAR</CardTitle>
             </CardHeader>
             <CardContent>
               <ScopeRadarChart radar={metrics.radar} />
@@ -290,49 +238,42 @@ export default function GapRadarPage() {
           </Card>
 
           <Card>
-            <CardHeader className="pb-2">
-              <CardTitle>Actionable Scope Recommendations</CardTitle>
+            <CardHeader>
+              <CardTitle>03 // ACTIONABLE RECOMMENDATIONS</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <div className="divide-y divide-[#22262E]">
               {recommendations.length === 0 ? (
-                <p className="text-xs text-[#94A3B8]">No pending recommendations.</p>
+                <div className="p-4 text-xs text-[#9CA3AF]">No pending recommendations.</div>
               ) : (
-                <ol className="space-y-2.5 text-xs">
-                  {recommendations.map((rec, idx) => (
-                    <li
-                      key={rec.id}
-                      className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 rounded-md border border-[#242A35] bg-[#0A0C10] px-3 py-2.5"
+                recommendations.map((rec, idx) => (
+                  <div
+                    key={rec.id}
+                    className="flex flex-wrap sm:flex-nowrap items-baseline justify-between gap-2 px-4 py-3 text-xs"
+                  >
+                    <span
+                      className={cn(
+                        'text-[#9CA3AF]',
+                        rec.applied && 'line-through text-[#6B7280]'
+                      )}
                     >
-                      <span
-                        className={cn(
-                          'text-[#F8FAFC]',
-                          rec.applied && 'line-through text-[#475569]'
-                        )}
-                      >
-                        {idx + 1}. {rec.text}
-                      </span>
-                      <span
-                        className={cn(
-                          'shrink-0 text-xs font-medium',
-                          rec.applied
-                            ? 'text-[#10B981]'
-                            : rec.priority === 'High'
-                              ? 'text-[#FF5500]'
-                              : rec.priority === 'Medium'
-                                ? 'text-[#D97706]'
-                                : 'text-[#10B981]'
-                        )}
-                      >
-                        {rec.applied ? 'Applied' : `Priority: ${rec.priority}`}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
+                      {idx + 1}. {rec.text}
+                    </span>
+                    <span
+                      className={cn(
+                        'shrink-0 font-mono text-[11px]',
+                        rec.applied ? 'text-[#6B7280]' : 'text-[#F3F4F6]'
+                      )}
+                    >
+                      {rec.applied ? 'APPLIED' : `PRIORITY: ${rec.priority.toUpperCase()}`}
+                    </span>
+                  </div>
+                ))
               )}
-
+            </div>
+            <div className="border-t border-[#22262E] p-4">
               <Button
                 variant="primary"
-                className="w-full text-sm font-semibold py-2"
+                className="w-full"
                 disabled={pendingRecsCount === 0}
                 onClick={applyRecommendations}
               >
@@ -340,7 +281,7 @@ export default function GapRadarPage() {
                   ? 'All Recommendations Applied'
                   : `Apply ${Math.min(2, pendingRecsCount)} Recommendations to Scope`}
               </Button>
-            </CardContent>
+            </div>
           </Card>
         </aside>
       </div>

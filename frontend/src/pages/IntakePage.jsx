@@ -1,19 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  Eye,
-  FileText,
-  Loader2,
-  RotateCcw,
-} from 'lucide-react';
+import { AlertTriangle, ArrowRight, Eye, Loader2, RotateCcw } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
-import { ClarityRing } from '../components/ui/ClarityRing.jsx';
 import { Progress } from '../components/ui/Progress.jsx';
-import { StatusBadge } from '../components/ui/StatusBadge.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 import { INITIAL_BRIEF } from '../data/defaultScope.js';
 import { EXAMPLES } from '../examples.js';
@@ -48,39 +38,40 @@ export default function IntakePage() {
       ? buildSegments(analysisResult.source, analysisResult.items)
       : null;
 
-  const summaryItems = analysisResult
-    ? [
-        ...gaps
-          .filter((g) => g.status !== 'resolved')
-          .slice(0, 2)
-          .map((g) => ({
-            label: `${g.title.split('(')[0].trim()} - ${g.risk === 'high' ? 'High' : 'Medium'}`,
-            tone: g.risk === 'high' ? 'orange' : 'amber',
-          })),
-        ...gaps
-          .filter((g) => g.status === 'resolved')
-          .slice(0, 2)
-          .map((g) => ({
-            label: `${g.title.split('(')[0].trim()} - Resolved`,
-            tone: 'green',
-          })),
-      ]
+  // Pattern D: Ruled 3-column Key-Value Ledger
+  const ledgerRows = analysisResult
+    ? gaps.slice(0, 4).map((g) => ({
+        topic: `[${g.title.split('(')[0].trim().toUpperCase().slice(0, 18)}]`,
+        status:
+          g.status === 'resolved'
+            ? 'RESOLVED'
+            : g.risk === 'high'
+              ? 'HIGH RISK'
+              : g.risk === 'medium'
+                ? 'MED RISK'
+                : 'LOW RISK',
+        resolved: g.status === 'resolved',
+        action: g.status === 'resolved' ? '- Confirmed in scope' : `- ${g.recommendation || 'Review scope'}`,
+      }))
     : [
         {
-          label:
-            gaps.find((g) => g.id === 'gap-rate-limit')?.status === 'resolved'
-              ? 'Rate Limiting - Resolved'
-              : 'Rate Limiting - Medium',
-          tone: gaps.find((g) => g.id === 'gap-rate-limit')?.status === 'resolved' ? 'green' : 'amber',
+          topic: '[RATE LIMITING]',
+          status: gaps.find((g) => g.id === 'gap-rate-limit')?.status === 'resolved' ? 'RESOLVED' : 'MED RISK',
+          resolved: gaps.find((g) => g.id === 'gap-rate-limit')?.status === 'resolved',
+          action: '- Add Redis caching',
         },
         {
-          label:
-            questions.find((q) => q.id === 'q2')?.status === 'resolved'
-              ? 'Export Formats - Resolved'
-              : 'Export Formats - Low',
-          tone: questions.find((q) => q.id === 'q2')?.status === 'resolved' ? 'green' : 'neutral',
+          topic: '[EXPORT FORMATS]',
+          status: questions.find((q) => q.id === 'q2')?.status === 'resolved' ? 'RESOLVED' : 'LOW RISK',
+          resolved: questions.find((q) => q.id === 'q2')?.status === 'resolved',
+          action: '- Markdown / GitHub',
         },
-        { label: 'Auth Scope - Resolved', tone: 'green' },
+        {
+          topic: '[AUTH SCOPE]',
+          status: 'RESOLVED',
+          resolved: true,
+          action: '- GitHub OAuth',
+        },
       ];
 
   const handleAnalyzeClick = async () => {
@@ -93,39 +84,39 @@ export default function IntakePage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">
             Requirement Intake &amp; Clarification
           </h1>
-          <p className="mt-1 text-xs text-[#94A3B8]">
+          <p className="mt-1 font-mono text-xs text-[#6B7280]">
             Projects / {activeProject.slug} / Intake
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={resetDemoState}>
+          <Button variant="outline" size="sm" onClick={resetDemoState}>
             <RotateCcw className="h-3.5 w-3.5" />
             Reset Demo
           </Button>
           <Button
-            variant="primary"
+            variant="secondary"
             size="sm"
             disabled={analyzing || !brief.trim()}
             onClick={handleAnalyzeClick}
           >
             {analyzing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            {analyzing ? 'Analyzing Brief…' : 'Analyze Brief'}
+            {analyzing ? 'Analyzing...' : 'Analyze Brief'}
           </Button>
         </div>
       </div>
 
       {/* Clarification Progress Bar */}
-      <div className="rounded-lg border border-[#242A35] bg-[#14171E] p-4 flex flex-col gap-2">
+      <div className="rounded-[4px] border border-[#22262E] bg-[#111418] p-4 flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-[#F8FAFC] tabular-nums">
-            Clarification Progress: {metrics.clarityPct}%
+          <span className="font-mono text-xs font-medium uppercase tracking-[0.06em] text-[#F3F4F6]">
+            CLARIFICATION PROGRESS: {metrics.clarityPct}%
           </span>
-          <span className="text-xs text-[#94A3B8] tabular-nums">
-            {metrics.resolvedAmbiguities} of {metrics.totalAmbiguities} ambiguities resolved •{' '}
-            {metrics.pendingAmbiguities} pending
+          <span className="font-mono text-xs text-[#6B7280]">
+            {metrics.resolvedAmbiguities} OF {metrics.totalAmbiguities} AMBIGUITIES RESOLVED ·{' '}
+            {metrics.pendingAmbiguities} PENDING
           </span>
         </div>
         <Progress value={metrics.clarityPct} />
@@ -135,62 +126,59 @@ export default function IntakePage() {
       <div className="flex flex-col xl:flex-row gap-6 items-start">
         {/* Left Column: Intake & Dialogue */}
         <section className="w-full xl:flex-[2] flex flex-col gap-5 min-w-0">
-          <h2 className="text-base font-semibold text-[#F8FAFC]">Project Brief &amp; Active Dialogue</h2>
-
-          {/* Project Brief Box */}
+          {/* 01 // PROJECT BRIEF */}
           <Card>
-            <CardHeader className="pb-3 border-b border-[#242A35]">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
-                <CardTitle>Project Brief</CardTitle>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {segments && (
+            <CardHeader className="flex-col sm:flex-row sm:items-center">
+              <CardTitle>01 // PROJECT BRIEF</CardTitle>
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] text-[#9CA3AF]">
+                <span className="text-[#6B7280] mr-1">Samples:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBrief(INITIAL_BRIEF);
+                    setShowHighlights(false);
+                  }}
+                  className="hover:text-[#F3F4F6] hover:underline"
+                >
+                  ClearScope
+                </button>
+                {EXAMPLES.slice(0, 3).map((ex) => (
+                  <span key={ex.name} className="inline-flex items-center gap-1.5">
+                    <span className="text-[#6B7280]">/</span>
                     <button
-                      type="button"
-                      onClick={() => setShowHighlights((v) => !v)}
-                      className={cn(
-                        'inline-flex items-center gap-1 rounded border px-2 py-1 text-xs font-medium transition-colors',
-                        showHighlights
-                          ? 'border-[#FF5500]/40 bg-[#FF5500]/10 text-[#FF5500]'
-                          : 'border-[#242A35] bg-[#0A0C10] text-[#94A3B8] hover:text-[#F8FAFC]'
-                      )}
-                    >
-                      <Eye className="h-3 w-3" />
-                      {showHighlights ? 'Edit Brief Text' : 'View Verified Quotes'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBrief(INITIAL_BRIEF);
-                      setShowHighlights(false);
-                    }}
-                    className="rounded border border-[#242A35] bg-[#0A0C10] px-2 py-1 text-xs text-[#94A3B8] hover:border-[#373E4D] hover:text-[#F8FAFC]"
-                  >
-                    ClearScope
-                  </button>
-                  {EXAMPLES.slice(0, 3).map((ex) => (
-                    <button
-                      key={ex.name}
                       type="button"
                       onClick={() => {
                         setBrief(ex.text);
                         setShowHighlights(false);
                       }}
-                      className="rounded border border-[#242A35] bg-[#0A0C10] px-2 py-1 text-xs text-[#94A3B8] hover:border-[#373E4D] hover:text-[#F8FAFC]"
+                      className="hover:text-[#F3F4F6] hover:underline"
                     >
                       {ex.name}
                     </button>
-                  ))}
-                </div>
+                  </span>
+                ))}
+                {segments && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="text-[#6B7280]">/</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowHighlights((v) => !v)}
+                      className="inline-flex items-center gap-1 text-[#F97316] hover:underline"
+                    >
+                      <Eye className="h-3 w-3" />
+                      {showHighlights ? 'Edit text' : 'Verified quotes'}
+                    </button>
+                  </span>
+                )}
               </div>
             </CardHeader>
 
-            <CardContent className="pt-4 space-y-3">
+            <CardContent className="space-y-3">
               {showHighlights && segments ? (
                 <div className="space-y-3">
                   <p
                     data-testid="source-text"
-                    className="whitespace-pre-wrap rounded-lg border border-[#242A35] bg-[#0A0C10] p-4 text-sm leading-7 text-[#F8FAFC]"
+                    className="whitespace-pre-wrap rounded-[4px] border border-[#22262E] bg-[#161A20] p-4 text-[15px] leading-[1.6] text-[#F3F4F6]"
                   >
                     {segments.map((s, i) =>
                       s.item ? (
@@ -216,18 +204,18 @@ export default function IntakePage() {
                       )
                     )}
                   </p>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#6B7280]">
                     <div className="flex flex-wrap items-center gap-4">
                       <span>
-                        <span className="mark mark-confirmed">solid green</span> confirmed requirement
+                        <span className="mark mark-confirmed">SOLID UNDERLINE</span> CONFIRMED
                       </span>
                       <span>
-                        <span className="mark mark-unclear">wavy amber</span> unclear wording
+                        <span className="mark mark-unclear">WAVY UNDERLINE</span> UNCLEAR
                       </span>
                     </div>
                     {analysisResult?.meta && (
-                      <span className="text-xs text-[#94A3B8] tabular-nums">
-                        {analysisResult.meta.provider} • {analysisResult.meta.ms}ms
+                      <span>
+                        {analysisResult.meta.provider.toUpperCase()} · {analysisResult.meta.ms}MS
                       </span>
                     )}
                   </div>
@@ -244,14 +232,14 @@ export default function IntakePage() {
                     rows={4}
                     maxLength={5000}
                     placeholder="Paste your raw project brief or client message..."
-                    className="w-full resize-none rounded-lg border border-[#242A35] bg-[#0A0C10] p-4 text-sm leading-relaxed text-[#F8FAFC] placeholder:text-[#475569] focus:border-[#FF5500] focus:outline-none"
+                    className="w-full resize-none rounded-[4px] border border-[#22262E] bg-[#161A20] p-3.5 text-[15px] leading-[1.6] text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#323844] focus:outline-none"
                   />
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7280]">
                     <span>
-                      Supports plain text, Markdown briefs, and Hinglish via{' '}
-                      <code className="font-mono text-[#F8FAFC]">/api/analyze</code>.
+                      Plain text, Markdown briefs, and Hinglish analyzed via{' '}
+                      <code className="font-mono text-[#9CA3AF]">/api/analyze</code>
                     </span>
-                    <span className="tabular-nums">{brief.length} / 5000</span>
+                    <span className="font-mono">{brief.length} / 5000</span>
                   </div>
                 </>
               )}
@@ -259,105 +247,104 @@ export default function IntakePage() {
               {analyzeError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-md border border-[#FF5500]/40 bg-[#FF5500]/10 px-3 py-2 text-xs text-[#F8FAFC]"
+                  className="flex items-start gap-2 rounded-[4px] border border-[#323844] bg-[#161A20] px-3 py-2 text-xs text-[#F3F4F6]"
                 >
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#FF5500]" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-[#F97316]" />
                   <span>{analyzeError}</span>
                 </div>
               )}
 
               {analyzing && slowAnalyze && (
-                <p className="text-xs text-[#94A3B8]">
-                  Warming up the ClearScope extractor. First request may take a few seconds…
+                <p className="font-mono text-xs text-[#6B7280]">
+                  STATUS: WARMING EXTRACTOR INSTANCE...
                 </p>
               )}
             </CardContent>
           </Card>
 
-          {/* Clarifying Questions Dialogue */}
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-[#F8FAFC]">
-                Clarifying Questions &amp; Requirements Dialogue
-              </h3>
-              <Link to="/questions" className="text-xs font-medium text-[#FF5500] hover:underline">
-                Open Question Queue →
+          {/* 02 // CLARIFYING QUESTIONS & REQUIREMENTS DIALOGUE */}
+          <Card>
+            <CardHeader>
+              <CardTitle>02 // CLARIFYING QUESTIONS &amp; REQUIREMENTS DIALOGUE</CardTitle>
+              <Link to="/questions" className="font-mono text-xs text-[#9CA3AF] hover:text-[#F3F4F6]">
+                QUEUE →
               </Link>
-            </div>
+            </CardHeader>
 
             {questions.length === 0 ? (
-              <Card>
-                <CardContent className="py-8 text-center text-sm text-[#94A3B8]">
-                  No clarifying questions pending for this brief. Head to{' '}
-                  <Link to="/deliverables" className="text-[#FF5500] underline">
-                    Deliverables
-                  </Link>{' '}
-                  to export your specification.
-                </CardContent>
-              </Card>
+              <CardContent className="py-8 text-center text-sm text-[#9CA3AF]">
+                No clarifying questions pending. Open{' '}
+                <Link to="/deliverables" className="text-[#F97316] underline">
+                  Deliverables
+                </Link>{' '}
+                to export your specification.
+              </CardContent>
             ) : (
-              questions.map((q) => {
-                const value = draftInputs[q.id] ?? q.draftAnswer ?? q.answer ?? '';
-                const isResolved = q.status === 'resolved';
+              <div className="divide-y divide-[#22262E]">
+                {questions.map((q) => {
+                  const value = draftInputs[q.id] ?? q.draftAnswer ?? q.answer ?? '';
+                  const isResolved = q.status === 'resolved';
+                  const statusLabel = isResolved
+                    ? (q.resolvedBadge || 'RESOLVED: ADDED TO SCOPE').toUpperCase()
+                    : q.kind === 'choice'
+                      ? 'ALERT: MISSING REQUIREMENT'
+                      : 'STATUS: PENDING INPUT';
 
-                return (
-                  <div
-                    key={q.id}
-                    className="rounded-lg border border-[#242A35] bg-[#14171E] p-4 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-sm font-medium text-[#F8FAFC]">
-                        <span>{q.title}:</span>{' '}
-                        <span className="font-normal text-[#94A3B8]">{q.prompt}</span>
-                      </p>
-                      {isResolved && (
-                        <button
-                          type="button"
-                          onClick={() => reopenQuestion(q.id)}
-                          className="shrink-0 text-xs text-[#94A3B8] hover:text-[#F8FAFC]"
-                        >
-                          Edit
-                        </button>
-                      )}
-                    </div>
+                  return (
+                    <div key={q.id} className="p-4 space-y-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <div className="text-sm font-semibold text-[#F3F4F6]">{q.title}</div>
+                        <div className="flex items-center gap-3 shrink-0">
+                          <span className="font-mono text-[11px] uppercase text-[#6B7280]">
+                            {statusLabel}
+                          </span>
+                          {isResolved && (
+                            <button
+                              type="button"
+                              onClick={() => reopenQuestion(q.id)}
+                              className="font-mono text-[11px] text-[#9CA3AF] hover:text-[#F3F4F6] underline"
+                            >
+                              EDIT
+                            </button>
+                          )}
+                        </div>
+                      </div>
 
-                    {isResolved ? (
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded border border-[#242A35] bg-[#0A0C10] p-3 text-sm text-[#94A3B8]">
-                        <span>{q.answer}</span>
-                        <StatusBadge tone="green">
-                          <CheckCircle2 className="h-3 w-3" />
-                          {q.resolvedBadge || 'Resolved: Added to Scope'}
-                        </StatusBadge>
-                      </div>
-                    ) : q.kind === 'choice' ? (
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => answerQuestion(q.id, q.recommendedAnswer)}
-                          className="border border-[#FF5500]/30 hover:border-[#FF5500] bg-[#FF5500]/5 text-[#F8FAFC] px-3 py-1.5 rounded text-xs font-medium text-left transition-colors"
-                        >
-                          {q.recommendedLabel}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => answerQuestion(q.id, q.skipAnswer)}
-                          className="border border-[#242A35] hover:border-[#373E4D] bg-transparent text-[#94A3B8] hover:text-[#F8FAFC] px-3 py-1.5 rounded text-xs font-medium transition-colors"
-                        >
-                          {q.skipLabel}
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-3">
-                        <textarea
-                          rows={2}
-                          value={value}
-                          onChange={(e) =>
-                            setDraftInputs((prev) => ({ ...prev, [q.id]: e.target.value }))
-                          }
-                          placeholder="Type your requirement decision..."
-                          className="w-full resize-none rounded border border-[#FF5500]/50 focus:border-[#FF5500] bg-[#0A0C10] p-3 text-sm text-[#F8FAFC] placeholder:text-[#475569] focus:outline-none"
-                        />
-                        <div className="flex items-center gap-2">
+                      <p className="text-[15px] leading-[1.6] text-[#9CA3AF]">{q.prompt}</p>
+
+                      {isResolved ? (
+                        <div className="rounded-[4px] border border-[#22262E] bg-[#161A20] px-3.5 py-2.5 text-[15px] leading-[1.6] text-[#F3F4F6]">
+                          {q.answer}
+                        </div>
+                      ) : q.kind === 'choice' ? (
+                        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            className="whitespace-normal text-left"
+                            onClick={() => answerQuestion(q.id, q.recommendedAnswer)}
+                          >
+                            {q.recommendedLabel}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => answerQuestion(q.id, q.skipAnswer)}
+                          >
+                            {q.skipLabel}
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="space-y-3 pt-1">
+                          <textarea
+                            rows={2}
+                            value={value}
+                            onChange={(e) =>
+                              setDraftInputs((prev) => ({ ...prev, [q.id]: e.target.value }))
+                            }
+                            placeholder="Type your requirement decision..."
+                            className="w-full resize-none rounded-[4px] border border-[#323844] focus:border-[#F97316] bg-[#161A20] p-3 text-[15px] leading-[1.6] text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none"
+                          />
                           <Button
                             variant="primary"
                             size="sm"
@@ -367,102 +354,104 @@ export default function IntakePage() {
                             Submit Answer
                           </Button>
                         </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             )}
-          </div>
+          </Card>
         </section>
 
-        {/* Right Column: Metrics & Telemetry */}
+        {/* Right Column: Telemetry & Spec Preview */}
         <aside className="w-full xl:flex-1 flex flex-col gap-5 min-w-0">
-          <h2 className="text-base font-semibold text-[#F8FAFC]">Requirement Status &amp; Telemetry</h2>
-
-          {/* Scope Clarity Metrics */}
+          {/* 01 // SCOPE CLARITY METRICS (No decorative rings) */}
           <Card>
-            <CardHeader className="pb-2">
-              <CardTitle>Scope Clarity Metrics</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="flex items-center gap-4">
-                <ClarityRing value={metrics.clarityPct} size={62} strokeWidth={5.5} />
-                <div>
-                  <div className="text-base font-semibold text-[#F8FAFC]">
-                    {metrics.clarityPct >= 80
-                      ? 'High Clarity'
-                      : metrics.clarityPct >= 55
-                        ? 'Moderate Clarity'
-                        : 'Needs Clarification'}
-                  </div>
-                  <div className="text-xs text-[#10B981] font-medium mt-0.5 tabular-nums">
-                    +{metrics.clarityDelta}% from initial draft
-                  </div>
-                </div>
-              </div>
-              <div className="border-t border-[#242A35] pt-3 text-xs text-[#94A3B8] tabular-nums">
-                {metrics.resolvedAmbiguities} Requirements solidified • {metrics.pendingAmbiguities}{' '}
-                {metrics.pendingAmbiguities === 1 ? 'Ambiguity' : 'Ambiguities'} remaining
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Ambiguity & Gap Summary */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle>Ambiguity &amp; Gap Summary</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap gap-2">
-                {summaryItems.map((b, idx) => (
-                  <StatusBadge key={idx} tone={b.tone}>
-                    {b.label}
-                  </StatusBadge>
-                ))}
-              </div>
-              <div className="mt-4 pt-3 border-t border-[#242A35]">
-                <Link
-                  to="/gap-radar"
-                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FF5500] hover:underline"
-                >
-                  <span>Inspect full Risk Matrix on Gap Radar</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Scope Draft Preview */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle>Scope Draft Preview</CardTitle>
-              <FileText className="h-4 w-4 text-[#94A3B8]" />
+            <CardHeader>
+              <CardTitle>01 // SCOPE CLARITY METRICS</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <div className="rounded-lg border border-[#242A35] bg-[#0A0C10] p-3.5 font-mono text-xs leading-relaxed text-[#94A3B8] overflow-x-auto">
-                <div className="text-[#F8FAFC] font-semibold"># ClearScope Spec v1.0</div>
-                <div className="mt-2 space-y-1">
-                  <div>• Core: Brief intake &amp; targeted questions</div>
-                  <div>• Tech: React 18, Tailwind, Express API</div>
-                  <div>
-                    • Output:{' '}
-                    {questions.find((q) => q.id === 'q2')?.answer || 'Markdown & GitHub Sync'}
-                  </div>
-                  <div>
-                    • Security:{' '}
-                    {gaps.find((g) => g.id === 'gap-rate-limit')?.status === 'resolved'
-                      ? 'Redis Token Bucket Guard'
-                      : 'Rate limiting pending audit'}
-                  </div>
+              <div className="text-[32px] leading-none font-semibold tabular-nums text-[#F3F4F6]">
+                {metrics.clarityPct}%
+              </div>
+              <div className="border-t border-[#22262E] pt-3 space-y-1 font-mono text-xs text-[#9CA3AF]">
+                <div>
+                  METRIC:{' '}
+                  <span className="text-[#F3F4F6]">
+                    {metrics.clarityPct >= 80
+                      ? 'HIGH CLARITY'
+                      : metrics.clarityPct >= 55
+                        ? 'MODERATE CLARITY'
+                        : 'NEEDS CLARIFICATION'}
+                  </span>
+                </div>
+                <div>
+                  DELTA: <span className="text-[#F3F4F6]">+{metrics.clarityDelta}% FROM INITIAL</span>
+                </div>
+                <div>
+                  STATUS:{' '}
+                  <span className="text-[#F3F4F6]">
+                    {metrics.resolvedAmbiguities} solid · {metrics.pendingAmbiguities} remaining
+                  </span>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* 02 // AMBIGUITY & GAP SUMMARY (Ruled 3-column key-value ledger) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>02 // AMBIGUITY &amp; GAP SUMMARY</CardTitle>
+            </CardHeader>
+            <div className="divide-y divide-[#22262E]">
+              {ledgerRows.map((row, idx) => (
+                <div
+                  key={idx}
+                  className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-baseline gap-3 px-4 py-2.5 font-mono text-xs"
+                >
+                  <span className="whitespace-nowrap text-[#9CA3AF]">{row.topic}</span>
+                  <span className={cn('whitespace-nowrap', row.resolved ? 'text-[#6B7280]' : 'text-[#F3F4F6]')}>
+                    {row.status}
+                  </span>
+                  <span className="truncate text-[#9CA3AF] text-right">{row.action}</span>
+                </div>
+              ))}
+            </div>
+            <div className="border-t border-[#22262E] px-4 py-2.5">
+              <Link
+                to="/gap-radar"
+                className="inline-flex items-center gap-1.5 font-mono text-xs text-[#9CA3AF] hover:text-[#F3F4F6]"
+              >
+                <span>OPEN FULL RISK MATRIX</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+          </Card>
+
+          {/* 03 // SCOPE DRAFT PREVIEW */}
+          <Card>
+            <CardHeader>
+              <CardTitle>03 // SCOPE DRAFT PREVIEW</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <pre className="rounded-[4px] border border-[#22262E] bg-[#161A20] p-3.5 font-mono text-xs leading-relaxed text-[#9CA3AF] overflow-x-auto whitespace-pre-wrap">
+                <code>{`# ClearScope Spec v1.0
+
+• Core: Brief intake & targeted questions
+• Tech: React 18, Tailwind, Express API
+• Output: ${questions.find((q) => q.id === 'q2')?.answer || 'Markdown & GitHub Sync'}
+• Security: ${
+                  gaps.find((g) => g.id === 'gap-rate-limit')?.status === 'resolved'
+                    ? 'Redis Token Bucket Guard'
+                    : 'Rate limiting pending audit'
+                }`}</code>
+              </pre>
               <Link
                 to="/deliverables"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#F8FAFC] hover:text-[#FF5500]"
+                className="inline-flex items-center gap-1.5 font-mono text-xs text-[#9CA3AF] hover:text-[#F3F4F6]"
               >
-                <span>Open Deliverable Forge</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                <span>OPEN DELIVERABLE FORGE</span>
+                <ArrowRight className="h-3 w-3" />
               </Link>
             </CardContent>
           </Card>

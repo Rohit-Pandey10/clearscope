@@ -2,60 +2,108 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --bg-canvas: #0b0d10;
+  --bg-surface: #111418;
+  --bg-elevated: #161a20;
+
+  --border-subtle: #22262e;
+  --border-strong: #323844;
+
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --text-muted: #6b7280;
+
+  --accent-primary: #f97316;
+  --accent-hover: #ea580c;
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+}
+
 @layer base {
   html {
     color-scheme: dark;
   }
   body {
-    @apply bg-[#0A0C10] text-[#F8FAFC] font-sans antialiased selection:bg-[#FF5500]/30 selection:text-[#F8FAFC];
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  body ::selection {
+    background-color: rgba(249, 115, 22, 0.25);
+    color: #f3f4f6;
   }
   :focus-visible {
-    outline: 2px solid #FF5500;
+    outline: 1.5px solid #f97316;
     outline-offset: 2px;
   }
   textarea,
   input,
   select {
-    @apply font-sans;
+    font-family: var(--font-sans);
   }
+}
+
+.font-mono,
+code,
+pre,
+kbd,
+.metric-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-header {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
 }
 
 @layer components {
-  /* Inline verbatim quote highlights on dark canvas */
+  /* Verbatim quote spans in source verification view (monochrome + signal underline, zero pill clutter) */
   .mark {
-    @apply cursor-pointer rounded-[3px] px-1 py-0.5 text-inherit transition-colors duration-150;
+    @apply cursor-pointer rounded-[2px] px-0.5 text-inherit transition-colors duration-150;
     font: inherit;
   }
   .mark-confirmed {
-    background: rgba(16, 185, 129, 0.14);
-    text-decoration: underline solid #10B981 1.5px;
+    background: rgba(243, 244, 246, 0.07);
+    text-decoration: underline solid #f3f4f6 1.5px;
     text-underline-offset: 4px;
   }
   .mark-unclear {
-    background: rgba(217, 119, 6, 0.16);
-    text-decoration: underline wavy #D97706 1.5px;
+    background: rgba(249, 115, 22, 0.10);
+    text-decoration: underline wavy #f97316 1.5px;
     text-underline-offset: 4px;
   }
   .mark-active {
-    box-shadow: 0 0 0 1.5px #FF5500;
-    background: rgba(255, 85, 0, 0.22);
+    outline: 1px solid #f97316;
+    background: rgba(249, 115, 22, 0.18);
   }
 }
 
-/* Subtle industrial dark scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0A0C10;
+  background: #0b0d10;
 }
 ::-webkit-scrollbar-thumb {
-  background: #242A35;
-  border-radius: 9999px;
+  background: #22262e;
+  border-radius: 2px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #373E4D;
+  background: #323844;
 }
 
 @media (prefers-reduced-motion: reduce) {
