@@ -49,8 +49,7 @@ export default function TopBar({ onOpenMobileNav }) {
 
       <div className="flex items-center gap-3 shrink-0">
         {analyzing && (
-          <span className="hidden md:inline-flex items-center gap-1.5 text-xs text-[#6EC4B4]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#6EC4B4] animate-pulse" />
+          <span className="hidden md:inline text-xs text-[#9AA4B2]">
             Reading request...
           </span>
         )}

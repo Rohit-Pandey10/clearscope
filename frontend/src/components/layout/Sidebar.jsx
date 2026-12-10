@@ -97,9 +97,7 @@ export default function Sidebar({ mobileOpen, onClose }) {
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.count !== undefined && item.count > 0 && (
-                    <span className="rounded-full bg-[#181D24] border border-[#222831] px-2 py-0.5 text-[11px] font-medium text-[#9AA4B2]">
-                      {item.count}
-                    </span>
+                    <span className="text-xs text-[#6B7584]">{item.count}</span>
                   )}
                 </>
               )}
@@ -108,24 +106,19 @@ export default function Sidebar({ mobileOpen, onClose }) {
         })}
       </nav>
 
-      {/* Quiet System Status matching reference */}
+      {/* Quiet System Status */}
       <div className="border-t border-[#222831] p-4">
-        <div className="flex items-start gap-2.5">
+        <div className="flex items-center gap-2">
           <span
             className={cn(
-              'mt-1.5 h-2 w-2 shrink-0 rounded-full',
-              serverHealth.ok ? 'bg-[#34D399]' : 'bg-[#6EC4B4]'
+              'h-1.5 w-1.5 shrink-0 rounded-full',
+              serverHealth.ok ? 'bg-[#34D399]' : 'bg-[#6B7584]'
             )}
             aria-hidden="true"
           />
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-[#F2F4F7]">
-              {serverHealth.ok ? 'System Online' : 'Workspace Ready'}
-            </div>
-            <div className="mt-0.5 text-[11px] text-[#6B7584]">
-              {serverHealth.ok ? 'All systems operational' : 'Interactive demo ready'}
-            </div>
-          </div>
+          <span className="text-xs text-[#9AA4B2]">
+            {serverHealth.ok ? 'Online' : 'Offline'}
+          </span>
         </div>
       </div>
     </aside>

@@ -10,7 +10,6 @@ import {
   HelpCircle,
   Loader2,
   RotateCcw,
-  Sparkles,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -87,20 +86,9 @@ export default function IntakePage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
-              {activeProject.name}
-            </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#222831] bg-[#12161B] px-2.5 py-0.5 text-xs font-medium text-[#F2F4F7]">
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  analysisResult || metrics.pendingAmbiguities === 0 ? 'bg-[#34D399]' : 'bg-[#F59E0B]'
-                )}
-              />
-              {analysisResult ? 'Analyzed' : metrics.pendingAmbiguities === 0 ? 'Ready' : 'Needs Review'}
-            </span>
-          </div>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
+            {activeProject.name}
+          </h1>
           <p className="mt-1 text-sm text-[#9AA4B2]">
             Paste a client message to see what is clear, what is vague, and which questions to ask next.
           </p>
@@ -257,12 +245,9 @@ export default function IntakePage() {
             </CardContent>
           </Card>
 
-          {/* 3-Column Findings matching reference screenshot */}
+          {/* 3-Column Findings */}
           <div className="space-y-2.5">
-            <div className="flex items-center gap-2 px-0.5 text-xs font-semibold text-[#9AA4B2]">
-              <Sparkles className="h-3.5 w-3.5 text-[#6EC4B4]" />
-              <span>Findings</span>
-            </div>
+            <div className="px-0.5 text-xs font-semibold text-[#9AA4B2]">Findings</div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               {/* Confirmed */}
@@ -397,19 +382,11 @@ export default function IntakePage() {
                         <div className="flex items-center gap-3 shrink-0">
                           <span
                             className={cn(
-                              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-                              isResolved
-                                ? 'bg-[#34D399]/12 text-[#34D399]'
-                                : 'bg-[#F59E0B]/12 text-[#F59E0B]'
+                              'text-xs font-medium',
+                              isResolved ? 'text-[#34D399]' : 'text-[#9AA4B2]'
                             )}
                           >
-                            <span
-                              className={cn(
-                                'h-1.5 w-1.5 rounded-full',
-                                isResolved ? 'bg-[#34D399]' : 'bg-[#F59E0B]'
-                              )}
-                            />
-                            {isResolved ? 'Answered' : 'Needs answer'}
+                            {isResolved ? 'Answered' : 'Open'}
                           </span>
                           {isResolved && (
                             <button

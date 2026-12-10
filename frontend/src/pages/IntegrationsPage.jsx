@@ -18,27 +18,14 @@ export default function IntegrationsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Analyzer Service</CardTitle>
-          <span
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
-              serverHealth.ok
-                ? 'bg-[#34D399]/12 text-[#34D399]'
-                : 'bg-[#6EC4B4]/12 text-[#6EC4B4]'
-            )}
-          >
-            <span
-              className={cn(
-                'h-1.5 w-1.5 rounded-full',
-                serverHealth.ok ? 'bg-[#34D399]' : 'bg-[#6EC4B4]'
-              )}
-            />
-            {serverHealth.ok ? 'Online' : 'Demo mode'}
+          <span className="text-xs font-medium text-[#9AA4B2]">
+            {serverHealth.ok ? 'Online' : 'Offline'}
           </span>
         </CardHeader>
         <CardContent className="text-sm text-[#9AA4B2]">
           {serverHealth.ok
-            ? 'Live request analysis and draft sharing are ready.'
-            : 'Running in interactive preview mode. Start the backend server anytime for live AI analysis.'}
+            ? 'Live request analysis and shareable links are enabled.'
+            : 'Running locally. Start the backend server to enable live analysis and shareable links.'}
         </CardContent>
       </Card>
 
@@ -57,13 +44,11 @@ export default function IntegrationsPage() {
                   <span className="text-sm font-semibold text-[#F2F4F7]">{item.name}</span>
                   <span
                     className={cn(
-                      'rounded-full px-2 py-0.5 text-[11px] font-medium',
-                      item.connected
-                        ? 'bg-[#34D399]/12 text-[#34D399]'
-                        : 'bg-[#181D24] text-[#9AA4B2]'
+                      'text-xs font-medium',
+                      item.connected ? 'text-[#34D399]' : 'text-[#6B7584]'
                     )}
                   >
-                    {item.connected ? 'Connected' : 'Not connected'}
+                    {item.connected ? 'Connected' : 'Off'}
                   </span>
                 </div>
                 <p className="text-xs text-[#9AA4B2]">{item.description}</p>

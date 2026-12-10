@@ -131,7 +131,7 @@ export default function AppLayout() {
                 className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm transition-colors hover:bg-[#181D24]"
               >
                 <span className="truncate text-[#F2F4F7]">{item.title}</span>
-                <span className="shrink-0 rounded-full bg-[#181D24] border border-[#222831] px-2 py-0.5 text-[11px] text-[#9AA4B2]">
+                <span className="shrink-0 text-xs text-[#6B7584]">
                   {item.kind}
                 </span>
               </button>

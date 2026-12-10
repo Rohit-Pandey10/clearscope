@@ -258,7 +258,7 @@ export default function DeliverablesPage() {
                                 {t.title}
                               </span>
                             </span>
-                            <span className="shrink-0 rounded-full bg-[#181D24] px-2 py-0.5 text-[11px] text-[#9AA4B2]">
+                            <span className="shrink-0 text-xs text-[#6B7584]">
                               {t.owner}
                             </span>
                           </button>

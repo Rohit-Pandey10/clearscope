@@ -81,19 +81,11 @@ export default function QuestionsPage() {
                     <div className="flex items-center gap-3">
                       <span
                         className={cn(
-                          'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-                          resolved
-                            ? 'bg-[#34D399]/12 text-[#34D399]'
-                            : 'bg-[#F59E0B]/12 text-[#F59E0B]'
+                          'text-xs font-medium',
+                          resolved ? 'text-[#34D399]' : 'text-[#9AA4B2]'
                         )}
                       >
-                        <span
-                          className={cn(
-                            'h-1.5 w-1.5 rounded-full',
-                            resolved ? 'bg-[#34D399]' : 'bg-[#F59E0B]'
-                          )}
-                        />
-                        {resolved ? 'Answered' : 'Needs answer'}
+                        {resolved ? 'Answered' : 'Open'}
                       </span>
                       {resolved && (
                         <button

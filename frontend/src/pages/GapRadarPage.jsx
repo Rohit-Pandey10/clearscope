@@ -200,18 +200,10 @@ export default function GapRadarPage() {
                         <div className="text-sm font-semibold text-[#F2F4F7]">{gap.title}</div>
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium shrink-0',
-                            isHigh
-                              ? 'bg-[#F87171]/12 text-[#F87171]'
-                              : 'bg-[#F59E0B]/12 text-[#F59E0B]'
+                            'text-xs font-medium shrink-0',
+                            isHigh ? 'text-[#F87171]' : 'text-[#F59E0B]'
                           )}
                         >
-                          <span
-                            className={cn(
-                              'h-1.5 w-1.5 rounded-full',
-                              isHigh ? 'bg-[#F87171]' : 'bg-[#F59E0B]'
-                            )}
-                          />
                           {badgeLabel}
                         </span>
                       </div>
@@ -245,7 +237,7 @@ export default function GapRadarPage() {
                       </div>
                     </div>
                   </div>
-                  <span className="rounded-full bg-[#34D399]/12 px-2.5 py-0.5 text-[11px] font-medium text-[#34D399] shrink-0">
+                  <span className="text-xs font-medium text-[#34D399] shrink-0">
                     Confirmed
                   </span>
                 </div>

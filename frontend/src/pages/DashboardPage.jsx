@@ -95,15 +95,7 @@ export default function DashboardPage() {
                   )}
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-[#F2F4F7]">{p.name}</span>
-                      {isCurrent && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#34D399]/14 px-2 py-0.5 text-[11px] font-medium text-[#34D399]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
-                          Active
-                        </span>
-                      )}
-                    </div>
+                    <div className="text-sm font-semibold text-[#F2F4F7]">{p.name}</div>
                     <div className="mt-1 text-xs text-[#9AA4B2]">
                       {p.repo} · Updated {p.updatedAt}
                     </div>

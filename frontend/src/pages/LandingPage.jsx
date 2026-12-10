@@ -9,7 +9,6 @@ import {
   ListChecks,
   Play,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import { BrandLogo } from '../components/ui/BrandLogo.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -324,12 +323,9 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                <div className="px-2 pt-4 flex items-start gap-2">
-                  <span className="mt-1 h-2 w-2 rounded-full bg-[#34D399] shrink-0" aria-hidden="true" />
-                  <div>
-                    <div className="text-[11px] font-medium text-[#F2F4F7]">System Online</div>
-                    <div className="text-[10px] text-[#6B7584]">All systems operational</div>
-                  </div>
+                <div className="px-2 pt-4 flex items-center gap-2">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#34D399] shrink-0" aria-hidden="true" />
+                  <span className="text-[11px] font-medium text-[#9AA4B2]">Online</span>
                 </div>
               </div>
 
@@ -382,7 +378,7 @@ export default function LandingPage() {
                     <h2 className="text-base sm:text-lg font-semibold text-[#F2F4F7]">
                       {selected.title}
                     </h2>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#222831] bg-[#181D24] px-2.5 py-1 text-xs font-medium text-[#F2F4F7]">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9AA4B2]">
                       <StatusDot color={selected.statusColor} />
                       {selected.status}
                     </span>
@@ -418,10 +414,7 @@ export default function LandingPage() {
 
                   {/* Findings */}
                   <div className="space-y-2.5">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-[#9AA4B2]">
-                      <Sparkles className="h-3.5 w-3.5 text-[#6EC4B4]" />
-                      <span>Findings</span>
-                    </div>
+                    <div className="text-xs font-medium text-[#9AA4B2]">Findings</div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
