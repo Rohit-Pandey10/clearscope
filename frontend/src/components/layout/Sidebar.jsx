@@ -1,13 +1,12 @@
 import { Link, NavLink } from 'react-router-dom';
 import {
-  FileCode2,
-  GitBranch,
-  LayoutDashboard,
-  MessageSquareMore,
+  AlertCircle,
+  FileText,
+  HelpCircle,
+  Inbox,
+  ListChecks,
   Plug,
-  Radar,
   Settings,
-  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { BrandLogo } from '../ui/BrandLogo.jsx';
@@ -15,26 +14,27 @@ import { useScope } from '../../context/ScopeContext.jsx';
 import { cn } from '../../lib/utils.js';
 
 export default function Sidebar({ mobileOpen, onClose }) {
-  const { questions, projects, activeProject, setActiveProjectId } = useScope();
+  const { questions, projects, activeProject, setActiveProjectId, serverHealth } = useScope();
+  const pendingQuestions = questions.filter((q) => q.status !== 'resolved').length;
 
   const navItems = [
-    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/intake', label: 'Requirement Intake', icon: SlidersHorizontal },
+    { to: '/dashboard', label: 'Inbox', icon: Inbox },
+    { to: '/intake', label: 'Requests', icon: ListChecks },
     {
       to: '/questions',
-      label: 'Clarifying Questions',
-      icon: MessageSquareMore,
-      count: questions.length,
+      label: 'Questions',
+      icon: HelpCircle,
+      count: pendingQuestions,
     },
-    { to: '/gap-radar', label: 'Scope Gap Radar', icon: Radar },
-    { to: '/deliverables', label: 'Deliverables', icon: FileCode2 },
-    { to: '/integrations', label: 'Integrations', icon: Plug },
+    { to: '/gap-radar', label: 'Missing Details', icon: AlertCircle },
+    { to: '/deliverables', label: 'Briefs', icon: FileText },
+    { to: '/integrations', label: 'Connections', icon: Plug },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
   const navContent = (
-    <aside className="flex h-full w-64 flex-col border-r border-[#22262E] bg-[#111418]">
-      <div className="flex h-14 items-center justify-between border-b border-[#22262E] px-4">
+    <aside className="flex h-full w-64 flex-col border-r border-[#222831] bg-[#12161B]">
+      <div className="flex h-16 items-center justify-between border-b border-[#222831] px-4">
         <Link to="/" onClick={onClose} className="min-w-0">
           <BrandLogo />
         </Link>
@@ -43,32 +43,32 @@ export default function Sidebar({ mobileOpen, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close navigation"
-            className="rounded-[2px] p-1 text-[#9CA3AF] hover:bg-[#161A20] hover:text-[#F3F4F6] lg:hidden"
+            className="rounded-[8px] p-1.5 text-[#9AA4B2] hover:bg-[#181D24] hover:text-[#F2F4F7] lg:hidden"
           >
             <X className="h-4 w-4" />
           </button>
         )}
       </div>
 
-      <div className="border-b border-[#22262E] px-3 py-2.5 md:hidden">
-        <label htmlFor="mobile-project-select" className="block font-mono text-[11px] uppercase tracking-[0.06em] text-[#6B7280] mb-1">
-          Project
+      <div className="border-b border-[#222831] px-3.5 py-3 md:hidden">
+        <label htmlFor="mobile-project-select" className="block text-xs font-medium text-[#9AA4B2] mb-1.5">
+          Client Request
         </label>
         <select
           id="mobile-project-select"
           value={activeProject.id}
           onChange={(e) => setActiveProjectId(e.target.value)}
-          className="w-full rounded-[4px] border border-[#22262E] bg-[#161A20] px-2.5 py-1.5 text-xs text-[#F3F4F6] focus:border-[#323844] focus:outline-none"
+          className="w-full rounded-[8px] border border-[#222831] bg-[#181D24] px-3 py-2 text-xs text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
         >
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.slug}
+              {p.name}
             </option>
           ))}
         </select>
       </div>
 
-      <nav aria-label="Workspace navigation" className="flex-1 space-y-0.5 px-2.5 py-3 overflow-y-auto">
+      <nav aria-label="Workspace navigation" className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -78,26 +78,28 @@ export default function Sidebar({ mobileOpen, onClose }) {
               onClick={onClose}
               className={({ isActive }) =>
                 cn(
-                  'group flex items-center justify-between gap-2 rounded-[4px] px-3 py-2 text-sm font-medium transition-colors duration-150 border-l-2',
+                  'group flex items-center justify-between gap-2 rounded-[8px] px-3 py-2.5 text-sm font-medium transition-colors duration-150',
                   isActive
-                    ? 'border-[#F97316] bg-[#161A20] text-[#F3F4F6]'
-                    : 'border-transparent text-[#9CA3AF] hover:bg-[#161A20]/60 hover:text-[#F3F4F6]'
+                    ? 'bg-[#6EC4B4]/12 text-[#F2F4F7]'
+                    : 'text-[#9AA4B2] hover:bg-[#181D24] hover:text-[#F2F4F7]'
                 )
               }
             >
               {({ isActive }) => (
                 <>
-                  <span className="flex items-center gap-2.5 min-w-0">
+                  <span className="flex items-center gap-3 min-w-0">
                     <Icon
                       className={cn(
                         'h-4 w-4 shrink-0 transition-colors',
-                        isActive ? 'text-[#F97316]' : 'text-[#6B7280] group-hover:text-[#9CA3AF]'
+                        isActive ? 'text-[#6EC4B4]' : 'text-[#6B7584] group-hover:text-[#9AA4B2]'
                       )}
                     />
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.count !== undefined && item.count > 0 && (
-                    <span className="font-mono text-xs text-[#6B7280]">[{item.count}]</span>
+                    <span className="rounded-full bg-[#181D24] border border-[#222831] px-2 py-0.5 text-[11px] font-medium text-[#9AA4B2]">
+                      {item.count}
+                    </span>
                   )}
                 </>
               )}
@@ -106,20 +108,25 @@ export default function Sidebar({ mobileOpen, onClose }) {
         })}
       </nav>
 
-      {/* Single-source version & repository metadata */}
-      <div className="border-t border-[#22262E] p-3">
-        <a
-          href="https://github.com/Rohit-Pandey10/clearscope"
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-2.5 rounded-[4px] border border-[#22262E] bg-[#0B0D10] px-3 py-2 text-xs text-[#9CA3AF] transition-colors hover:border-[#323844] hover:text-[#F3F4F6]"
-        >
-          <GitBranch className="h-3.5 w-3.5 shrink-0 text-[#6B7280]" />
+      {/* Quiet System Status matching reference */}
+      <div className="border-t border-[#222831] p-4">
+        <div className="flex items-start gap-2.5">
+          <span
+            className={cn(
+              'mt-1.5 h-2 w-2 shrink-0 rounded-full',
+              serverHealth.ok ? 'bg-[#34D399]' : 'bg-[#6EC4B4]'
+            )}
+            aria-hidden="true"
+          />
           <div className="min-w-0">
-            <div className="font-mono text-[11px] text-[#6B7280]">v1.0.4 // REPO</div>
-            <div className="truncate font-mono text-xs text-[#9CA3AF]">Rohit-Pandey10/clearscope</div>
+            <div className="text-xs font-medium text-[#F2F4F7]">
+              {serverHealth.ok ? 'System Online' : 'Workspace Ready'}
+            </div>
+            <div className="mt-0.5 text-[11px] text-[#6B7584]">
+              {serverHealth.ok ? 'All systems operational' : 'Interactive demo ready'}
+            </div>
           </div>
-        </a>
+        </div>
       </div>
     </aside>
   );
@@ -129,7 +136,7 @@ export default function Sidebar({ mobileOpen, onClose }) {
       <div className="hidden lg:block h-full shrink-0">{navContent}</div>
       {mobileOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
-          <div className="fixed inset-0 bg-black/80" onClick={onClose} aria-hidden="true" />
+          <div className="fixed inset-0 bg-black/75 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
           <div className="relative z-10 h-full">{navContent}</div>
         </div>
       )}

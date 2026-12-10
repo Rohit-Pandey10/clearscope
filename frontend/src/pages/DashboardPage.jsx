@@ -1,108 +1,87 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, CheckCircle2, FileText, HelpCircle, Plus } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Progress } from '../components/ui/Progress.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
+import { cn } from '../lib/utils.js';
 
 export default function DashboardPage() {
-  const { activeProject, projects, setActiveProjectId, metrics, questions, gaps, milestones, serverHealth } =
+  const { activeProject, projects, setActiveProjectId, metrics, questions, gaps, milestones } =
     useScope();
 
   const totalTasks = milestones.reduce((acc, m) => acc + m.tasks.length, 0);
   const doneTasks = milestones.reduce((acc, m) => acc + m.tasks.filter((t) => t.done).length, 0);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">Workspace Overview</h1>
-          <p className="mt-1 font-mono text-xs text-[#6B7280]">
-            Projects / {activeProject.slug} / Dashboard
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">Inbox</h1>
+          <p className="mt-1 text-sm text-[#9AA4B2]">
+            Keep track of incoming client requests, open questions, and ready-to-share briefs.
           </p>
         </div>
         <Link to="/intake">
           <Button variant="primary" size="sm">
-            <span>New Brief Intake</span>
-            <ArrowRight className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5" />
+            <span>Analyse a request</span>
           </Button>
         </Link>
       </div>
 
-      {/* Unified Divided KPI Strip */}
-      <div className="rounded-[4px] border border-[#22262E] bg-[#111418] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#22262E]">
-        <div className="p-5">
-          <div className="section-header">01 // SCOPE CLARITY</div>
-          <div className="mt-2 text-[32px] leading-none font-semibold text-[#F3F4F6] tabular-nums">
-            {metrics.clarityPct}%
-          </div>
-          <div className="mt-2 font-mono text-xs text-[#6B7280]">
-            DELTA: +{metrics.clarityDelta}% FROM INITIAL
-          </div>
-        </div>
+      {/* Calm Summary Row */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card>
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-[#9AA4B2]">Current brief clarity</span>
+              <span className="text-xs font-semibold text-[#6EC4B4]">{metrics.clarityPct}%</span>
+            </div>
+            <Progress value={metrics.clarityPct} />
+            <p className="text-xs text-[#6B7584]">
+              {metrics.pendingAmbiguities === 0
+                ? 'All questions answered'
+                : `${metrics.pendingAmbiguities} question(s) waiting for a reply`}
+            </p>
+          </CardContent>
+        </Card>
 
-        <div className="p-5">
-          <div className="section-header">02 // QUESTIONS</div>
-          <div className="mt-2 text-[32px] leading-none font-semibold text-[#F3F4F6] tabular-nums">
-            {questions.length}
-          </div>
-          <div className="mt-2 font-mono text-xs text-[#6B7280]">
-            {metrics.pendingAmbiguities} PENDING RESOLUTION
-          </div>
-        </div>
+        <Card>
+          <CardContent className="space-y-1.5">
+            <div className="text-xs font-medium text-[#9AA4B2]">Missing details</div>
+            <div className="text-2xl font-semibold text-[#F2F4F7]">
+              {metrics.openGapsCount === 0 ? 'All clear' : `${metrics.openGapsCount} to confirm`}
+            </div>
+            <p className="text-xs text-[#6B7584]">
+              {gaps.filter((g) => g.status === 'resolved').length} of {gaps.length} baseline areas covered
+            </p>
+          </CardContent>
+        </Card>
 
-        <div className="p-5">
-          <div className="section-header">03 // OPEN GAPS</div>
-          <div className="mt-2 text-[32px] leading-none font-semibold text-[#F3F4F6] tabular-nums">
-            {metrics.openGapsCount}
-          </div>
-          <div className="mt-2 font-mono text-xs text-[#6B7280]">
-            {metrics.highCount} HIGH · {metrics.medCount} MED
-          </div>
-        </div>
-
-        <div className="p-5">
-          <div className="section-header">04 // DELIVERABLE TASKS</div>
-          <div className="mt-2 text-[32px] leading-none font-semibold text-[#F3F4F6] tabular-nums">
-            {doneTasks}/{totalTasks}
-          </div>
-          <div className="mt-3">
-            <Progress value={Math.round((doneTasks / Math.max(1, totalTasks)) * 100)} />
-          </div>
-        </div>
+        <Card>
+          <CardContent className="space-y-1.5">
+            <div className="text-xs font-medium text-[#9AA4B2]">Action checklist</div>
+            <div className="text-2xl font-semibold text-[#F2F4F7]">
+              {doneTasks} of {totalTasks} done
+            </div>
+            <p className="text-xs text-[#6B7584]">
+              Across {milestones.length} project phases
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Quick Workflow Links */}
-      <div className="rounded-[4px] border border-[#22262E] bg-[#111418] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#22262E]">
-        <Link to="/intake" className="p-5 transition-colors hover:bg-[#161A20]">
-          <div className="section-header">01 // REQUIREMENT INTAKE</div>
-          <p className="mt-2 text-xs text-[#9CA3AF] leading-relaxed">
-            Paste raw client messages, run verbatim quote extraction, and answer Socratic questions.
-          </p>
-        </Link>
-
-        <Link to="/gap-radar" className="p-5 transition-colors hover:bg-[#161A20]">
-          <div className="section-header">02 // SCOPE GAP RADAR</div>
-          <p className="mt-2 text-xs text-[#9CA3AF] leading-relaxed">
-            Inspect security, caching, and integration risks across the 5-axis completeness matrix.
-          </p>
-        </Link>
-
-        <Link to="/deliverables" className="p-5 transition-colors hover:bg-[#161A20]">
-          <div className="section-header">03 // DELIVERABLE FORGE</div>
-          <p className="mt-2 text-xs text-[#9CA3AF] leading-relaxed">
-            Export clearscope_project_spec.md, milestones, and GitHub Issues payloads.
-          </p>
-        </Link>
-      </div>
-
-      {/* Active Projects & Engine Status */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {/* Active Requests & Guided Next Steps */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>01 // ACTIVE SCOPED PROJECTS</CardTitle>
+            <CardTitle>Recent Requests</CardTitle>
+            <Link to="/intake" className="text-xs font-medium text-[#6EC4B4] hover:underline">
+              Open active request →
+            </Link>
           </CardHeader>
-          <div className="divide-y divide-[#22262E]">
+          <div className="divide-y divide-[#222831]">
             {projects.map((p) => {
               const isCurrent = p.id === activeProject.id;
               return (
@@ -110,16 +89,27 @@ export default function DashboardPage() {
                   key={p.id}
                   type="button"
                   onClick={() => setActiveProjectId(p.id)}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#161A20]"
+                  className={cn(
+                    'flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors',
+                    isCurrent ? 'bg-[#6EC4B4]/[0.07]' : 'hover:bg-[#181D24]'
+                  )}
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-[#F3F4F6]">{p.name}</div>
-                    <div className="mt-0.5 truncate font-mono text-xs text-[#6B7280]">
-                      {p.slug} · {p.repo}
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-[#F2F4F7]">{p.name}</span>
+                      {isCurrent && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#34D399]/14 px-2 py-0.5 text-[11px] font-medium text-[#34D399]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 text-xs text-[#9AA4B2]">
+                      {p.repo} · Updated {p.updatedAt}
                     </div>
                   </div>
-                  <span className="shrink-0 font-mono text-xs text-[#9CA3AF]">
-                    {isCurrent ? 'ACTIVE' : 'SWITCH'}
+                  <span className="shrink-0 text-xs font-medium text-[#9AA4B2]">
+                    {isCurrent ? 'Selected' : 'Switch'}
                   </span>
                 </button>
               );
@@ -129,27 +119,50 @@ export default function DashboardPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>02 // ENGINE STATUS</CardTitle>
+            <CardTitle>Recommended Next Steps</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-2.5 font-mono text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[#6B7280]">API</span>
-              <span className="text-[#F3F4F6]">
-                {serverHealth.ok ? 'ONLINE (/api/health)' : 'LOCAL DEMO'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[#6B7280]">DRAFTS</span>
-              <span className="text-[#F3F4F6]">
-                {serverHealth.drafts ? 'MONGODB TTL' : 'LOCALSTORAGE'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[#6B7280]">GAPS</span>
-              <span className="text-[#F3F4F6]">
-                {gaps.filter((g) => g.status === 'resolved').length}/{gaps.length} RESOLVED
-              </span>
-            </div>
+          <CardContent className="space-y-3">
+            <Link
+              to="/intake"
+              className="flex items-start gap-3 rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 hover:border-[#303844] transition-colors"
+            >
+              <CheckCircle2 className="h-4 w-4 text-[#6EC4B4] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#F2F4F7]">1. Review highlighted message</div>
+                <p className="mt-0.5 text-xs text-[#9AA4B2]">
+                  Check what’s confirmed and what wording needs clarity.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/questions"
+              className="flex items-start gap-3 rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 hover:border-[#303844] transition-colors"
+            >
+              <HelpCircle className="h-4 w-4 text-[#F59E0B] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#F2F4F7]">
+                  2. Answer {questions.filter((q) => q.status !== 'resolved').length} open questions
+                </div>
+                <p className="mt-0.5 text-xs text-[#9AA4B2]">
+                  Turn vague expectations into simple agreed decisions.
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/deliverables"
+              className="flex items-start gap-3 rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 hover:border-[#303844] transition-colors"
+            >
+              <FileText className="h-4 w-4 text-[#34D399] shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#F2F4F7]">3. Share final brief</div>
+                <p className="mt-0.5 text-xs text-[#9AA4B2]">
+                  Download or copy a clean summary for your team and client.
+                </p>
+              </div>
+              <ArrowRight className="h-3.5 w-3.5 text-[#6B7584] shrink-0 mt-0.5 ml-auto" />
+            </Link>
           </CardContent>
         </Card>
       </div>

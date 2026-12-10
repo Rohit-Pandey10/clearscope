@@ -1,119 +1,118 @@
 export const PROJECTS = [
   {
-    id: 'clearscope-demo',
-    slug: 'clearscope-eight.vercel.app',
-    name: 'ClearScope Hackathon Build',
-    repo: 'Rohit-Pandey10/clearscope',
+    id: 'northstar-studio',
+    slug: 'northstar-studio',
+    name: 'Northstar Studio — Website Redesign',
+    repo: 'Northstar Studio',
     updatedAt: 'Dec 10, 2026',
   },
   {
     id: 'real-estate-portal',
-    slug: 'estate-flow.vercel.app',
-    name: 'Real Estate Lead Portal',
-    repo: 'Rohit-Pandey10/estate-flow',
+    slug: 'estate-flow',
+    name: 'EstateFlow — Lead Portal',
+    repo: 'EstateFlow Realty',
     updatedAt: 'Dec 08, 2026',
   },
 ];
 
 export const INITIAL_BRIEF =
-  'An application designed to gather requirements from creative/technical project briefs, ask intelligent follow-up questions to clarify requirements, identify missing information, and generate project outputs like PRDs, timelines, and competitive analysis.';
+  'We need a modern website for Northstar Studio that can launch quickly and help us get more customers, with a portfolio showcase, team bios, and an inquiry form.';
 
-export const PLAYGROUND_DEFAULT_BRIEF =
-  'Building a hackathon tool called ClearScope. It ingests messy project briefs, asks follow-up questions to resolve ambiguities, identifies missing requirements, and outputs a complete PRD, task list, and tech stack.';
+export const PLAYGROUND_DEFAULT_BRIEF = INITIAL_BRIEF;
 
 export const INITIAL_QUESTIONS = [
   {
     id: 'q1',
-    title: 'Q1: Authentication & Access',
-    prompt: 'Will collaborators require GitHub OAuth or role-based access?',
+    title: 'Primary Audience',
+    prompt: 'Who is the primary audience visiting the new Northstar Studio website?',
     kind: 'text',
     status: 'resolved',
-    answer: 'GitHub OAuth with basic team invites.',
-    draftAnswer: 'GitHub OAuth with basic team invites.',
-    resolvedBadge: 'Resolved: Added to Auth Scope',
-    category: 'Auth Scope',
+    answer: 'B2B founders and product teams looking for brand and web design.',
+    draftAnswer: 'B2B founders and product teams looking for brand and web design.',
+    resolvedBadge: 'Confirmed',
+    category: 'Audience',
   },
   {
     id: 'q2',
-    title: 'Q2: Output Formats',
-    prompt: 'Should PRDs export to Markdown, PDF, or directly to GitHub Issues & Linear?',
+    title: 'Pages Required for Launch',
+    prompt: 'Which pages need to be ready on day one (e.g., Home, Work, About, Contact)?',
     kind: 'text',
     status: 'pending',
     answer: '',
-    draftAnswer: 'Export to Markdown and sync directly to GitHub Issues',
-    resolvedBadge: 'Resolved: Added to Deliverables',
-    category: 'Export Formats',
+    draftAnswer: 'Home, Selected Work, About, and a Contact inquiry page.',
+    resolvedBadge: 'Confirmed',
+    category: 'Launch Scope',
   },
   {
     id: 'q3',
-    title: 'Q3: Security & Caching Alert',
-    prompt: 'Rate-limiting and prompt token caching were not specified in the brief. Add Redis-based caching?',
+    title: 'Target Launch Date',
+    prompt: '“Launch quickly” is open to interpretation — should we target a specific launch window?',
     kind: 'choice',
     status: 'pending',
     answer: '',
     draftAnswer: '',
-    recommendedLabel: 'Yes, Add Redis Caching (Recommended)',
-    skipLabel: 'Skip for MVP',
-    recommendedAnswer: 'Redis token-bucket rate limiting and prompt caching enabled.',
-    skipAnswer: 'Deferred Redis caching for post-MVP milestone.',
-    resolvedBadge: 'Resolved: Caching Scope Updated',
-    category: 'Rate Limiting',
+    recommendedLabel: 'Confirm 3-week launch window (Recommended)',
+    skipLabel: 'Decide timeline later',
+    recommendedAnswer: 'Target a 3-week launch with weekly check-ins every Friday.',
+    skipAnswer: 'Timeline to be confirmed after initial wireframes.',
+    resolvedBadge: 'Confirmed',
+    category: 'Timeline',
   },
 ];
 
 export const INITIAL_GAPS = [
   {
     id: 'gap-rate-limit',
-    title: 'API Rate Limiting & Abuse Prevention (Security)',
+    title: 'Target launch date & review cadence',
     risk: 'high',
     status: 'open',
     description:
-      "The brief doesn't specify rate limits or API request throttling for LLM extraction endpoints. Risk: High token cost & abuse vulnerability.",
-    actionLabel: 'Review Recommendation: Implement Redis Token Bucket Rate Limiter',
-    resolvedText: 'Resolved: Express rate limiter + Redis token bucket middleware scoped.',
-    recommendation: 'Add Redis rate-limiting middleware to backend API routes',
-    axisKey: 'security',
+      'The message says “launch quickly” without a calendar date or review milestones.',
+    actionLabel: 'Add 3-week launch plan',
+    resolvedText: 'Target launch window and weekly Friday reviews added to the brief.',
+    recommendation: 'Set a clear launch date and weekly client review check-ins',
+    axisKey: 'performance',
   },
   {
     id: 'gap-export',
-    title: 'Export Formats & Integrations (Data & Deliverables)',
+    title: 'Exact page count & content ownership',
     risk: 'medium',
     status: 'open',
     description:
-      'Target export endpoints (GitHub Issues vs Linear vs Raw Markdown) require configuration.',
-    actionLabel: 'Add to Scope',
-    resolvedText: 'Resolved: Markdown download, GitHub Issues sync, and Linear export added.',
-    recommendation: 'Define standard Markdown export schemas for GitHub Issue syncing',
+      'Clarify which pages are included at launch and who supplies the copy and case study images.',
+    actionLabel: 'Confirm launch pages',
+    resolvedText: 'Confirmed 4 launch pages with client-supplied photos and team bios.',
+    recommendation: 'List the exact launch pages and confirm who provides copy & photos',
     axisKey: 'deliverables',
   },
   {
     id: 'gap-caching',
-    title: 'Prompt Token Caching & Fallback Guards (Performance)',
+    title: 'Success goal for “more customers”',
     risk: 'low',
     status: 'open',
     description:
-      'Repeated brief analyses would benefit from deterministic token caching and provider failover.',
-    actionLabel: 'Add to Scope',
-    resolvedText: 'Resolved: Groq -> Gemini -> rules failover + response caching scoped.',
-    recommendation: 'Specify token caching strategies for LLM extraction calls',
-    axisKey: 'performance',
+      'Define what counts as a conversion (e.g., inquiry form submissions or booked intro calls).',
+    actionLabel: 'Define conversion goal',
+    resolvedText: 'Primary goal set to booked intro calls via the inquiry form.',
+    recommendation: 'Define one clear customer conversion goal for the inquiry form',
+    axisKey: 'functional',
   },
   {
     id: 'gap-auth',
-    title: 'Authentication & Multi-Tenancy (Access Control)',
+    title: 'Primary audience & positioning',
     risk: 'resolved',
     status: 'resolved',
-    description: 'GitHub OAuth confirmed with basic team invites.',
-    resolvedText: 'Resolved: GitHub OAuth confirmed with basic team invites.',
+    description: 'B2B founders and product teams looking for brand and web design.',
+    resolvedText: 'Target audience confirmed as B2B founders and product teams.',
     axisKey: 'security',
   },
   {
     id: 'gap-db',
-    title: 'Database & State Persistence (Architecture)',
+    title: 'Core deliverable & brand showcase',
     risk: 'resolved',
     status: 'resolved',
-    description: 'MongoDB 30-day TTL draft persistence + local session state confirmed.',
-    resolvedText: 'Resolved: Draft persistence & schema validation confirmed.',
+    description: 'Website redesign featuring portfolio showcase, team bios, and inquiry form.',
+    resolvedText: 'Core website structure and inquiry flow confirmed.',
     axisKey: 'architecture',
   },
 ];
@@ -122,120 +121,108 @@ export const INITIAL_RECOMMENDATIONS = [
   {
     id: 'rec-1',
     gapId: 'gap-rate-limit',
-    text: 'Add Redis rate-limiting middleware to backend API routes',
+    text: 'Set a clear launch date and weekly client review check-ins',
     priority: 'High',
     applied: false,
   },
   {
     id: 'rec-2',
-    gapId: 'gap-caching',
-    text: 'Specify token caching strategies for LLM extraction calls',
+    gapId: 'gap-export',
+    text: 'List the exact launch pages and confirm who provides copy & photos',
     priority: 'Medium',
     applied: false,
   },
   {
     id: 'rec-3',
-    gapId: 'gap-export',
-    text: 'Define standard Markdown export schemas for GitHub Issue syncing',
+    gapId: 'gap-caching',
+    text: 'Define one clear customer conversion goal for the inquiry form',
     priority: 'Low',
     applied: false,
   },
 ];
 
 export const SPEC_SECTIONS = [
-  { id: 'sec-1', title: 'Section 1', label: 'Executive Summary' },
-  { id: 'sec-2', title: 'Section 2', label: 'Core Functional Requirements' },
-  { id: 'sec-3', title: 'Section 3', label: 'Technical Architecture & Tech Stack' },
-  { id: 'sec-4', title: 'Section 4', label: 'Data Models & API Contracts' },
-  { id: 'sec-5', title: 'Section 5', label: 'Implementation Milestones & Timeline' },
-  { id: 'sec-6', title: 'Section 6', label: 'Security, Rate-Limiting & Caching' },
-  { id: 'sec-7', title: 'Section 7', label: 'Sizing & Resource Estimates' },
+  { id: 'sec-1', title: 'Section 1', label: 'Request Summary' },
+  { id: 'sec-2', title: 'Section 2', label: 'Confirmed Scope' },
+  { id: 'sec-3', title: 'Section 3', label: 'Decisions & Answers' },
+  { id: 'sec-4', title: 'Section 4', label: 'Action Checklist' },
+  { id: 'sec-5', title: 'Section 5', label: 'Open Details & Next Steps' },
+  { id: 'sec-6', title: 'Section 6', label: 'Timeline & Readiness' },
 ];
 
 export const DEFAULT_MILESTONES = [
   {
     id: 'm1',
-    title: 'Milestone 1: Authentication & Intake Module',
-    window: 'Days 1–4',
+    title: 'Phase 1: Discovery & Content Gathering',
+    window: 'Week 1',
     status: 'completed',
     tasks: [
-      { id: 't1', title: 'Raw brief ingestion & 5,000 char sanitization', done: true, owner: 'Backend' },
-      { id: 't2', title: 'GitHub OAuth & project workspace switcher', done: true, owner: 'Full-stack' },
-      { id: 't3', title: 'Verbatim quote offset verifier & baseline slots', done: true, owner: 'Backend' },
+      { id: 't1', title: 'Confirm target audience and core pages', done: true, owner: 'Client & Lead' },
+      { id: 't2', title: 'Collect portfolio case studies, logo, and team photos', done: true, owner: 'Client' },
+      { id: 't3', title: 'Approve sitemap and page structure', done: true, owner: 'Design' },
     ],
   },
   {
     id: 'm2',
-    title: 'Milestone 2: Socratic Clarifier Engine',
-    window: 'Days 5–8',
+    title: 'Phase 2: Design & Messaging',
+    window: 'Week 2',
     status: 'in_progress',
     tasks: [
-      { id: 't4', title: 'Ranked clarifying question generator (Groq/Gemini)', done: true, owner: 'AI Engine' },
-      { id: 't5', title: 'Interactive Q&A dialogue & clarity score telemetry', done: true, owner: 'Frontend' },
-      { id: 't6', title: 'Inline quote-to-finding highlight synchronization', done: false, owner: 'Frontend' },
+      { id: 't4', title: 'Create visual direction for homepage & portfolio', done: true, owner: 'Design' },
+      { id: 't5', title: 'Write clear headlines and inquiry call-to-action', done: true, owner: 'Copy' },
+      { id: 't6', title: 'Review desktop & mobile layout with client', done: false, owner: 'Client' },
     ],
   },
   {
     id: 'm3',
-    title: 'Milestone 3: Gap Analysis & Risk Radar',
-    window: 'Days 9–12',
+    title: 'Phase 3: Build & Launch Readiness',
+    window: 'Week 3',
     status: 'pending',
     tasks: [
-      { id: 't7', title: '5-axis Scope Completeness Radar matrix', done: true, owner: 'Frontend' },
-      { id: 't8', title: 'Automated security & rate-limit gap flagging', done: false, owner: 'Backend' },
-      { id: 't9', title: 'One-click actionable recommendation patching', done: false, owner: 'Full-stack' },
-    ],
-  },
-  {
-    id: 'm4',
-    title: 'Milestone 4: Deliverables Forge & GitHub Sync',
-    window: 'Days 13–16',
-    status: 'pending',
-    tasks: [
-      { id: 't10', title: 'Markdown PRD generator & section navigator', done: true, owner: 'Frontend' },
-      { id: 't11', title: 'GitHub Issues & Linear batch export payload', done: false, owner: 'Integrations' },
-      { id: 't12', title: 'Print/PDF report styling & Vercel service deploy', done: false, owner: 'DevOps' },
+      { id: 't7', title: 'Build responsive pages and inquiry form', done: true, owner: 'Build' },
+      { id: 't8', title: 'Test form notifications, links, and mobile polish', done: false, owner: 'QA' },
+      { id: 't9', title: 'Final sign-off and live domain launch', done: false, owner: 'Launch' },
     ],
   },
 ];
 
 export const INTEGRATIONS_LIST = [
   {
-    id: 'github',
-    name: 'GitHub Issues & Repo Sync',
-    description: 'Push finalized milestones and functional requirements directly as labeled issues.',
-    target: 'Rohit-Pandey10/clearscope',
+    id: 'markdown',
+    name: 'Brief & Summary Export',
+    description: 'Download a clean project brief or copy a summary straight to your clipboard.',
+    target: 'Local download / Clipboard',
     connected: true,
-    badge: 'Connected',
+    badge: 'Active',
+  },
+  {
+    id: 'github',
+    name: 'GitHub Issues',
+    description: 'Turn confirmed action items into ready-to-assign tasks for your engineering team.',
+    target: 'Optional repository sync',
+    connected: false,
+    badge: 'Available',
   },
   {
     id: 'linear',
-    name: 'Linear Cycles & Projects',
-    description: 'Sync scoped tasks, priority labels, and risk alerts into Linear teams.',
-    target: 'ClearScope Engineering',
+    name: 'Linear Projects',
+    description: 'Send clarified scope decisions and milestones directly to a Linear team.',
+    target: 'Workspace export',
     connected: false,
-    badge: 'Ready to Connect',
-  },
-  {
-    id: 'markdown',
-    name: 'Markdown & SOW Export',
-    description: 'Download structured clearscope_project_spec.md and printable executive reports.',
-    target: 'Local / Clipboard',
-    connected: true,
-    badge: 'Enabled',
+    badge: 'Available',
   },
   {
     id: 'mongodb',
-    name: 'MongoDB Draft Persistence',
-    description: 'Store shareable 30-day TTL scope snapshots via /api/drafts.',
-    target: 'Express API (/api/drafts)',
+    name: 'Shareable Links',
+    description: 'Save a private 30-day link so clients and teammates can review the same findings.',
+    target: 'Server draft storage',
     connected: false,
-    badge: 'Optional (ENV)',
+    badge: 'Optional',
   },
 ];
 
 export function buildMarkdownSpec({
-  projectName = 'ClearScope',
+  projectName = 'ClearScope Request',
   brief,
   questions,
   gaps,
@@ -248,87 +235,90 @@ export function buildMarkdownSpec({
 
   const openGaps = gaps
     .filter((g) => g.status !== 'resolved')
-    .map((g) => `- [${g.risk.toUpperCase()}] ${g.title}: ${g.description}`);
+    .map((g) => `- [Needs attention] ${g.title}: ${g.description}`);
 
   const resolvedGaps = gaps
     .filter((g) => g.status === 'resolved')
-    .map((g) => `- [RESOLVED] ${g.title}: ${g.resolvedText}`);
+    .map((g) => `- [Confirmed] ${g.title}: ${g.resolvedText}`);
 
   const briefSections = analysisResult?.brief?.sections?.length
     ? analysisResult.brief.sections.map((s) => `- **${s.label}** (${s.status}): ${s.value}`)
     : [
-        '- FR-1: Raw Brief Ingestion (markdown, plain text, verbatim verification)',
-        '- FR-2: Socratic Questioning Dialog (interactive clarification thread)',
-        '- FR-3: Scope Gap & Risk Audit (radar metric, missing scope flagger)',
-        '- FR-4: Document Forge (Markdown, PRD, architecture, SOW export)',
-        '- FR-5: External Sync (GitHub Issues & Linear API)',
+        '- **Website Redesign:** Portfolio showcase, team bios, and customer inquiry form',
+        '- **Audience:** B2B founders and product teams',
+        '- **Launch Plan:** Core pages ready for launch with clear review milestones',
       ];
 
   const milestoneLines = milestones.map(
     (m) => `- ${m.title} (${m.window}) — ${m.tasks.filter((t) => t.done).length}/${m.tasks.length} complete`
   );
 
-  return `# Project Specification: ${projectName}
+  return `# Project Brief: ${projectName}
 
-## 1. Executive Summary & Problem Statement
+## 1. Original Request Summary
 ${brief}
 
-## 2. Technical Stack & Architecture
-- Frontend: React 18, Vite, Tailwind CSS, Lucide Icons, React Router
-- Backend: Node.js Express API (/api/analyze, /api/drafts, /api/health), Helmet, Rate Limiter
-- AI Engine: Groq -> Gemini -> Deterministic Rules Failover + Verbatim Quote Verifier
-- Database: MongoDB (Optional 30-day TTL Drafts) + Client Session Persistence
-- Deployment: Vercel Multi-Service Routing (Frontend + Backend API)
-
-## 3. Core Functional Requirements
+## 2. Confirmed Scope
 ${briefSections.join('\n')}
 
-## 4. Clarified Decisions & Stakeholder Answers
-${resolvedAnswers.length ? resolvedAnswers.join('\n') : '- Pending initial stakeholder responses.'}
+## 3. Clarified Decisions & Answers
+${resolvedAnswers.length ? resolvedAnswers.join('\n') : '- Waiting for initial client responses.'}
 
-## 5. Implementation Milestones (${milestones.length} Phases)
+## 4. Action Checklist & Phases (${milestones.length} Phases)
 ${milestoneLines.join('\n')}
 
-## 6. Security, Rate-Limiting & Gap Matrix
+## 5. Missing Details & Confirmations
 ${[...resolvedGaps, ...openGaps].join('\n')}
 
-## 7. Sizing & Resource Estimates
-- Target Timeline: 2–3 Weeks (4 structured milestones)
-- Scope Items Tracked: ${milestones.reduce((acc, m) => acc + m.tasks.length, 0)} tasks
-- Audit Readiness: ${openGaps.length === 0 ? 'All identified gaps resolved' : `${openGaps.length} active gap(s) remaining`}
+## 6. Timeline & Readiness
+- Target Schedule: ${milestones.length} phases
+- Action Items Tracked: ${milestones.reduce((acc, m) => acc + m.tasks.length, 0)} items
+- Status: ${openGaps.length === 0 ? 'All identified details confirmed' : `${openGaps.length} detail(s) still open`}
 `;
 }
 
 export function mapAnalysisToWorkspace(result) {
-  const mappedQuestions = (result.questions || []).map((q, idx) => ({
-    id: q.id || `q-${idx + 1}`,
-    title: `Q${idx + 1}: ${q.linkedTo?.key ? q.linkedTo.key.toUpperCase() : 'Requirement Clarification'}`,
-    prompt: q.text,
-    kind: 'text',
-    status: 'pending',
-    answer: '',
-    draftAnswer: '',
-    resolvedBadge: 'Resolved: Added to Scope',
-    category: q.linkedTo?.key ? q.linkedTo.key : 'Clarification',
-    linkedTo: q.linkedTo,
-  }));
+  const keyLabels = {
+    scope: 'Deliverable Scope',
+    timeline: 'Timeline & Launch Date',
+    content: 'Content & Assets',
+    acceptance: 'Sign-off & Revisions',
+    budget: 'Budget & Constraints',
+  };
+
+  const mappedQuestions = (result.questions || []).map((q, idx) => {
+    const rawKey = q.linkedTo?.key;
+    const friendlyTitle = (rawKey && keyLabels[rawKey]) || `Follow-up ${idx + 1}`;
+    return {
+      id: q.id || `q-${idx + 1}`,
+      title: friendlyTitle,
+      prompt: q.text,
+      kind: 'text',
+      status: 'pending',
+      answer: '',
+      draftAnswer: '',
+      resolvedBadge: 'Confirmed',
+      category: friendlyTitle,
+      linkedTo: q.linkedTo,
+    };
+  });
 
   const mappedGaps = (result.baseline || []).map((b) => {
     const isCovered = b.status === 'covered';
     const isUnclear = b.status === 'unclear';
     return {
       id: `gap-${b.key}`,
-      title: `${b.label} (${b.key})`,
+      title: b.label,
       risk: isCovered ? 'resolved' : isUnclear ? 'medium' : 'high',
       status: isCovered ? 'resolved' : 'open',
       description: isCovered
-        ? `Confirmed from brief (${b.itemIds?.length || 1} verified item).`
+        ? `Confirmed directly from the client message (${b.itemIds?.length || 1} source highlight).`
         : isUnclear
-          ? 'Mentioned with vague wording in the brief; requires concrete acceptance criteria.'
-          : 'Not mentioned in the initial client message. Missing baseline requirement.',
-      actionLabel: isUnclear ? 'Clarify & Add to Scope' : 'Add Baseline Requirement to Scope',
-      resolvedText: `Resolved: ${b.label} confirmed in scope.`,
-      recommendation: `Define ${b.label.toLowerCase()} explicitly before implementation`,
+          ? 'Mentioned with vague wording in the message and needs a concrete decision.'
+          : 'Not mentioned in the original message yet.',
+      actionLabel: isUnclear ? 'Clarify & confirm' : 'Add to brief',
+      resolvedText: `${b.label} confirmed in the project brief.`,
+      recommendation: `Confirm ${b.label.toLowerCase()} with the client`,
       axisKey:
         b.key === 'scope'
           ? 'functional'
@@ -355,27 +345,27 @@ export function mapAnalysisToWorkspace(result) {
     id: c.id || `task-${idx + 1}`,
     title: c.text,
     done: c.kind !== 'open',
-    owner: c.kind === 'open' ? 'Needs Client' : 'Engineering',
+    owner: c.kind === 'open' ? 'Needs Client' : 'Confirmed',
   }));
 
   const mappedMilestones = [
     {
       id: 'm-live-1',
-      title: 'Milestone 1: Confirmed Deliverables & Setup',
+      title: 'Phase 1: Confirmed Deliverables',
       window: 'Week 1',
       status: 'in_progress',
       tasks: checklistTasks.filter((t) => t.done).length
         ? checklistTasks.filter((t) => t.done)
-        : [{ id: 't-init', title: 'Initialize project architecture from brief', done: true, owner: 'Engineering' }],
+        : [{ id: 't-init', title: 'Confirm project goals from client message', done: true, owner: 'Team' }],
     },
     {
       id: 'm-live-2',
-      title: 'Milestone 2: Open Items & Client Sign-off',
+      title: 'Phase 2: Open Items & Client Sign-off',
       window: 'Week 2',
       status: 'pending',
       tasks: checklistTasks.filter((t) => !t.done).length
         ? checklistTasks.filter((t) => !t.done)
-        : [{ id: 't-qa', title: 'Final review & production deployment', done: false, owner: 'QA' }],
+        : [{ id: 't-qa', title: 'Final review and client sign-off', done: false, owner: 'Client' }],
     },
   ];
 

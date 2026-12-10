@@ -29,8 +29,8 @@ beforeEach(() => {
   });
 });
 
-describe('ClearScope multi-page workspace', () => {
-  it('renders Landing playground and navigates to Intake', async () => {
+describe('ClearScope user-friendly workspace', () => {
+  it('renders Landing preview and navigates to Request Analysis', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -38,14 +38,14 @@ describe('ClearScope multi-page workspace', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole('heading', { name: /bring clarity to chaotic briefs/i })).toBeTruthy();
-    expect(screen.getByLabelText(/clearscope interactive scoping playground/i)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /turn vague requests into clear decisions/i })).toBeTruthy();
+    expect(screen.getByLabelText(/clearscope interactive request workspace preview/i)).toBeTruthy();
 
-    await user.click(screen.getByRole('button', { name: /try clearscope free/i }));
-    expect(await screen.findByRole('heading', { name: /requirement intake & clarification/i })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /analyse a request/i }));
+    expect(await screen.findByText(/original client message/i)).toBeTruthy();
   });
 
-  it('runs live analysis on /intake, shows verified quotes, resolves questions, and checks Gap Radar & Deliverables', async () => {
+  it('runs live analysis on /intake, shows highlighted quotes & findings, and navigates to Missing Details & Briefs', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/intake']}>
@@ -53,29 +53,30 @@ describe('ClearScope multi-page workspace', () => {
       </MemoryRouter>
     );
 
-    // Preloaded demo state matches spec
-    expect(screen.getByText(/Clarification Progress: 88%/i)).toBeTruthy();
+    // Preloaded sample readiness
+    expect(screen.getByText(/88% clear/i)).toBeTruthy();
 
-    // Load example and run live /api/analyze
+    // Load sample and run live /api/analyze
     await user.click(screen.getByRole('button', { name: 'Landing page' }));
-    await user.click(screen.getByRole('button', { name: /analyze brief/i }));
+    await user.click(screen.getByRole('button', { name: /analyse request/i }));
 
     const src = await screen.findByTestId('source-text');
     expect(src.textContent).toBe(fixture.source);
     expect(within(src).getAllByRole('button').length).toBe(fixture.items.length);
 
-    // Navigate to Gap Radar via sidebar
-    await user.click(screen.getByRole('link', { name: /scope gap radar/i }));
-    expect(await screen.findByRole('heading', { name: /scope gap radar & risk matrix/i })).toBeTruthy();
+    // Navigate to Missing Details via sidebar
+    const sidebar = screen.getByRole('navigation', { name: /workspace navigation/i });
+    await user.click(within(sidebar).getByRole('link', { name: /missing details/i }));
+    expect(await screen.findByRole('heading', { name: /missing details & scope check/i })).toBeTruthy();
     expect(screen.getByRole('img', { name: /scope completeness radar/i })).toBeTruthy();
 
-    // Apply recommendations
-    const applyBtn = screen.getByRole('button', { name: /apply .* recommendations to scope/i });
+    // Add suggested items to brief
+    const applyBtn = screen.getByRole('button', { name: /add .* suggested items to brief/i });
     await user.click(applyBtn);
 
-    // Navigate to Deliverables via sidebar
-    await user.click(screen.getByRole('link', { name: /^deliverables$/i }));
-    expect(await screen.findByRole('heading', { name: /deliverable forge & project specifications/i })).toBeTruthy();
+    // Navigate to Briefs via sidebar
+    await user.click(within(sidebar).getByRole('link', { name: /^briefs$/i }));
+    expect(await screen.findByRole('heading', { name: /project brief & action plan/i })).toBeTruthy();
     expect(screen.getByText(/clearscope_project_spec\.md/i)).toBeTruthy();
   });
 
@@ -95,7 +96,7 @@ describe('ClearScope multi-page workspace', () => {
     const textarea = screen.getByLabelText('Project Brief');
     await user.clear(textarea);
     await user.type(textarea, 'Build a modern website quickly.');
-    await user.click(screen.getByRole('button', { name: /analyze brief/i }));
+    await user.click(screen.getByRole('button', { name: /analyse request/i }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/cannot reach/i);

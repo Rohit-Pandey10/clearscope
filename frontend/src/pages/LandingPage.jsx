@@ -1,379 +1,602 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, GitBranch, Play } from 'lucide-react';
+import {
+  ArrowRight,
+  FileText,
+  HelpCircle,
+  History,
+  Inbox,
+  ListChecks,
+  Play,
+  Search,
+  Sparkles,
+} from 'lucide-react';
 import { BrandLogo } from '../components/ui/BrandLogo.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Modal } from '../components/ui/Modal.jsx';
-import { PLAYGROUND_DEFAULT_BRIEF } from '../data/defaultScope.js';
 import { useScope } from '../context/ScopeContext.jsx';
 import { cn } from '../lib/utils.js';
+
+const PREVIEW_REQUESTS = [
+  {
+    id: 'northstar',
+    title: 'Website redesign for Northstar Studio',
+    snippet: 'We need a modern website...',
+    fullText: 'We need a modern website that can launch quickly and help us get more customers.',
+    status: 'Analyzed',
+    statusColor: 'emerald',
+    time: '2m ago',
+    segments: [
+      { text: '“We need a ' },
+      { text: 'modern', kind: 'unclear', hint: 'Needs a visual style or reference' },
+      { text: ' ' },
+      { text: 'website', kind: 'confirmed', hint: 'Confirmed deliverable: website' },
+      { text: ' that can launch ' },
+      { text: 'quickly', kind: 'unclear', hint: 'Needs a specific launch date' },
+      { text: ' and help us get ' },
+      { text: 'more customers', kind: 'unclear', hint: 'Needs a clear goal or action' },
+      { text: '.”' },
+    ],
+    confirmedCount: '1 item',
+    confirmedValue: 'Website',
+    confirmedSource: 'Source: “We need a modern website...”',
+    unclearCount: '3 items',
+    unclearValue: 'Modern, Quickly, More customers',
+    unclearSource: 'Source: “We need a modern website...”',
+    missingCount: '3 items',
+    missingValue: 'Target audience, Page count, Launch date',
+    missingSource: 'No source evidence yet',
+    questions: [
+      'Who is the primary audience?',
+      'Which pages are required for launch?',
+    ],
+  },
+  {
+    id: 'fitness',
+    title: 'Mobile app for fitness brand',
+    snippet: 'Build a mobile app for our...',
+    fullText: 'Build a simple mobile app for our fitness studio with class booking and trainer profiles by next month.',
+    status: 'Pending',
+    statusColor: 'amber',
+    time: '12m ago',
+    segments: [
+      { text: '“Build a ' },
+      { text: 'simple', kind: 'unclear', hint: 'Needs exact screen & feature scope' },
+      { text: ' ' },
+      { text: 'mobile app', kind: 'confirmed', hint: 'Confirmed deliverable: mobile app' },
+      { text: ' for our fitness studio with ' },
+      { text: 'class booking', kind: 'confirmed', hint: 'Confirmed feature: class booking' },
+      { text: ' and trainer profiles by ' },
+      { text: 'next month', kind: 'unclear', hint: 'Needs an exact calendar date' },
+      { text: '.”' },
+    ],
+    confirmedCount: '2 items',
+    confirmedValue: 'Mobile app, Class booking',
+    confirmedSource: 'Source: “...mobile app... class booking...”',
+    unclearCount: '2 items',
+    unclearValue: 'Simple, Next month',
+    unclearSource: 'Source: “Build a simple mobile app...”',
+    missingCount: '2 items',
+    missingValue: 'iOS / Android choice, Budget range',
+    missingSource: 'No source evidence yet',
+    questions: [
+      'Do you need iOS, Android, or both at launch?',
+      'What exact launch date are you aiming for?',
+    ],
+  },
+  {
+    id: 'stripe',
+    title: 'API integration with Stripe',
+    snippet: 'Integrate Stripe for payments...',
+    fullText: 'Integrate Stripe for monthly subscriptions and customer invoices on our checkout page.',
+    status: 'Queued',
+    statusColor: 'slate',
+    time: '1h ago',
+    segments: [
+      { text: '“Integrate ' },
+      { text: 'Stripe', kind: 'confirmed', hint: 'Confirmed payment provider' },
+      { text: ' for ' },
+      { text: 'monthly subscriptions', kind: 'confirmed', hint: 'Confirmed billing model' },
+      { text: ' and customer invoices on our checkout page.”' },
+    ],
+    confirmedCount: '3 items',
+    confirmedValue: 'Stripe, Subscriptions, Invoices',
+    confirmedSource: 'Source: “Integrate Stripe for monthly...”',
+    unclearCount: '1 item',
+    unclearValue: 'Plan tiers & trial rules',
+    unclearSource: 'Source: “...monthly subscriptions...”',
+    missingCount: '2 items',
+    missingValue: 'Tax / currency support, Timeline',
+    missingSource: 'No source evidence yet',
+    questions: [
+      'Which currencies and subscription tiers do you need?',
+      'Should failed payments trigger automatic retries?',
+    ],
+  },
+  {
+    id: 'analytics',
+    title: 'Dashboard analytics update',
+    snippet: 'Add new analytics to the...',
+    fullText: 'Add weekly team activity summaries and CSV export to our client dashboard.',
+    status: 'Analyzed',
+    statusColor: 'emerald',
+    time: '2h ago',
+    segments: [
+      { text: '“Add ' },
+      { text: 'weekly team activity', kind: 'confirmed', hint: 'Confirmed report view' },
+      { text: ' summaries and ' },
+      { text: 'CSV export', kind: 'confirmed', hint: 'Confirmed export format' },
+      { text: ' to our client dashboard.”' },
+    ],
+    confirmedCount: '2 items',
+    confirmedValue: 'Activity summaries, CSV export',
+    confirmedSource: 'Source: “...activity summaries and CSV export...”',
+    unclearCount: '1 item',
+    unclearValue: 'Activity metrics to include',
+    unclearSource: 'Source: “...team activity summaries...”',
+    missingCount: '2 items',
+    missingValue: 'User permissions, Delivery date',
+    missingSource: 'No source evidence yet',
+    questions: [
+      'Which team metrics matter most in the weekly summary?',
+      'Who should have permission to export CSV files?',
+    ],
+  },
+  {
+    id: 'security',
+    title: 'Security audit for platform',
+    snippet: 'Conduct a security audit...',
+    fullText: 'Conduct a quick security check before our public launch next quarter.',
+    status: 'Queued',
+    statusColor: 'slate',
+    time: '3h ago',
+    segments: [
+      { text: '“Conduct a ' },
+      { text: 'quick', kind: 'unclear', hint: 'Needs clear scope & depth' },
+      { text: ' ' },
+      { text: 'security check', kind: 'confirmed', hint: 'Confirmed deliverable: security review' },
+      { text: ' before our public launch ' },
+      { text: 'next quarter', kind: 'unclear', hint: 'Needs exact target date' },
+      { text: '.”' },
+    ],
+    confirmedCount: '1 item',
+    confirmedValue: 'Security review',
+    confirmedSource: 'Source: “Conduct a quick security check...”',
+    unclearCount: '2 items',
+    unclearValue: 'Quick, Next quarter',
+    unclearSource: 'Source: “...quick security check... next quarter”',
+    missingCount: '3 items',
+    missingValue: 'Compliance standard, Staging access, Sign-off owner',
+    missingSource: 'No source evidence yet',
+    questions: [
+      'Are there specific compliance rules (e.g. SOC 2 or GDPR) to check against?',
+      'Who will sign off on fixes before launch?',
+    ],
+  },
+];
+
+function StatusDot({ color }) {
+  const dotClass =
+    color === 'emerald'
+      ? 'bg-[#34D399]'
+      : color === 'amber'
+        ? 'bg-[#F59E0B]'
+        : 'bg-[#6B7584]';
+  return <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', dotClass)} aria-hidden="true" />;
+}
 
 export default function LandingPage() {
   const navigate = useNavigate();
   const { setBrief, runLiveAnalysis } = useScope();
 
-  const [playgroundBrief, setPlaygroundBrief] = useState(PLAYGROUND_DEFAULT_BRIEF);
-  const [playgroundTab, setPlaygroundTab] = useState('prd');
-  const [resolvedFlags, setResolvedFlags] = useState({ q1: true, q2: true, q3: true });
+  const [selectedId, setSelectedId] = useState(PREVIEW_REQUESTS[0].id);
   const [demoModalOpen, setDemoModalOpen] = useState(false);
 
-  const resolvedCount = Object.values(resolvedFlags).filter(Boolean).length;
-  const scorePct = 42 + resolvedCount * 15 + (resolvedCount === 3 ? 1 : 0);
+  const selected = PREVIEW_REQUESTS.find((r) => r.id === selectedId) ?? PREVIEW_REQUESTS[0];
 
-  const toggleFlag = (key) => {
-    setResolvedFlags((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const handleLaunchWithBrief = async () => {
-    setBrief(playgroundBrief);
+  const handleAnalyseRequest = async (textToLoad) => {
+    const briefText = textToLoad || selected.fullText;
+    setBrief(briefText);
     navigate('/intake');
-    if (playgroundBrief.trim() && playgroundBrief !== PLAYGROUND_DEFAULT_BRIEF) {
-      await runLiveAnalysis(playgroundBrief);
+    if (briefText.trim()) {
+      await runLiveAnalysis(briefText);
     }
   };
 
-  const playgroundSnippet =
-    playgroundTab === 'prd'
-      ? `# Project Spec: ClearScope
-
-## 1. Scope Overview
-${playgroundBrief.slice(0, 110)}${playgroundBrief.length > 110 ? '...' : ''}
-
-## 2. Clarified Requirements
-- Auth: ${resolvedFlags.q1 ? 'GitHub OAuth' : 'Pending'}
-- Export: ${resolvedFlags.q2 ? 'Markdown & GitHub Issues' : 'Pending'}
-
-## 3. Tech Stack
-- React + Tailwind + Express
-- Groq / Gemini / Rules`
-      : playgroundTab === 'milestones'
-        ? `## Delivery Milestones
-- M1: Brief Intake & Quote Verifier (Days 1-4)
-- M2: Socratic Question Thread (Days 5-8)
-- M3: Scope Gap Radar Matrix (Days 9-12)
-- M4: Deliverable Forge & Sync (Days 13-16)`
-        : `## Architecture & Guardrails
-- UI: React 18 + Tailwind CSS
-- API: Node Express + Rate Limiter
-- Extractor: Groq -> Gemini -> Rules
-- Caching: ${resolvedFlags.q3 ? 'Redis Enabled' : 'Unassigned'}`;
-
   return (
-    <div className="min-h-dvh bg-[#0B0D10] text-[#F3F4F6] flex flex-col">
-      {/* Public Top Navigation */}
-      <header className="border-b border-[#22262E] bg-[#0B0D10] sticky top-0 z-30">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+    <div className="min-h-dvh bg-[#0B0E11] text-[#F2F4F7] flex flex-col">
+      {/* Subtle top ambient glow matching reference */}
+      <div
+        className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(110,196,180,0.08),transparent_65%)]"
+        aria-hidden="true"
+      />
+
+      {/* Clean SaaS Header */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0B0E11]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link to="/" className="min-w-0">
             <BrandLogo />
           </Link>
 
-          <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-6 text-sm text-[#9CA3AF]">
-            <a href="#capabilities" className="hover:text-[#F3F4F6] transition-colors">
-              Capabilities
+          <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-7 text-sm text-[#9AA4B2]">
+            <a href="#preview" className="hover:text-[#F2F4F7] transition-colors">
+              Product
             </a>
-            <Link to="/intake" className="hover:text-[#F3F4F6] transition-colors">
-              Intake
+            <a href="#how-it-works" className="hover:text-[#F2F4F7] transition-colors">
+              How it works
+            </a>
+            <Link to="/intake" className="hover:text-[#F2F4F7] transition-colors">
+              Requests
             </Link>
-            <Link to="/gap-radar" className="hover:text-[#F3F4F6] transition-colors">
-              Gap Radar
-            </Link>
-            <Link to="/deliverables" className="hover:text-[#F3F4F6] transition-colors">
-              Deliverables
-            </Link>
-            <Link to="/dashboard" className="hover:text-[#F3F4F6] transition-colors">
-              Workspace
+            <Link to="/deliverables" className="hover:text-[#F2F4F7] transition-colors">
+              Briefs
             </Link>
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <a
-              href="https://github.com/Rohit-Pandey10/clearscope"
-              target="_blank"
-              rel="noreferrer"
-              aria-label="ClearScope GitHub Repository"
-              className="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-[4px] border border-[#22262E] bg-[#111418] text-[#9CA3AF] hover:border-[#323844] hover:text-[#F3F4F6]"
+            <Link
+              to="/dashboard"
+              className="hidden sm:inline-flex items-center rounded-[8px] border border-[#222831] bg-[#12161B] px-3.5 py-1.5 text-xs font-medium text-[#F2F4F7] transition-colors hover:border-[#303844] hover:bg-[#181D24]"
             >
-              <GitBranch className="h-4 w-4" />
-            </a>
+              Open Workspace
+            </Link>
             <Button variant="primary" size="sm" onClick={() => navigate('/intake')}>
-              <span>Launch App</span>
+              <span>Get Started</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </div>
         </div>
       </header>
 
-      {/* Hero + Interactive Playground */}
-      <main className="flex-1 px-4 sm:px-6 pt-12 sm:pt-16 pb-16">
-        <div className="mx-auto max-w-5xl flex flex-col items-center">
-          <h1 className="text-[clamp(2.25rem,1.5rem+2.5vw,3.75rem)] font-semibold tracking-[-0.025em] text-center max-w-4xl leading-[1.12]">
-            Bring <span className="text-[#F97316]">clarity</span> to chaotic briefs before you write code.
+      {/* Hero Section */}
+      <main className="relative flex-1 px-4 sm:px-6 pt-10 sm:pt-12 pb-20">
+        <div className="mx-auto max-w-6xl flex flex-col items-center">
+          <h1 className="text-[clamp(2.25rem,1.4rem+2.8vw,3.85rem)] font-bold tracking-[-0.03em] text-center max-w-3xl leading-[1.1]">
+            Turn vague requests{' '}
+            <br />
+            into <span className="text-[#6EC4B4]">clear</span> decisions.
           </h1>
 
-          <p className="text-base sm:text-lg text-[#9CA3AF] text-center max-w-2xl mt-4 leading-relaxed">
-            ClearScope analyzes vague project briefs, surfaces missing requirements with targeted questions,
-            and compiles verified Markdown specifications.
+          <p className="text-base sm:text-lg text-[#9AA4B2] text-center max-w-xl mt-4 leading-relaxed">
+            Every requirement traced to the words that started it.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3 w-full sm:w-auto">
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3 w-full sm:w-auto">
             <Button
               variant="primary"
               size="lg"
-              onClick={handleLaunchWithBrief}
+              onClick={() => handleAnalyseRequest(selected.fullText)}
               className="w-full sm:w-auto"
             >
-              <span>Try ClearScope Free</span>
+              <span>Analyse a request</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
             <Button
-              variant="secondary"
+              variant="ghost"
               size="lg"
               onClick={() => setDemoModalOpen(true)}
-              className="w-full sm:w-auto"
+              className="w-full sm:w-auto text-[#F2F4F7]"
             >
-              <Play className="h-4 w-4 text-[#9CA3AF]" />
-              <span>Watch 1-Min Demo</span>
+              <Play className="h-3.5 w-3.5 fill-current text-[#9AA4B2]" />
+              <span>See how it works</span>
             </Button>
           </div>
 
-          {/* Interactive Scoping Playground Instrument */}
+          {/* Interactive 3-Pane Workspace Showcase (matching reference layout) */}
           <section
-            aria-label="ClearScope Interactive Scoping Playground"
-            className="mt-12 w-full rounded-[4px] border border-[#22262E] bg-[#111418] overflow-hidden"
+            id="preview"
+            aria-label="ClearScope Interactive Request Workspace Preview"
+            className="mt-9 w-full rounded-[16px] border border-[#222831] bg-[#12161B] shadow-[0_28px_80px_-24px_rgba(0,0,0,0.9)] overflow-hidden"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#22262E] px-4 py-2.5">
-              <span className="section-header">00 // INTERACTIVE SCOPING PLAYGROUND</span>
-              <button
-                type="button"
-                onClick={handleLaunchWithBrief}
-                className="font-mono text-xs text-[#F97316] hover:text-[#EA580C] inline-flex items-center gap-1 shrink-0"
-              >
-                <span>OPEN WORKSPACE</span>
-                <ArrowRight className="h-3 w-3" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-[#22262E]">
-              {/* Column 1: Brief Input */}
-              <div className="flex flex-col gap-2.5 p-4 min-w-0">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="playground-brief" className="section-header">
-                    01 // BRIEF INPUT
-                  </label>
-                  <span className="font-mono text-[11px] text-[#6B7280]">{playgroundBrief.length} CHARS</span>
-                </div>
-                <textarea
-                  id="playground-brief"
-                  value={playgroundBrief}
-                  onChange={(e) => setPlaygroundBrief(e.target.value)}
-                  rows={9}
-                  className="flex-1 w-full resize-none rounded-[4px] border border-[#22262E] bg-[#161A20] p-3 text-[15px] leading-[1.6] text-[#F3F4F6] placeholder:text-[#6B7280] focus:border-[#323844] focus:outline-none"
-                />
-              </div>
-
-              {/* Column 2: Clarity & Follow-up Questions */}
-              <div className="flex flex-col p-4 min-w-0">
-                <div className="flex items-baseline justify-between border-b border-[#22262E] pb-3">
-                  <div>
-                    <div className="section-header">02 // CLARITY SCORE</div>
-                    <div className="mt-1 text-[32px] leading-none font-semibold tabular-nums text-[#F3F4F6]">
-                      {scorePct}%
-                    </div>
+            <div className="grid grid-cols-1 lg:grid-cols-[190px_275px_1fr] min-h-[440px]">
+              {/* Left Rail */}
+              <div className="hidden lg:flex flex-col justify-between border-r border-[#222831] bg-[#0F1317] p-4">
+                <div className="space-y-4">
+                  <div className="px-1.5 pt-1">
+                    <BrandLogo />
                   </div>
-                  <div className="text-right font-mono text-[11px] text-[#6B7280] space-y-0.5">
-                    <div>BASELINE: 42%</div>
-                    <div>RESOLVED: {resolvedCount} / 3</div>
-                  </div>
-                </div>
-
-                <div className="divide-y divide-[#22262E]">
-                  <button
-                    type="button"
-                    onClick={() => toggleFlag('q1')}
-                    className="w-full py-3 text-left transition-colors hover:bg-[#161A20]/60 px-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#F3F4F6]">Q1: Auth &amp; Scope</span>
-                      <span className="font-mono text-[11px] text-[#6B7280]">
-                        {resolvedFlags.q1 ? 'RESOLVED' : 'PENDING'}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-xs text-[#9CA3AF]">
-                      {resolvedFlags.q1 ? 'GitHub OAuth confirmed' : 'Click to confirm GitHub OAuth'}
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => toggleFlag('q2')}
-                    className="w-full py-3 text-left transition-colors hover:bg-[#161A20]/60 px-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#F3F4F6]">Q2: Output Formats</span>
-                      <span className="font-mono text-[11px] text-[#6B7280]">
-                        {resolvedFlags.q2 ? 'SELECTED' : 'PENDING'}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-xs text-[#9CA3AF]">
-                      {resolvedFlags.q2 ? 'Markdown & GitHub Issues' : 'Click to select export target'}
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => toggleFlag('q3')}
-                    className="w-full py-3 text-left transition-colors hover:bg-[#161A20]/60 px-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#F3F4F6]">Q3: Rate Limiting</span>
-                      <span
-                        className={cn(
-                          'font-mono text-[11px]',
-                          resolvedFlags.q3 ? 'text-[#6B7280]' : 'text-[#F3F4F6]'
-                        )}
-                      >
-                        {resolvedFlags.q3 ? 'ADDED' : 'MISSING'}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-xs text-[#9CA3AF]">
-                      {resolvedFlags.q3 ? 'Redis token-bucket caching added' : 'Click to add Redis caching'}
-                    </div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Column 3: Live Spec Preview */}
-              <div className="flex flex-col gap-2.5 p-4 min-w-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="section-header whitespace-nowrap">03 // SPEC</span>
-                  <div className="flex items-center gap-1">
+                  <div className="space-y-1 text-xs font-medium">
                     {[
-                      { id: 'prd', label: 'PRD' },
-                      { id: 'milestones', label: 'MILESTONES' },
-                      { id: 'stack', label: 'STACK' },
-                    ].map((tab) => (
+                      { label: 'Inbox', icon: Inbox, active: true, to: '/dashboard' },
+                      { label: 'Requests', icon: ListChecks, active: false, to: '/intake' },
+                      { label: 'Briefs', icon: FileText, active: false, to: '/deliverables' },
+                      { label: 'History', icon: History, active: false, to: '/questions' },
+                    ].map((nav) => {
+                      const Icon = nav.icon;
+                      return (
+                        <Link
+                          key={nav.label}
+                          to={nav.to}
+                          className={cn(
+                            'flex items-center gap-2.5 rounded-[8px] px-2.5 py-2 transition-colors',
+                            nav.active
+                              ? 'bg-[#6EC4B4]/14 text-[#F2F4F7]'
+                              : 'text-[#9AA4B2] hover:bg-[#181D24] hover:text-[#F2F4F7]'
+                          )}
+                        >
+                          <Icon
+                            className={cn('h-3.5 w-3.5', nav.active ? 'text-[#6EC4B4]' : 'text-[#6B7584]')}
+                          />
+                          <span>{nav.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="px-2 pt-4 flex items-start gap-2">
+                  <span className="mt-1 h-2 w-2 rounded-full bg-[#34D399] shrink-0" aria-hidden="true" />
+                  <div>
+                    <div className="text-[11px] font-medium text-[#F2F4F7]">System Online</div>
+                    <div className="text-[10px] text-[#6B7584]">All systems operational</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Middle Column: Requests List */}
+              <div className="border-b lg:border-b-0 lg:border-r border-[#222831] bg-[#12161B] flex flex-col">
+                <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#222831]">
+                  <span className="text-sm font-semibold text-[#F2F4F7]">Requests</span>
+                  <Search className="h-3.5 w-3.5 text-[#6B7584]" />
+                </div>
+
+                <div className="divide-y divide-[#222831]/70">
+                  {PREVIEW_REQUESTS.map((req) => {
+                    const isSelected = req.id === selected.id;
+                    return (
                       <button
-                        key={tab.id}
+                        key={req.id}
                         type="button"
-                        onClick={() => setPlaygroundTab(tab.id)}
+                        onClick={() => setSelectedId(req.id)}
                         className={cn(
-                          'rounded-[2px] px-2 py-0.5 font-mono text-[11px] transition-colors',
-                          playgroundTab === tab.id
-                            ? 'bg-[#161A20] text-[#F3F4F6] border border-[#323844]'
-                            : 'text-[#6B7280] hover:text-[#9CA3AF]'
+                          'w-full px-4 py-3 text-left transition-colors',
+                          isSelected
+                            ? 'bg-[#6EC4B4]/[0.09] border-l-2 border-[#6EC4B4]'
+                            : 'hover:bg-[#181D24]/70 border-l-2 border-transparent'
                         )}
                       >
-                        {tab.label}
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-medium text-[#F2F4F7] leading-snug">
+                            {req.title}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9AA4B2] shrink-0 pt-0.5">
+                            <StatusDot color={req.statusColor} />
+                            {req.status}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[#6B7584]">
+                          <span className="truncate">{req.snippet}</span>
+                          <span className="shrink-0">{req.time}</span>
+                        </div>
                       </button>
-                    ))}
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Right Column: Active Request Detail */}
+              <div className="bg-[#14191F] p-5 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
+                <div className="space-y-4">
+                  {/* Request Title Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-base sm:text-lg font-semibold text-[#F2F4F7]">
+                      {selected.title}
+                    </h2>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#222831] bg-[#181D24] px-2.5 py-1 text-xs font-medium text-[#F2F4F7]">
+                      <StatusDot color={selected.statusColor} />
+                      {selected.status}
+                    </span>
+                  </div>
+
+                  {/* Original Client Message */}
+                  <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/75 p-4 space-y-2">
+                    <div className="flex items-center gap-2 text-xs text-[#9AA4B2]">
+                      <FileText className="h-3.5 w-3.5 text-[#6B7584]" />
+                      <span>Original client message</span>
+                    </div>
+                    <p className="text-sm sm:text-[15px] leading-relaxed text-[#F2F4F7]">
+                      {selected.segments.map((seg, idx) =>
+                        seg.kind ? (
+                          <span
+                            key={idx}
+                            title={seg.hint}
+                            className={cn(
+                              'rounded-[5px] px-1.5 py-0.5 mx-0.5 inline-block leading-snug',
+                              seg.kind === 'confirmed'
+                                ? 'bg-[#34D399]/18 text-[#D1FAE5] border border-[#34D399]/30'
+                                : 'bg-[#F59E0B]/18 text-[#FEF3C7] border border-[#F59E0B]/30'
+                            )}
+                          >
+                            {seg.text}
+                          </span>
+                        ) : (
+                          <span key={idx}>{seg.text}</span>
+                        )
+                      )}
+                    </p>
+                  </div>
+
+                  {/* Findings */}
+                  <div className="space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-[#9AA4B2]">
+                      <Sparkles className="h-3.5 w-3.5 text-[#6EC4B4]" />
+                      <span>Findings</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#34D399]">
+                            <StatusDot color="emerald" />
+                            <span>CONFIRMED</span>
+                            <span className="font-normal text-[#6B7584]">{selected.confirmedCount}</span>
+                          </div>
+                          <div className="mt-2 text-sm font-medium text-[#F2F4F7]">
+                            {selected.confirmedValue}
+                          </div>
+                        </div>
+                        <div className="text-[11px] text-[#6B7584] leading-snug">
+                          {selected.confirmedSource}
+                        </div>
+                      </div>
+
+                      <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#F59E0B]">
+                            <StatusDot color="amber" />
+                            <span>UNCLEAR</span>
+                            <span className="font-normal text-[#6B7584]">{selected.unclearCount}</span>
+                          </div>
+                          <div className="mt-2 text-sm font-medium text-[#F2F4F7]">
+                            {selected.unclearValue}
+                          </div>
+                        </div>
+                        <div className="text-[11px] text-[#6B7584] leading-snug">
+                          {selected.unclearSource}
+                        </div>
+                      </div>
+
+                      <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#F87171]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#F87171]" aria-hidden="true" />
+                            <span>MISSING</span>
+                            <span className="font-normal text-[#6B7584]">{selected.missingCount}</span>
+                          </div>
+                          <div className="mt-2 text-sm font-medium text-[#F2F4F7]">
+                            {selected.missingValue}
+                          </div>
+                        </div>
+                        <div className="text-[11px] text-[#6B7584] leading-snug">
+                          {selected.missingSource}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex-1 rounded-[4px] border border-[#22262E] bg-[#161A20] p-3 overflow-x-auto">
-                  <div className="mb-2 border-b border-[#22262E] pb-1.5 font-mono text-[11px] text-[#6B7280]">
-                    clearscope_spec_v1.md
+                {/* Questions to Clarify */}
+                <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/60 p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-[#F2F4F7]">
+                      <HelpCircle className="h-3.5 w-3.5 text-[#6EC4B4]" />
+                      <span>Questions to clarify</span>
+                    </div>
+                    <ul className="space-y-1 text-xs text-[#9AA4B2]">
+                      {selected.questions.map((q) => (
+                        <li key={q} className="flex items-center gap-2">
+                          <ArrowRight className="h-3 w-3 text-[#6B7584] shrink-0" />
+                          <span>{q}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#9CA3AF]">
-                    <code>{playgroundSnippet}</code>
-                  </pre>
-                </div>
 
-                <div className="flex items-center justify-between font-mono text-[11px] text-[#6B7280]">
-                  <span>GAPS RESOLVED: {resolvedCount}/3</span>
-                  <span>FORMAT: MARKDOWN</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleAnalyseRequest(selected.fullText)}
+                    className="shrink-0 self-start sm:self-end"
+                  >
+                    <span>View full report</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Grounded 3-Column Workflow Strip */}
+          {/* Simple, Friendly 3-Step Workflow Strip */}
           <section
-            id="capabilities"
-            aria-label="ClearScope workflow stages"
-            className="mt-14 w-full border-t border-[#22262E] pt-10 grid grid-cols-1 md:grid-cols-3 gap-8"
+            id="how-it-works"
+            aria-label="How ClearScope works"
+            className="mt-16 w-full grid grid-cols-1 md:grid-cols-3 gap-6"
           >
-            <div className="space-y-2">
-              <div className="section-header">01 // TARGETED FOLLOW-UPS</div>
-              <p className="text-sm text-[#9CA3AF] leading-relaxed">
-                Separates verbatim client facts from vague wording, then ranks the exact questions needed to close ambiguities.
+            <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-6 space-y-2.5">
+              <div className="text-xs font-semibold text-[#6EC4B4]">Step 1</div>
+              <h3 className="text-base font-semibold text-[#F2F4F7]">Paste any client message</h3>
+              <p className="text-sm text-[#9AA4B2] leading-relaxed">
+                Drop in an email, chat message, or rough project note. ClearScope reads it without adding guesswork.
               </p>
               <Link
                 to="/intake"
-                className="inline-flex items-center gap-1.5 font-mono text-xs text-[#F97316] hover:underline pt-1"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6EC4B4] hover:underline pt-1"
               >
-                <span>OPEN INTAKE</span>
-                <ArrowRight className="h-3 w-3" />
+                <span>Analyse a request</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="space-y-2">
-              <div className="section-header">02 // SCOPE GAP DETECTION</div>
-              <p className="text-sm text-[#9CA3AF] leading-relaxed">
-                Audits functional scope, authentication, caching, architecture, and deliverables before engineering estimates drift.
+            <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-6 space-y-2.5">
+              <div className="text-xs font-semibold text-[#6EC4B4]">Step 2</div>
+              <h3 className="text-base font-semibold text-[#F2F4F7]">Spot vague or missing details</h3>
+              <p className="text-sm text-[#9AA4B2] leading-relaxed">
+                See what is confirmed, what wording needs clarifying, and which important details were left out.
               </p>
               <Link
                 to="/gap-radar"
-                className="inline-flex items-center gap-1.5 font-mono text-xs text-[#F97316] hover:underline pt-1"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6EC4B4] hover:underline pt-1"
               >
-                <span>OPEN GAP RADAR</span>
-                <ArrowRight className="h-3 w-3" />
+                <span>Review missing details</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="space-y-2">
-              <div className="section-header">03 // DELIVERABLE FORGE</div>
-              <p className="text-sm text-[#9CA3AF] leading-relaxed">
-                Compiles clarified answers into downloadable Markdown PRDs, milestone checklists, and GitHub Issue batches.
+            <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-6 space-y-2.5">
+              <div className="text-xs font-semibold text-[#6EC4B4]">Step 3</div>
+              <h3 className="text-base font-semibold text-[#F2F4F7]">Share a clear decision brief</h3>
+              <p className="text-sm text-[#9AA4B2] leading-relaxed">
+                Answer quick follow-up questions and export a clean summary your client and team both agree on.
               </p>
               <Link
                 to="/deliverables"
-                className="inline-flex items-center gap-1.5 font-mono text-xs text-[#F97316] hover:underline pt-1"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6EC4B4] hover:underline pt-1"
               >
-                <span>OPEN DELIVERABLES</span>
-                <ArrowRight className="h-3 w-3" />
+                <span>Browse briefs</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           </section>
         </div>
       </main>
 
-      <footer className="border-t border-[#22262E] px-4 sm:px-6 py-4">
-        <div className="mx-auto max-w-5xl flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#6B7280]">
-          <span>CLEARSCOPE v1.0.4</span>
-          <a
-            href="https://github.com/Rohit-Pandey10/clearscope"
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-[#9CA3AF]"
-          >
-            Rohit-Pandey10/clearscope
-          </a>
+      <footer className="border-t border-[#222831] px-4 sm:px-6 py-5">
+        <div className="mx-auto max-w-6xl flex flex-wrap items-center justify-between gap-3 text-xs text-[#6B7584]">
+          <span>ClearScope — Every requirement traced to the words that started it.</span>
+          <div className="flex items-center gap-4">
+            <Link to="/intake" className="hover:text-[#F2F4F7]">
+              Analyse a request
+            </Link>
+            <Link to="/dashboard" className="hover:text-[#F2F4F7]">
+              Workspace
+            </Link>
+          </div>
         </div>
       </footer>
 
       <Modal
         open={demoModalOpen}
         onClose={() => setDemoModalOpen(false)}
-        title="ClearScope Workflow"
-        subtitle="Brief intake to verified Markdown specification in 3 steps"
+        title="How ClearScope Works"
+        subtitle="From a messy client message to a clear plan in three calm steps"
       >
         <div className="p-5 space-y-3 text-sm">
-          <div className="rounded-[4px] border border-[#22262E] bg-[#161A20] p-3.5">
-            <div className="section-header">01 // REQUIREMENT INTAKE</div>
-            <p className="mt-1.5 text-xs text-[#9CA3AF]">
-              Paste any brief or client message. ClearScope extracts confirmed facts vs. vague words without inventing details, then asks ranked follow-up questions.
+          <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4">
+            <div className="font-semibold text-[#F2F4F7]">1. Trace every word</div>
+            <p className="mt-1 text-xs text-[#9AA4B2] leading-relaxed">
+              ClearScope highlights confirmed deliverables in green and vague phrases (like “modern” or “quickly”) in amber—never inventing details that weren’t said.
             </p>
           </div>
-          <div className="rounded-[4px] border border-[#22262E] bg-[#161A20] p-3.5">
-            <div className="section-header">02 // SCOPE GAP RADAR</div>
-            <p className="mt-1.5 text-xs text-[#9CA3AF]">
-              Audit missing security, rate-limiting, export, and architecture controls on a 5-axis completeness radar and resolve risks with one click.
+          <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4">
+            <div className="font-semibold text-[#F2F4F7]">2. Ask only what’s missing</div>
+            <p className="mt-1 text-xs text-[#9AA4B2] leading-relaxed">
+              Get a short, prioritized list of plain-English questions for your client about deadlines, budget, audience, and sign-off.
             </p>
           </div>
-          <div className="rounded-[4px] border border-[#22262E] bg-[#161A20] p-3.5">
-            <div className="section-header">03 // DELIVERABLE FORGE</div>
-            <p className="mt-1.5 text-xs text-[#9CA3AF]">
-              Export clean Markdown PRDs, milestone breakdowns, SOW timelines, and GitHub Issues ready for engineering execution.
+          <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4">
+            <div className="font-semibold text-[#F2F4F7]">3. Share a single clear brief</div>
+            <p className="mt-1 text-xs text-[#9AA4B2] leading-relaxed">
+              Turn answered questions into a clean project brief and checklist you can copy, download, or share with your team.
             </p>
           </div>
           <div className="pt-2 flex justify-end gap-2">
@@ -385,10 +608,10 @@ ${playgroundBrief.slice(0, 110)}${playgroundBrief.length > 110 ? '...' : ''}
               size="sm"
               onClick={() => {
                 setDemoModalOpen(false);
-                navigate('/intake');
+                handleAnalyseRequest(selected.fullText);
               }}
             >
-              Launch Workspace
+              Try with this request
             </Button>
           </div>
         </div>

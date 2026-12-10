@@ -238,7 +238,7 @@ export function ScopeProvider({ children }) {
         setRecommendations(mapped.mappedRecs);
         setMilestones(mapped.mappedMilestones);
         setActiveHighlightId(null);
-        notify(`Analyzed via ${res.meta?.provider || 'ClearScope'} (${res.items?.length ?? 0} verified quotes)`);
+        notify(`Analyzed message (${res.items?.length ?? 0} highlights found)`);
         return res;
       } catch (err) {
         setAnalyzeError(err.message || 'Cannot reach the ClearScope server.');
@@ -278,7 +278,7 @@ export function ScopeProvider({ children }) {
         );
         setRecommendations((prev) => prev.map((r) => (r.id === 'rec-1' || r.id === 'rec-2' ? { ...r, applied: true } : r)));
       }
-      notify('Requirement answer added to scope');
+      notify('Answer saved to your brief');
     },
     [notify]
   );
@@ -295,7 +295,7 @@ export function ScopeProvider({ children }) {
         prev.map((g) => (g.id === gapId ? { ...g, status: 'resolved', risk: 'resolved' } : g))
       );
       setRecommendations((prev) => prev.map((r) => (r.gapId === gapId ? { ...r, applied: true } : r)));
-      notify('Scope gap resolved and added to deliverables');
+      notify('Detail confirmed and added to brief');
     },
     [notify]
   );
@@ -313,7 +313,7 @@ export function ScopeProvider({ children }) {
     setGaps((prev) =>
       prev.map((g) => (targetGapIds.has(g.id) ? { ...g, status: 'resolved', risk: 'resolved' } : g))
     );
-    notify(`Applied ${unapplied.length} recommendations to project scope`);
+    notify(`Added ${unapplied.length} suggested items to your brief`);
   }, [recommendations, notify]);
 
   const toggleMilestoneTask = useCallback((milestoneId, taskId) => {
@@ -379,7 +379,7 @@ export function ScopeProvider({ children }) {
     setIsCustomAnalysis(false);
     setAnalyzeError('');
     setActiveHighlightId(null);
-    notify('Workspace reset to ClearScope v1.0.4 defaults');
+    notify('Workspace reset to sample request');
   }, [notify]);
 
   const value = {

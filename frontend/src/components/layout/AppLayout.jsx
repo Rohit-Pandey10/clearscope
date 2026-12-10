@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
-import { Check, Copy, Download, GitBranch, Search, Share2 } from 'lucide-react';
+import { Check, Copy, Download, FileText, Search, Share2 } from 'lucide-react';
 import Sidebar from './Sidebar.jsx';
 import TopBar from './TopBar.jsx';
 import { Modal } from '../ui/Modal.jsx';
@@ -31,25 +31,25 @@ export default function AppLayout() {
 
   const searchEntries = useMemo(() => {
     const routes = [
-      { id: 'nav-home', title: 'Landing Page', kind: 'ROUTE', to: '/' },
-      { id: 'nav-dash', title: 'Dashboard Overview', kind: 'ROUTE', to: '/dashboard' },
-      { id: 'nav-intake', title: 'Requirement Intake & Clarification', kind: 'ROUTE', to: '/intake' },
-      { id: 'nav-q', title: 'Clarifying Questions Queue', kind: 'ROUTE', to: '/questions' },
-      { id: 'nav-gap', title: 'Scope Gap Radar & Risk Matrix', kind: 'ROUTE', to: '/gap-radar' },
-      { id: 'nav-deliv', title: 'Deliverable Forge & Project Specs', kind: 'ROUTE', to: '/deliverables' },
-      { id: 'nav-int', title: 'Integrations', kind: 'ROUTE', to: '/integrations' },
-      { id: 'nav-set', title: 'Settings', kind: 'ROUTE', to: '/settings' },
+      { id: 'nav-home', title: 'Home', kind: 'Page', to: '/' },
+      { id: 'nav-dash', title: 'Inbox & Overview', kind: 'Page', to: '/dashboard' },
+      { id: 'nav-intake', title: 'Analyse Request', kind: 'Page', to: '/intake' },
+      { id: 'nav-q', title: 'Questions to Clarify', kind: 'Page', to: '/questions' },
+      { id: 'nav-gap', title: 'Missing Details', kind: 'Page', to: '/gap-radar' },
+      { id: 'nav-deliv', title: 'Briefs & Reports', kind: 'Page', to: '/deliverables' },
+      { id: 'nav-int', title: 'Connections', kind: 'Page', to: '/integrations' },
+      { id: 'nav-set', title: 'Settings', kind: 'Page', to: '/settings' },
     ];
     const qEntries = questions.map((q) => ({
       id: q.id,
-      title: `${q.title}: ${q.prompt}`,
-      kind: q.status === 'resolved' ? 'RESOLVED' : 'PENDING',
+      title: q.prompt,
+      kind: q.status === 'resolved' ? 'Answered' : 'Needs answer',
       to: '/intake',
     }));
     const gEntries = gaps.map((g) => ({
       id: g.id,
       title: g.title,
-      kind: g.status === 'resolved' ? 'RESOLVED' : `${g.risk.toUpperCase()} RISK`,
+      kind: g.status === 'resolved' ? 'Confirmed' : 'Missing',
       to: '/gap-radar',
     }));
     const q = query.trim().toLowerCase();
@@ -67,57 +67,57 @@ export default function AppLayout() {
     a.download = 'clearscope_project_spec.md';
     a.click();
     URL.revokeObjectURL(url);
-    notify('Downloaded clearscope_project_spec.md');
+    notify('Downloaded project brief');
   };
 
   const copyMarkdown = async () => {
     try {
       await navigator.clipboard.writeText(markdownSpec);
       setCopied(true);
-      notify('Markdown specification copied');
+      notify('Brief copied to clipboard');
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      notify('Copy failed. Use Download PRD instead.');
+      notify('Copy failed. Try downloading instead.');
     }
   };
 
   const totalTasks = milestones.reduce((sum, m) => sum + m.tasks.length, 0);
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-[#0B0D10] font-sans text-[#F3F4F6]">
+    <div className="flex h-dvh w-full overflow-hidden bg-[#0B0E11] font-sans text-[#F2F4F7]">
       <Sidebar mobileOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
         <TopBar onOpenMobileNav={() => setMobileNavOpen(true)} />
-        <main className="flex-1 overflow-y-auto scroll-pt-6 p-4 sm:p-6">
+        <main className="flex-1 overflow-y-auto scroll-pt-6 p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>
 
-      {/* Command Palette (⌘K) */}
+      {/* Quick Search (⌘K) */}
       <Modal
         open={commandOpen}
         onClose={() => {
           setCommandOpen(false);
           setQuery('');
         }}
-        title="Command Index"
-        subtitle="Jump to any view, question, or scope gap"
+        title="Quick Search"
+        subtitle="Jump to any page, question, or missing detail"
       >
-        <div className="border-b border-[#22262E] px-4 py-3">
-          <div className="flex items-center gap-2 rounded-[4px] border border-[#22262E] bg-[#161A20] px-3 py-2 focus-within:border-[#323844]">
-            <Search className="h-4 w-4 text-[#6B7280]" />
+        <div className="border-b border-[#222831] px-4 py-3">
+          <div className="flex items-center gap-2 rounded-[8px] border border-[#222831] bg-[#181D24] px-3 py-2 focus-within:border-[#6EC4B4]">
+            <Search className="h-4 w-4 text-[#6B7584]" />
             <input
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter routes, questions, gaps..."
-              className="w-full bg-transparent text-sm text-[#F3F4F6] placeholder:text-[#6B7280] focus:outline-none"
+              placeholder="Search pages, questions, missing details..."
+              className="w-full bg-transparent text-sm text-[#F2F4F7] placeholder:text-[#6B7584] focus:outline-none"
             />
           </div>
         </div>
-        <div className="max-h-80 overflow-y-auto divide-y divide-[#22262E]">
+        <div className="max-h-80 overflow-y-auto divide-y divide-[#222831]">
           {searchEntries.length === 0 ? (
-            <div className="px-5 py-8 text-center text-sm text-[#9CA3AF]">No matching entries.</div>
+            <div className="px-5 py-8 text-center text-sm text-[#9AA4B2]">No matching items found.</div>
           ) : (
             searchEntries.map((item) => (
               <button
@@ -128,44 +128,46 @@ export default function AppLayout() {
                   setCommandOpen(false);
                   setQuery('');
                 }}
-                className="flex w-full items-center justify-between gap-3 px-5 py-2.5 text-left text-sm transition-colors hover:bg-[#161A20]"
+                className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm transition-colors hover:bg-[#181D24]"
               >
-                <span className="truncate text-[#F3F4F6]">{item.title}</span>
-                <span className="shrink-0 font-mono text-[11px] text-[#6B7280]">{item.kind}</span>
+                <span className="truncate text-[#F2F4F7]">{item.title}</span>
+                <span className="shrink-0 rounded-full bg-[#181D24] border border-[#222831] px-2 py-0.5 text-[11px] text-[#9AA4B2]">
+                  {item.kind}
+                </span>
               </button>
             ))
           )}
         </div>
       </Modal>
 
-      {/* Export PRD & GitHub Sync Modal */}
+      {/* Share & Export Brief Modal */}
       <Modal
         open={exportOpen}
         onClose={() => setExportOpen(false)}
-        title="Export PRD & Sync Deliverables"
-        subtitle={`${activeProject.repo} · ${totalTasks} tasks / ${milestones.length} milestones`}
+        title="Share or Export Brief"
+        subtitle={`${activeProject.name} · ${totalTasks} action items across ${milestones.length} phases`}
         maxWidth="max-w-2xl"
       >
         <div className="p-5 space-y-4">
-          <div className="rounded-[4px] border border-[#22262E] bg-[#161A20] p-4 max-h-64 overflow-y-auto">
-            <pre className="whitespace-pre-wrap font-mono text-xs leading-relaxed text-[#9CA3AF]">
-              <code>{markdownSpec}</code>
+          <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4 max-h-64 overflow-y-auto">
+            <pre className="whitespace-pre-wrap text-xs leading-relaxed text-[#9AA4B2] font-sans">
+              {markdownSpec}
             </pre>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="primary" size="sm" onClick={downloadMarkdown}>
                 <Download className="h-3.5 w-3.5" />
-                Download PRD (.md)
+                Download Brief
               </Button>
               <Button variant="secondary" size="sm" onClick={copyMarkdown}>
-                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? 'Copied' : 'Copy Markdown'}
+                {copied ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? 'Copied' : 'Copy Summary'}
               </Button>
               {serverHealth.drafts && (
                 <Button variant="secondary" size="sm" onClick={saveShareableDraft}>
                   <Share2 className="h-3.5 w-3.5" />
-                  Save Draft
+                  Copy Share Link
                 </Button>
               )}
             </div>
@@ -175,22 +177,21 @@ export default function AppLayout() {
               onClick={() => {
                 setExportOpen(false);
                 navigate('/deliverables');
-                notify(`Prepared ${totalTasks} issues for ${activeProject.repo}`);
               }}
             >
-              <GitBranch className="h-3.5 w-3.5" />
-              Open Deliverable Forge
+              <FileText className="h-3.5 w-3.5" />
+              View Full Report
             </Button>
           </div>
         </div>
       </Modal>
 
-      {/* Quiet Monospaced Toast */}
+      {/* Calm Toast */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 rounded-[4px] border border-[#323844] bg-[#111418] px-4 py-2 font-mono text-xs text-[#F3F4F6]"
+          className="fixed bottom-5 right-5 z-50 rounded-[10px] border border-[#2A313C] bg-[#181D24] px-4 py-2.5 text-xs font-medium text-[#F2F4F7] shadow-lg"
         >
           {toast}
         </div>

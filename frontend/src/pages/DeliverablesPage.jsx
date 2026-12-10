@@ -5,9 +5,8 @@ import {
   Copy,
   Download,
   FileText,
-  GitBranch,
-  Layers,
   Printer,
+  Share2,
   Square,
 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
@@ -45,29 +44,29 @@ export default function DeliverablesPage() {
     a.download = 'clearscope_project_spec.md';
     a.click();
     URL.revokeObjectURL(url);
-    notify('Downloaded clearscope_project_spec.md');
-  };
-
-  const exportLinearMarkdown = async () => {
-    const linearLines = milestones.flatMap((m) =>
-      m.tasks.map((t) => `- [${t.done ? 'x' : ' '}] **${m.title}**: ${t.title} (@${t.owner})`)
-    );
-    try {
-      await navigator.clipboard.writeText(linearLines.join('\n'));
-      notify('Linear checklist copied');
-    } catch {
-      notify('Ready to export Linear tasks');
-    }
+    notify('Downloaded project brief');
   };
 
   const copySpec = async () => {
     try {
       await navigator.clipboard.writeText(markdownSpec);
       setCopied(true);
-      notify('Copied clearscope_project_spec.md');
+      notify('Brief copied to clipboard');
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      notify('Copy failed. Use Download PRD instead.');
+      notify('Copy failed. Use Download instead.');
+    }
+  };
+
+  const copyChecklist = async () => {
+    const lines = milestones.flatMap((m) =>
+      m.tasks.map((t) => `- [${t.done ? 'x' : ' '}] ${m.title}: ${t.title} (${t.owner})`)
+    );
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      notify('Action checklist copied');
+    } catch {
+      notify('Could not copy checklist');
     }
   };
 
@@ -81,23 +80,23 @@ export default function DeliverablesPage() {
   const markdownChunks = markdownSpec.split(/\n(?=## )/);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">
-          Deliverable Forge &amp; Project Specifications
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
+          Project Brief &amp; Action Plan
         </h1>
-        <p className="mt-1 font-mono text-xs text-[#6B7280]">
-          Projects / {activeProject.slug} / Deliverables
+        <p className="mt-1 text-sm text-[#9AA4B2]">
+          A single, agreed-upon summary for <span className="text-[#F2F4F7]">{activeProject.name}</span>.
         </p>
       </div>
 
-      {/* Sub-navigation tabs */}
-      <div className="flex items-center gap-6 border-b border-[#22262E] overflow-x-auto">
+      {/* Clean Tabs */}
+      <div className="flex items-center gap-6 border-b border-[#222831] overflow-x-auto">
         {[
-          { id: 'prd', label: 'PRD & Specification' },
-          { id: 'arch', label: 'System Architecture' },
-          { id: 'tasks', label: 'Task Breakdown & Milestones' },
-          { id: 'sow', label: 'SOW Timeline' },
+          { id: 'prd', label: 'Project Brief' },
+          { id: 'tasks', label: 'Action Checklist' },
+          { id: 'sow', label: 'Timeline' },
+          { id: 'arch', label: 'How It Works' },
         ].map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -108,8 +107,8 @@ export default function DeliverablesPage() {
               className={cn(
                 'pb-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0',
                 isActive
-                  ? 'border-[#F97316] text-[#F3F4F6]'
-                  : 'border-transparent text-[#9CA3AF] hover:text-[#F3F4F6]'
+                  ? 'border-[#6EC4B4] text-[#F2F4F7]'
+                  : 'border-transparent text-[#9AA4B2] hover:text-[#F2F4F7]'
               )}
             >
               {tab.label}
@@ -118,15 +117,15 @@ export default function DeliverablesPage() {
         })}
       </div>
 
-      {/* 3-Column Forge Layout */}
+      {/* 3-Column Layout */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        {/* Left: Sections + Quick Stats */}
+        {/* Left: Sections + Summary */}
         <div className="xl:col-span-3 space-y-4 min-w-0">
           <Card>
             <CardHeader>
-              <CardTitle>01 // SPEC SECTIONS</CardTitle>
+              <CardTitle>Sections</CardTitle>
             </CardHeader>
-            <div className="divide-y divide-[#22262E]">
+            <div className="divide-y divide-[#222831]">
               {SPEC_SECTIONS.map((sec, idx) => {
                 const selected = activeSection === sec.id;
                 return (
@@ -137,13 +136,11 @@ export default function DeliverablesPage() {
                     className={cn(
                       'w-full px-4 py-2.5 text-left transition-colors border-l-2',
                       selected
-                        ? 'border-[#F97316] bg-[#161A20] text-[#F3F4F6]'
-                        : 'border-transparent text-[#9CA3AF] hover:bg-[#161A20]/60 hover:text-[#F3F4F6]'
+                        ? 'border-[#6EC4B4] bg-[#6EC4B4]/[0.08] text-[#F2F4F7]'
+                        : 'border-transparent text-[#9AA4B2] hover:bg-[#181D24] hover:text-[#F2F4F7]'
                     )}
                   >
-                    <div className="font-mono text-[11px] text-[#6B7280]">
-                      0{idx + 1} // SECTION
-                    </div>
+                    <div className="text-[11px] text-[#6B7584]">Part {idx + 1}</div>
                     <div className="text-xs font-medium mt-0.5">{sec.label}</div>
                   </button>
                 );
@@ -153,53 +150,63 @@ export default function DeliverablesPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>02 // DOCUMENT STATS</CardTitle>
+              <CardTitle>At a Glance</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-1 font-mono text-xs text-[#9CA3AF]">
-              <div>WORDS: {wordCount}</div>
-              <div>TASKS: {totalTasks}</div>
-              <div>MILESTONES: {milestones.length}</div>
-              <div className="text-[#6B7280]">DATE: {activeProject.updatedAt}</div>
+            <CardContent className="space-y-2 text-xs text-[#9AA4B2]">
+              <div className="flex justify-between">
+                <span>Length</span>
+                <span className="text-[#F2F4F7] font-medium">{wordCount} words</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Checklist</span>
+                <span className="text-[#F2F4F7] font-medium">
+                  {completedTasks} / {totalTasks} done
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Updated</span>
+                <span className="text-[#F2F4F7] font-medium">{activeProject.updatedAt}</span>
+              </div>
             </CardContent>
           </Card>
         </div>
 
-        {/* Center: Document Viewer / Architecture / Tasks / SOW */}
+        {/* Center: Document Viewer */}
         <div className="xl:col-span-6 min-w-0">
           <Card className="overflow-hidden">
-            <div className="flex items-center justify-between gap-3 border-b border-[#22262E] px-4 py-2.5">
-              <code className="truncate font-mono text-xs text-[#9CA3AF]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#222831] px-4 py-3">
+              <span className="truncate text-xs font-medium text-[#9AA4B2]">
                 {activeTab === 'prd'
                   ? 'clearscope_project_spec.md'
-                  : activeTab === 'arch'
-                    ? 'system_architecture.md'
-                    : activeTab === 'tasks'
-                      ? 'milestones_and_tasks.json'
-                      : 'sow_delivery_timeline.md'}
-              </code>
+                  : activeTab === 'tasks'
+                    ? 'Action Checklist'
+                    : activeTab === 'sow'
+                      ? 'Project Timeline'
+                      : 'How ClearScope Works'}
+              </span>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={downloadMarkdown}
-                  title="Download Markdown"
-                  className="rounded-[2px] border border-[#22262E] bg-[#161A20] p-1.5 text-[#9CA3AF] hover:border-[#323844] hover:text-[#F3F4F6]"
+                  title="Download brief"
+                  className="rounded-[6px] border border-[#222831] bg-[#181D24] p-1.5 text-[#9AA4B2] hover:border-[#303844] hover:text-[#F2F4F7]"
                 >
                   <Download className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={copySpec}
-                  title="Copy Markdown"
-                  className="rounded-[2px] border border-[#22262E] bg-[#161A20] p-1.5 text-[#9CA3AF] hover:border-[#323844] hover:text-[#F3F4F6]"
+                  title="Copy brief"
+                  className="rounded-[6px] border border-[#222831] bg-[#181D24] p-1.5 text-[#9AA4B2] hover:border-[#303844] hover:text-[#F2F4F7]"
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-[#F3F4F6]" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
                 </button>
               </div>
             </div>
 
-            <div className="p-4 sm:p-5 max-h-[460px] xl:max-h-[640px] overflow-y-auto bg-[#161A20]/60">
+            <div className="p-4 sm:p-5 max-h-[480px] xl:max-h-[640px] overflow-y-auto bg-[#181D24]/40">
               {activeTab === 'prd' && (
-                <div className="space-y-4 font-mono text-xs leading-relaxed text-[#9CA3AF]">
+                <div className="space-y-4 text-sm leading-relaxed text-[#9AA4B2]">
                   {markdownChunks.map((chunk, idx) => {
                     const secId = `sec-${idx}`;
                     const isHeading = idx === 0;
@@ -209,49 +216,16 @@ export default function DeliverablesPage() {
                         key={idx}
                         id={`doc-${secId}`}
                         className={cn(
-                          'whitespace-pre-wrap break-words rounded-[4px] p-2.5 transition-colors border',
+                          'whitespace-pre-wrap break-words rounded-[10px] p-3 transition-colors border font-sans text-xs sm:text-sm leading-relaxed',
                           highlighted
-                            ? 'bg-[#161A20] border-[#323844] text-[#F3F4F6]'
+                            ? 'bg-[#181D24] border-[#6EC4B4]/40 text-[#F2F4F7]'
                             : 'border-transparent'
                         )}
                       >
-                        <code>{chunk}</code>
+                        {chunk}
                       </pre>
                     );
                   })}
-                </div>
-              )}
-
-              {activeTab === 'arch' && (
-                <div className="divide-y divide-[#22262E] border border-[#22262E] rounded-[4px] bg-[#111418]">
-                  {[
-                    {
-                      title: '01 // FRONTEND SHELL',
-                      tech: 'React 18 · Vite · Tailwind CSS · React Router',
-                      detail: 'Landing playground, Intake Socratic workspace, Gap Radar, Deliverable Forge.',
-                    },
-                    {
-                      title: '02 // EXTRACTION API',
-                      tech: 'Node.js Express · Helmet · Rate Limiter',
-                      detail: 'POST /api/analyze, POST/GET /api/drafts, GET /api/health.',
-                    },
-                    {
-                      title: '03 // FAILOVER CHAIN',
-                      tech: 'Groq -> Gemini -> Deterministic Rules',
-                      detail: 'Structured JSON extraction with automatic provider failover.',
-                    },
-                    {
-                      title: '04 // QUOTE VERIFIER',
-                      tech: 'Offset Mapping & Lexicon Guards',
-                      detail: 'Verifies every extracted quote against source offsets before UI render.',
-                    },
-                  ].map((node) => (
-                    <div key={node.title} className="p-4 space-y-1">
-                      <div className="section-header">{node.title}</div>
-                      <div className="font-mono text-xs text-[#F3F4F6]">{node.tech}</div>
-                      <p className="text-xs text-[#9CA3AF]">{node.detail}</p>
-                    </div>
-                  ))}
                 </div>
               )}
 
@@ -260,31 +234,33 @@ export default function DeliverablesPage() {
                   {milestones.map((m) => (
                     <div
                       key={m.id}
-                      className="rounded-[4px] border border-[#22262E] bg-[#111418]"
+                      className="rounded-[10px] border border-[#222831] bg-[#12161B]"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#22262E] px-4 py-2.5">
-                        <div className="text-xs font-semibold text-[#F3F4F6]">{m.title}</div>
-                        <span className="font-mono text-[11px] text-[#6B7280]">{m.window}</span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#222831] px-4 py-3">
+                        <div className="text-xs font-semibold text-[#F2F4F7]">{m.title}</div>
+                        <span className="text-xs text-[#6B7584]">{m.window}</span>
                       </div>
-                      <div className="divide-y divide-[#22262E]">
+                      <div className="divide-y divide-[#222831]">
                         {m.tasks.map((t) => (
                           <button
                             key={t.id}
                             type="button"
                             onClick={() => toggleMilestoneTask(m.id, t.id)}
-                            className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-xs transition-colors hover:bg-[#161A20]"
+                            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs transition-colors hover:bg-[#181D24]"
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
                               {t.done ? (
-                                <CheckSquare className="h-4 w-4 shrink-0 text-[#F97316]" />
+                                <CheckSquare className="h-4 w-4 shrink-0 text-[#6EC4B4]" />
                               ) : (
-                                <Square className="h-4 w-4 shrink-0 text-[#6B7280]" />
+                                <Square className="h-4 w-4 shrink-0 text-[#6B7584]" />
                               )}
-                              <span className={cn(t.done ? 'line-through text-[#6B7280]' : 'text-[#F3F4F6]')}>
+                              <span className={cn(t.done ? 'line-through text-[#6B7584]' : 'text-[#F2F4F7]')}>
                                 {t.title}
                               </span>
                             </span>
-                            <span className="shrink-0 font-mono text-[11px] text-[#6B7280]">{t.owner}</span>
+                            <span className="shrink-0 rounded-full bg-[#181D24] px-2 py-0.5 text-[11px] text-[#9AA4B2]">
+                              {t.owner}
+                            </span>
                           </button>
                         ))}
                       </div>
@@ -294,27 +270,27 @@ export default function DeliverablesPage() {
               )}
 
               {activeTab === 'sow' && (
-                <div className="divide-y divide-[#22262E] border border-[#22262E] rounded-[4px] bg-[#111418]">
+                <div className="divide-y divide-[#222831] border border-[#222831] rounded-[10px] bg-[#12161B]">
                   {milestones.map((m, idx) => {
                     const doneCount = m.tasks.filter((t) => t.done).length;
                     const pct = Math.round((doneCount / Math.max(1, m.tasks.length)) * 100);
-                    const leftPct = Math.min(60, idx * 18);
-                    const barWidth = Math.min(100 - leftPct, Math.max(18, Math.round(pct * 0.45)));
+                    const leftPct = Math.min(56, idx * 20);
+                    const barWidth = Math.min(100 - leftPct, Math.max(22, Math.round(pct * 0.45)));
                     return (
                       <div key={m.id} className="p-4 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="text-xs font-semibold text-[#F3F4F6]">{m.title}</div>
-                          <span className="font-mono text-[11px] text-[#6B7280]">{m.window}</span>
+                          <div className="text-xs font-semibold text-[#F2F4F7]">{m.title}</div>
+                          <span className="text-xs text-[#6B7584]">{m.window}</span>
                         </div>
-                        <div className="relative h-1.5 w-full rounded-[2px] bg-[#22262E] overflow-hidden">
+                        <div className="relative h-2 w-full rounded-full bg-[#1C222A] overflow-hidden">
                           <div
-                            className="absolute top-0 bottom-0 rounded-[2px] bg-[#F97316] transition-[left,width] duration-200 ease-out"
+                            className="absolute top-0 bottom-0 rounded-full bg-[#6EC4B4] transition-[left,width] duration-200 ease-out"
                             style={{ left: `${leftPct}%`, width: `${barWidth}%` }}
                           />
                         </div>
-                        <div className="flex justify-between font-mono text-[11px] text-[#6B7280]">
+                        <div className="flex justify-between text-[11px] text-[#6B7584]">
                           <span>
-                            {doneCount} / {m.tasks.length} TASKS READY
+                            {doneCount} of {m.tasks.length} items ready
                           </span>
                           <span>{pct}%</span>
                         </div>
@@ -323,75 +299,81 @@ export default function DeliverablesPage() {
                   })}
                 </div>
               )}
+
+              {activeTab === 'arch' && (
+                <div className="divide-y divide-[#222831] border border-[#222831] rounded-[10px] bg-[#12161B]">
+                  {[
+                    {
+                      title: '1. Word-for-Word Highlighting',
+                      detail: 'Every confirmed item links back to the exact phrase the client wrote.',
+                    },
+                    {
+                      title: '2. Vague Phrase Detection',
+                      detail: 'Adjectives like “modern”, “fast”, or “simple” are flagged so nothing is assumed.',
+                    },
+                    {
+                      title: '3. Missing Baseline Check',
+                      detail: 'Checks five essentials: scope, timeline, content ownership, sign-off, and budget.',
+                    },
+                    {
+                      title: '4. Decision Brief Export',
+                      detail: 'Turns your answers into a clear summary you can share with clients or teammates.',
+                    },
+                  ].map((node) => (
+                    <div key={node.title} className="p-4 space-y-1">
+                      <div className="text-sm font-semibold text-[#F2F4F7]">{node.title}</div>
+                      <p className="text-xs text-[#9AA4B2] leading-relaxed">{node.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </Card>
         </div>
 
-        {/* Right: Export & Integration + Export Summary */}
+        {/* Right: Share & Download */}
         <div className="xl:col-span-3 space-y-4 min-w-0">
           <Card>
             <CardHeader>
-              <CardTitle>03 // EXPORT &amp; SYNC</CardTitle>
+              <CardTitle>Share &amp; Download</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent className="space-y-2.5">
               <Button
-                variant="secondary"
+                variant="primary"
                 size="sm"
-                className="w-full justify-start whitespace-normal text-left py-2 px-3"
+                className="w-full justify-start"
                 onClick={() => setExportOpen(true)}
               >
-                <GitBranch className="h-4 w-4 shrink-0 text-[#9CA3AF]" />
-                <span>Sync to GitHub Issues</span>
+                <Share2 className="h-4 w-4 shrink-0" />
+                <span>Share Brief</span>
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
-                className="w-full justify-start whitespace-normal text-left py-2 px-3"
-                onClick={exportLinearMarkdown}
-              >
-                <Layers className="h-4 w-4 shrink-0 text-[#9CA3AF]" />
-                <span>Export to Linear</span>
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="w-full justify-start whitespace-normal text-left py-2 px-3"
+                className="w-full justify-start"
                 onClick={downloadMarkdown}
               >
-                <FileText className="h-4 w-4 shrink-0 text-[#9CA3AF]" />
-                <span>Download PRD (Markdown)</span>
+                <FileText className="h-4 w-4 shrink-0 text-[#9AA4B2]" />
+                <span>Download Brief (.md)</span>
               </Button>
               <Button
                 variant="secondary"
                 size="sm"
-                className="w-full justify-start whitespace-normal text-left py-2 px-3"
+                className="w-full justify-start"
+                onClick={copyChecklist}
+              >
+                <Copy className="h-4 w-4 shrink-0 text-[#9AA4B2]" />
+                <span>Copy Action Checklist</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full justify-start"
                 onClick={() => window.print()}
               >
-                <Printer className="h-4 w-4 shrink-0 text-[#9CA3AF]" />
-                <span>Print / PDF Report</span>
+                <Printer className="h-4 w-4 shrink-0 text-[#9AA4B2]" />
+                <span>Print / Save as PDF</span>
               </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>04 // EXPORT SUMMARY</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2.5 font-mono text-xs text-[#9CA3AF]">
-              <div>
-                <div className="text-[11px] text-[#6B7280]">TARGET</div>
-                <div className="mt-0.5 text-[#F3F4F6] break-all">{activeProject.repo}</div>
-              </div>
-              <div>
-                <div className="text-[11px] text-[#6B7280]">PAYLOAD</div>
-                <div className="mt-0.5 text-[#F3F4F6]">
-                  {totalTasks} TASKS / {milestones.length} MILESTONES ({completedTasks} DONE)
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-[#6B7280]">STATUS</div>
-                <div className="mt-0.5 text-[#F3F4F6]">READY TO PUSH</div>
-              </div>
             </CardContent>
           </Card>
         </div>

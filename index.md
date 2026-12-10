@@ -3,7 +3,7 @@
 Workspace layout (npm workspaces monorepo):
 
 ## Root
-- `DESIGN.md` — Industrial Dark Charcoal (`#0A0C10` / `#14171E`) & Safety Orange (`#FF5500`) design system specification.
+- `DESIGN.md` — Calm Request Clarity Workspace (`#0B0E11` / `#12161B` obsidian surfaces, `#6EC4B4` mint accent, semantic Confirmed/Unclear/Missing signals).
 - `package.json` — Workspace root (`backend`, `frontend`) and unified `dev`, `build`, `start`, `test`, `eval`, `fixtures` scripts.
 - `vercel.json` & `.vercelignore` — Vercel multi-service config (`frontend` Vite service + `backend` Express service).
 - `scripts/dev.mjs` — Runs backend and frontend dev servers concurrently with clean signal forwarding.
@@ -25,7 +25,7 @@ Workspace layout (npm workspaces monorepo):
 
 ## Frontend (`frontend/`)
 - `vite.config.js` — Dev server on `:5173` proxying `/api` to `http://localhost:8080`, plus Vitest config.
-- `tailwind.config.js` & `src/index.css` — Industrial Dark Charcoal & Safety Orange tokens, `Inter` + `JetBrains Mono` typography, inline quote mark styles.
+- `tailwind.config.js` & `src/index.css` — Calm obsidian & mint tokens, `Plus Jakarta Sans` + `Inter` typography, inline quote mark styles.
 - `src/api.js` — Structured fetch wrappers for `/api/analyze`, `/api/health`, `/api/drafts`.
 - `src/context/ScopeContext.jsx` & `src/data/defaultScope.js` — Shared workspace state, live `/api/analyze` mapper, dynamic clarity/risk metrics, and `localStorage` persistence.
 - `src/components/ui/` — Reusable UI primitives (`Button`, `Card`, `StatusBadge`, `Progress`, `Modal`, `ClarityRing`, `BrandLogo`).

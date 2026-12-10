@@ -9,34 +9,26 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3F4F6]">Workspace Settings</h1>
-        <p className="mt-1 font-mono text-xs text-[#6B7280]">
-          Projects / {activeProject.slug} / Settings
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">Settings</h1>
+        <p className="mt-1 text-sm text-[#9AA4B2]">
+          Manage workspace preferences for <span className="text-[#F2F4F7]">{activeProject.name}</span>.
         </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>01 // PROJECT CONFIGURATION</CardTitle>
+          <CardTitle>Active Request</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <div className="font-mono text-[11px] text-[#6B7280]">PROJECT NAME</div>
-              <div className="mt-1 rounded-[4px] border border-[#22262E] bg-[#161A20] px-3 py-2 text-xs text-[#F3F4F6]">
-                {activeProject.name}
-              </div>
-            </div>
-            <div>
-              <div className="font-mono text-[11px] text-[#6B7280]">DEPLOYMENT HOST</div>
-              <div className="mt-1 rounded-[4px] border border-[#22262E] bg-[#161A20] px-3 py-2 font-mono text-xs text-[#F3F4F6]">
-                {activeProject.slug}
-              </div>
+        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <div className="text-xs font-medium text-[#9AA4B2]">Request Name</div>
+            <div className="mt-1.5 rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7]">
+              {activeProject.name}
             </div>
           </div>
           <div>
-            <div className="font-mono text-[11px] text-[#6B7280]">REPOSITORY</div>
-            <div className="mt-1 rounded-[4px] border border-[#22262E] bg-[#161A20] px-3 py-2 font-mono text-xs text-[#F3F4F6]">
+            <div className="text-xs font-medium text-[#9AA4B2]">Client / Team</div>
+            <div className="mt-1.5 rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7]">
               {activeProject.repo}
             </div>
           </div>
@@ -45,21 +37,17 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>02 // EXTRACTION &amp; VERIFICATION POLICY</CardTitle>
+          <CardTitle>How Requests Are Analyzed</CardTitle>
         </CardHeader>
-        <div className="divide-y divide-[#22262E] font-mono text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <span className="text-[#9CA3AF]">FAILOVER CHAIN</span>
-            <span className="text-[#F3F4F6]">Groq -&gt; Gemini -&gt; Deterministic Rules</span>
+        <div className="divide-y divide-[#222831] text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
+            <span className="text-[#9AA4B2]">Source matching</span>
+            <span className="text-[#F2F4F7]">Every finding links directly to exact client words</span>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <span className="text-[#9CA3AF]">QUOTE VERIFICATION</span>
-            <span className="text-[#F3F4F6]">STRICT VERBATIM OFFSETS</span>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <span className="text-[#9CA3AF]">SERVER DRAFTS</span>
-            <span className="text-[#F3F4F6]">
-              {serverHealth.drafts ? 'ENABLED (30-DAY TTL)' : 'DISABLED (NO MONGODB_URI)'}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
+            <span className="text-[#9AA4B2]">Shareable links</span>
+            <span className="text-[#F2F4F7]">
+              {serverHealth.drafts ? 'Enabled (30-day saved links)' : 'Local browser storage only'}
             </span>
           </div>
         </div>
@@ -67,18 +55,18 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>03 // WORKSPACE ACTIONS</CardTitle>
+          <CardTitle>Workspace Actions</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-3">
           {serverHealth.drafts && (
             <Button variant="secondary" size="sm" onClick={saveShareableDraft}>
               <Share2 className="h-3.5 w-3.5" />
-              Save Shareable Snapshot
+              Save Shareable Link
             </Button>
           )}
           <Button variant="outline" size="sm" onClick={resetDemoState}>
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset Workspace Defaults
+            Reset to Sample Request
           </Button>
         </CardContent>
       </Card>
