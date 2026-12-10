@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Check, Copy, Download, FileText, Search, Share2 } from 'lucide-react';
 import Sidebar from './Sidebar.jsx';
 import TopBar from './TopBar.jsx';
@@ -7,11 +7,22 @@ import { Modal } from '../ui/Modal.jsx';
 import { Button } from '../ui/Button.jsx';
 import { useScope } from '../../context/ScopeContext.jsx';
 
+const PAGE_TITLES = [
+  ['/dashboard', 'Overview — ClearScope'],
+  ['/intake', 'Analyse Request — ClearScope'],
+  ['/questions', 'Questions — ClearScope'],
+  ['/gap-radar', 'Baseline Coverage — ClearScope'],
+  ['/deliverables', 'Project Brief — ClearScope'],
+  ['/integrations', 'Export & Sharing — ClearScope'],
+  ['/settings', 'Settings — ClearScope'],
+];
+
 export default function AppLayout() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   const {
     commandOpen,
@@ -21,35 +32,40 @@ export default function AppLayout() {
     questions,
     gaps,
     markdownSpec,
-    activeProject,
-    milestones,
+    requestTitle,
+    checklist,
     serverHealth,
     saveShareableDraft,
     toast,
     notify,
   } = useScope();
 
+  useEffect(() => {
+    const match = PAGE_TITLES.find(([prefix]) => pathname.startsWith(prefix));
+    document.title = match ? match[1] : 'ClearScope';
+  }, [pathname]);
+
   const searchEntries = useMemo(() => {
     const routes = [
       { id: 'nav-home', title: 'Home', kind: 'Page', to: '/' },
-      { id: 'nav-dash', title: 'Inbox & Overview', kind: 'Page', to: '/dashboard' },
+      { id: 'nav-dash', title: 'Overview', kind: 'Page', to: '/dashboard' },
       { id: 'nav-intake', title: 'Analyse Request', kind: 'Page', to: '/intake' },
       { id: 'nav-q', title: 'Questions to Clarify', kind: 'Page', to: '/questions' },
-      { id: 'nav-gap', title: 'Missing Details', kind: 'Page', to: '/gap-radar' },
-      { id: 'nav-deliv', title: 'Briefs & Reports', kind: 'Page', to: '/deliverables' },
-      { id: 'nav-int', title: 'Connections', kind: 'Page', to: '/integrations' },
+      { id: 'nav-gap', title: 'Baseline Coverage', kind: 'Page', to: '/gap-radar' },
+      { id: 'nav-deliv', title: 'Project Brief', kind: 'Page', to: '/deliverables' },
+      { id: 'nav-int', title: 'Export & Sharing', kind: 'Page', to: '/integrations' },
       { id: 'nav-set', title: 'Settings', kind: 'Page', to: '/settings' },
     ];
     const qEntries = questions.map((q) => ({
       id: q.id,
-      title: q.prompt,
-      kind: q.status === 'resolved' ? 'Answered' : 'Needs answer',
+      title: `${q.title}: ${q.prompt}`,
+      kind: q.status === 'resolved' ? 'Answered' : 'Open',
       to: '/intake',
     }));
     const gEntries = gaps.map((g) => ({
       id: g.id,
       title: g.title,
-      kind: g.status === 'resolved' ? 'Confirmed' : 'Missing',
+      kind: g.status === 'resolved' ? 'Covered' : g.baselineStatus === 'unclear' ? 'Unclear' : 'Missing',
       to: '/gap-radar',
     }));
     const q = query.trim().toLowerCase();
@@ -64,7 +80,7 @@ export default function AppLayout() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'clearscope_project_spec.md';
+    a.download = 'clearscope_project_brief.md';
     a.click();
     URL.revokeObjectURL(url);
     notify('Downloaded project brief');
@@ -80,8 +96,6 @@ export default function AppLayout() {
       notify('Copy failed. Try downloading instead.');
     }
   };
-
-  const totalTasks = milestones.reduce((sum, m) => sum + m.tasks.length, 0);
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-[#0B0E11] font-sans text-[#F2F4F7]">
@@ -101,7 +115,7 @@ export default function AppLayout() {
           setQuery('');
         }}
         title="Quick Search"
-        subtitle="Jump to any page, question, or missing detail"
+        subtitle="Jump to any page, question, or baseline area"
       >
         <div className="border-b border-[#222831] px-4 py-3">
           <div className="flex items-center gap-2 rounded-[8px] border border-[#222831] bg-[#181D24] px-3 py-2 focus-within:border-[#6EC4B4]">
@@ -110,7 +124,7 @@ export default function AppLayout() {
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search pages, questions, missing details..."
+              placeholder="Search pages, questions, baseline areas..."
               className="w-full bg-transparent text-sm text-[#F2F4F7] placeholder:text-[#6B7584] focus:outline-none"
             />
           </div>
@@ -131,21 +145,19 @@ export default function AppLayout() {
                 className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm transition-colors hover:bg-[#181D24]"
               >
                 <span className="truncate text-[#F2F4F7]">{item.title}</span>
-                <span className="shrink-0 text-xs text-[#6B7584]">
-                  {item.kind}
-                </span>
+                <span className="shrink-0 text-xs text-[#6B7584]">{item.kind}</span>
               </button>
             ))
           )}
         </div>
       </Modal>
 
-      {/* Share & Export Brief Modal */}
+      {/* Export Brief Modal */}
       <Modal
         open={exportOpen}
         onClose={() => setExportOpen(false)}
-        title="Share or Export Brief"
-        subtitle={`${activeProject.name} · ${totalTasks} action items across ${milestones.length} phases`}
+        title="Export Brief"
+        subtitle={`${requestTitle} · ${checklist.length} checklist items`}
         maxWidth="max-w-2xl"
       >
         <div className="p-5 space-y-4">
@@ -162,7 +174,7 @@ export default function AppLayout() {
               </Button>
               <Button variant="secondary" size="sm" onClick={copyMarkdown}>
                 {copied ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? 'Copied' : 'Copy Summary'}
+                {copied ? 'Copied' : 'Copy Brief'}
               </Button>
               {serverHealth.drafts && (
                 <Button variant="secondary" size="sm" onClick={saveShareableDraft}>
@@ -180,13 +192,13 @@ export default function AppLayout() {
               }}
             >
               <FileText className="h-3.5 w-3.5" />
-              View Full Report
+              Open Project Brief
             </Button>
           </div>
         </div>
       </Modal>
 
-      {/* Calm Toast */}
+      {/* Toast */}
       {toast && (
         <div
           role="status"

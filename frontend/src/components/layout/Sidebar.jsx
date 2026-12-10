@@ -5,8 +5,8 @@ import {
   HelpCircle,
   Inbox,
   ListChecks,
-  Plug,
   Settings,
+  Share2,
   X,
 } from 'lucide-react';
 import { BrandLogo } from '../ui/BrandLogo.jsx';
@@ -14,21 +14,21 @@ import { useScope } from '../../context/ScopeContext.jsx';
 import { cn } from '../../lib/utils.js';
 
 export default function Sidebar({ mobileOpen, onClose }) {
-  const { questions, projects, activeProject, setActiveProjectId, serverHealth } = useScope();
+  const { questions, serverHealth } = useScope();
   const pendingQuestions = questions.filter((q) => q.status !== 'resolved').length;
 
   const navItems = [
-    { to: '/dashboard', label: 'Inbox', icon: Inbox },
-    { to: '/intake', label: 'Requests', icon: ListChecks },
+    { to: '/dashboard', label: 'Overview', icon: Inbox },
+    { to: '/intake', label: 'Analyse', icon: ListChecks },
     {
       to: '/questions',
       label: 'Questions',
       icon: HelpCircle,
       count: pendingQuestions,
     },
-    { to: '/gap-radar', label: 'Missing Details', icon: AlertCircle },
-    { to: '/deliverables', label: 'Briefs', icon: FileText },
-    { to: '/integrations', label: 'Connections', icon: Plug },
+    { to: '/gap-radar', label: 'Baseline Coverage', icon: AlertCircle },
+    { to: '/deliverables', label: 'Brief', icon: FileText },
+    { to: '/integrations', label: 'Export & Sharing', icon: Share2 },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
@@ -48,24 +48,6 @@ export default function Sidebar({ mobileOpen, onClose }) {
             <X className="h-4 w-4" />
           </button>
         )}
-      </div>
-
-      <div className="border-b border-[#222831] px-3.5 py-3 md:hidden">
-        <label htmlFor="mobile-project-select" className="block text-xs font-medium text-[#9AA4B2] mb-1.5">
-          Client Request
-        </label>
-        <select
-          id="mobile-project-select"
-          value={activeProject.id}
-          onChange={(e) => setActiveProjectId(e.target.value)}
-          className="w-full rounded-[8px] border border-[#222831] bg-[#181D24] px-3 py-2 text-xs text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
-        >
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
       </div>
 
       <nav aria-label="Workspace navigation" className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
@@ -106,7 +88,7 @@ export default function Sidebar({ mobileOpen, onClose }) {
         })}
       </nav>
 
-      {/* Quiet System Status */}
+      {/* Consistent server status */}
       <div className="border-t border-[#222831] p-4">
         <div className="flex items-center gap-2">
           <span
@@ -117,7 +99,7 @@ export default function Sidebar({ mobileOpen, onClose }) {
             aria-hidden="true"
           />
           <span className="text-xs text-[#9AA4B2]">
-            {serverHealth.ok ? 'Online' : 'Offline'}
+            {serverHealth.ok ? 'Backend online' : 'Backend offline'}
           </span>
         </div>
       </div>

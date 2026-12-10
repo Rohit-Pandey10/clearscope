@@ -1,304 +1,173 @@
-export const PROJECTS = [
-  {
-    id: 'northstar-studio',
-    slug: 'northstar-studio',
-    name: 'Northstar Studio — Website Redesign',
-    repo: 'Northstar Studio',
-    updatedAt: 'Dec 10, 2026',
-  },
-  {
-    id: 'real-estate-portal',
-    slug: 'estate-flow',
-    name: 'EstateFlow — Lead Portal',
-    repo: 'EstateFlow Realty',
-    updatedAt: 'Dec 08, 2026',
-  },
-];
+export const INITIAL_TITLE = 'Modern website request';
 
-export const INITIAL_BRIEF =
-  'We need a modern website for Northstar Studio that can launch quickly and help us get more customers, with a portfolio showcase, team bios, and an inquiry form.';
+export const INITIAL_BRIEF = 'Build a modern website quickly.';
 
-export const PLAYGROUND_DEFAULT_BRIEF = INITIAL_BRIEF;
-
-export const INITIAL_QUESTIONS = [
-  {
-    id: 'q1',
-    title: 'Primary Audience',
-    prompt: 'Who is the primary audience visiting the new Northstar Studio website?',
-    kind: 'text',
-    status: 'resolved',
-    answer: 'B2B founders and product teams looking for brand and web design.',
-    draftAnswer: 'B2B founders and product teams looking for brand and web design.',
-    resolvedBadge: 'Confirmed',
-    category: 'Audience',
-  },
-  {
-    id: 'q2',
-    title: 'Pages Required for Launch',
-    prompt: 'Which pages need to be ready on day one (e.g., Home, Work, About, Contact)?',
-    kind: 'text',
-    status: 'pending',
-    answer: '',
-    draftAnswer: 'Home, Selected Work, About, and a Contact inquiry page.',
-    resolvedBadge: 'Confirmed',
-    category: 'Launch Scope',
-  },
-  {
-    id: 'q3',
-    title: 'Target Launch Date',
-    prompt: '“Launch quickly” is open to interpretation — should we target a specific launch window?',
-    kind: 'choice',
-    status: 'pending',
-    answer: '',
-    draftAnswer: '',
-    recommendedLabel: 'Confirm 3-week launch window (Recommended)',
-    skipLabel: 'Decide timeline later',
-    recommendedAnswer: 'Target a 3-week launch with weekly check-ins every Friday.',
-    skipAnswer: 'Timeline to be confirmed after initial wireframes.',
-    resolvedBadge: 'Confirmed',
-    category: 'Timeline',
-  },
-];
-
-export const INITIAL_GAPS = [
-  {
-    id: 'gap-rate-limit',
-    title: 'Target launch date & review cadence',
-    risk: 'high',
-    status: 'open',
-    description:
-      'The message says “launch quickly” without a calendar date or review milestones.',
-    actionLabel: 'Add 3-week launch plan',
-    resolvedText: 'Target launch window and weekly Friday reviews added to the brief.',
-    recommendation: 'Set a clear launch date and weekly client review check-ins',
-    axisKey: 'performance',
-  },
-  {
-    id: 'gap-export',
-    title: 'Exact page count & content ownership',
-    risk: 'medium',
-    status: 'open',
-    description:
-      'Clarify which pages are included at launch and who supplies the copy and case study images.',
-    actionLabel: 'Confirm launch pages',
-    resolvedText: 'Confirmed 4 launch pages with client-supplied photos and team bios.',
-    recommendation: 'List the exact launch pages and confirm who provides copy & photos',
-    axisKey: 'deliverables',
-  },
-  {
-    id: 'gap-caching',
-    title: 'Success goal for “more customers”',
-    risk: 'low',
-    status: 'open',
-    description:
-      'Define what counts as a conversion (e.g., inquiry form submissions or booked intro calls).',
-    actionLabel: 'Define conversion goal',
-    resolvedText: 'Primary goal set to booked intro calls via the inquiry form.',
-    recommendation: 'Define one clear customer conversion goal for the inquiry form',
-    axisKey: 'functional',
-  },
-  {
-    id: 'gap-auth',
-    title: 'Primary audience & positioning',
-    risk: 'resolved',
-    status: 'resolved',
-    description: 'B2B founders and product teams looking for brand and web design.',
-    resolvedText: 'Target audience confirmed as B2B founders and product teams.',
-    axisKey: 'security',
-  },
-  {
-    id: 'gap-db',
-    title: 'Core deliverable & brand showcase',
-    risk: 'resolved',
-    status: 'resolved',
-    description: 'Website redesign featuring portfolio showcase, team bios, and inquiry form.',
-    resolvedText: 'Core website structure and inquiry flow confirmed.',
-    axisKey: 'architecture',
-  },
-];
-
-export const INITIAL_RECOMMENDATIONS = [
-  {
-    id: 'rec-1',
-    gapId: 'gap-rate-limit',
-    text: 'Set a clear launch date and weekly client review check-ins',
-    priority: 'High',
-    applied: false,
-  },
-  {
-    id: 'rec-2',
-    gapId: 'gap-export',
-    text: 'List the exact launch pages and confirm who provides copy & photos',
-    priority: 'Medium',
-    applied: false,
-  },
-  {
-    id: 'rec-3',
-    gapId: 'gap-caching',
-    text: 'Define one clear customer conversion goal for the inquiry form',
-    priority: 'Low',
-    applied: false,
-  },
-];
-
-export const SPEC_SECTIONS = [
-  { id: 'sec-1', title: 'Section 1', label: 'Request Summary' },
-  { id: 'sec-2', title: 'Section 2', label: 'Confirmed Scope' },
-  { id: 'sec-3', title: 'Section 3', label: 'Decisions & Answers' },
-  { id: 'sec-4', title: 'Section 4', label: 'Action Checklist' },
-  { id: 'sec-5', title: 'Section 5', label: 'Open Details & Next Steps' },
-  { id: 'sec-6', title: 'Section 6', label: 'Timeline & Readiness' },
-];
-
-export const DEFAULT_MILESTONES = [
-  {
-    id: 'm1',
-    title: 'Phase 1: Discovery & Content Gathering',
-    window: 'Week 1',
-    status: 'completed',
-    tasks: [
-      { id: 't1', title: 'Confirm target audience and core pages', done: true, owner: 'Client & Lead' },
-      { id: 't2', title: 'Collect portfolio case studies, logo, and team photos', done: true, owner: 'Client' },
-      { id: 't3', title: 'Approve sitemap and page structure', done: true, owner: 'Design' },
+// Exact baseline structure matching backend/fixtures/modern-website.json
+export const INITIAL_ANALYSIS_RESULT = {
+  version: 1,
+  source: INITIAL_BRIEF,
+  items: [
+    {
+      id: 'i1',
+      label: 'Vague wording: modern',
+      category: 'style',
+      baseline: 'none',
+      status: 'unclear',
+      quote: 'modern',
+      start: 8,
+      end: 14,
+      reason: '"modern" has no concrete definition yet.',
+      vague: { term: 'modern', kind: 'style' },
+    },
+    {
+      id: 'i2',
+      label: 'Deliverable: website',
+      category: 'deliverable',
+      baseline: 'scope',
+      status: 'confirmed',
+      quote: 'website',
+      start: 15,
+      end: 22,
+      reason: null,
+      vague: null,
+    },
+    {
+      id: 'i3',
+      label: 'Vague wording: quickly',
+      category: 'date',
+      baseline: 'timeline',
+      status: 'unclear',
+      quote: 'quickly',
+      start: 23,
+      end: 30,
+      reason: '"quickly" has no concrete definition yet.',
+      vague: { term: 'quickly', kind: 'timeline' },
+    },
+  ],
+  baseline: [
+    { key: 'scope', label: 'Deliverable scope (pages / features)', status: 'covered', itemIds: ['i2'] },
+    { key: 'timeline', label: 'Timeline / deadline', status: 'unclear', itemIds: ['i3'] },
+    { key: 'content', label: 'Content & asset ownership', status: 'missing', itemIds: [] },
+    { key: 'acceptance', label: 'Definition of done', status: 'missing', itemIds: [] },
+    { key: 'budget', label: 'Budget & constraints', status: 'missing', itemIds: [] },
+  ],
+  questions: [
+    {
+      id: 'q1',
+      text: 'What exact date does this need to be live by, and what is driving that date?',
+      priority: 1,
+      linkedTo: { type: 'unclear', itemId: 'i3' },
+    },
+    {
+      id: 'q2',
+      text: 'Who will write the copy and supply images, logo and other assets?',
+      priority: 2,
+      linkedTo: { type: 'missing', key: 'content' },
+    },
+    {
+      id: 'q3',
+      text: 'How will we both know the work is finished and accepted (for example, number of revision rounds and who signs off)?',
+      priority: 3,
+      linkedTo: { type: 'missing', key: 'acceptance' },
+    },
+    {
+      id: 'q4',
+      text: 'Could you share 2–3 websites or designs you like, and what you like about each?',
+      priority: 4,
+      linkedTo: { type: 'unclear', itemId: 'i1' },
+    },
+    {
+      id: 'q5',
+      text: 'What budget range and constraints (tech stack, hosting, integrations) should I plan around?',
+      priority: 5,
+      linkedTo: { type: 'missing', key: 'budget' },
+    },
+  ],
+  brief: {
+    sections: [
+      { key: 'scope', label: 'Deliverable scope (pages / features)', status: 'covered', value: 'website', itemIds: ['i2'] },
+      { key: 'timeline', label: 'Timeline / deadline', status: 'unclear', value: 'To be confirmed', itemIds: [] },
+      { key: 'content', label: 'Content & asset ownership', status: 'missing', value: 'To be confirmed', itemIds: [] },
+      { key: 'acceptance', label: 'Definition of done', status: 'missing', value: 'To be confirmed', itemIds: [] },
+      { key: 'budget', label: 'Budget & constraints', status: 'missing', value: 'To be confirmed', itemIds: [] },
     ],
+    otherConfirmed: [],
   },
-  {
-    id: 'm2',
-    title: 'Phase 2: Design & Messaging',
-    window: 'Week 2',
-    status: 'in_progress',
-    tasks: [
-      { id: 't4', title: 'Create visual direction for homepage & portfolio', done: true, owner: 'Design' },
-      { id: 't5', title: 'Write clear headlines and inquiry call-to-action', done: true, owner: 'Copy' },
-      { id: 't6', title: 'Review desktop & mobile layout with client', done: false, owner: 'Client' },
-    ],
-  },
-  {
-    id: 'm3',
-    title: 'Phase 3: Build & Launch Readiness',
-    window: 'Week 3',
-    status: 'pending',
-    tasks: [
-      { id: 't7', title: 'Build responsive pages and inquiry form', done: true, owner: 'Build' },
-      { id: 't8', title: 'Test form notifications, links, and mobile polish', done: false, owner: 'QA' },
-      { id: 't9', title: 'Final sign-off and live domain launch', done: false, owner: 'Launch' },
-    ],
-  },
-];
+  checklist: [
+    { id: 'c-i2', text: 'Deliverable: website', kind: 'deliverable', itemId: 'i2' },
+    { id: 'c-timeline', text: 'Resolve with client: Timeline / deadline', kind: 'open', key: 'timeline' },
+    { id: 'c-content', text: 'Resolve with client: Content & asset ownership', kind: 'open', key: 'content' },
+    { id: 'c-acceptance', text: 'Resolve with client: Definition of done', kind: 'open', key: 'acceptance' },
+    { id: 'c-budget', text: 'Resolve with client: Budget & constraints', kind: 'open', key: 'budget' },
+  ],
+  rejected: [],
+  warnings: [],
+  meta: { mode: 'sample', provider: 'sample', model: null, ms: 0, sourceChars: INITIAL_BRIEF.length },
+};
 
-export const INTEGRATIONS_LIST = [
-  {
-    id: 'markdown',
-    name: 'Brief & Summary Export',
-    description: 'Download a clean project brief or copy a summary straight to your clipboard.',
-    target: 'Local download / Clipboard',
-    connected: true,
-    badge: 'Active',
-  },
-  {
-    id: 'github',
-    name: 'GitHub Issues',
-    description: 'Turn confirmed action items into ready-to-assign tasks for your engineering team.',
-    target: 'Optional repository sync',
-    connected: false,
-    badge: 'Available',
-  },
-  {
-    id: 'linear',
-    name: 'Linear Projects',
-    description: 'Send clarified scope decisions and milestones directly to a Linear team.',
-    target: 'Workspace export',
-    connected: false,
-    badge: 'Available',
-  },
-  {
-    id: 'mongodb',
-    name: 'Shareable Links',
-    description: 'Save a private 30-day link so clients and teammates can review the same findings.',
-    target: 'Server draft storage',
-    connected: false,
-    badge: 'Optional',
-  },
-];
+const BASELINE_TITLES = {
+  scope: 'Deliverable scope',
+  timeline: 'Timeline & deadline',
+  content: 'Content & assets',
+  acceptance: 'Definition of done',
+  budget: 'Budget & constraints',
+};
 
-export function buildMarkdownSpec({
-  projectName = 'ClearScope Request',
-  brief,
-  questions,
-  gaps,
-  analysisResult,
-  milestones,
-}) {
-  const resolvedAnswers = questions
-    .filter((q) => q.status === 'resolved' && q.answer)
-    .map((q) => `- **${q.category || q.title}:** ${q.answer}`);
+const VAGUE_KIND_TITLES = {
+  style: 'Style & visual direction',
+  timeline: 'Timeline & deadline',
+  budget: 'Budget & constraints',
+  audience: 'Target audience',
+  goal: 'Goals & success criteria',
+  scope: 'Deliverable scope',
+  feature: 'Feature details',
+  quality: 'Quality expectations',
+};
 
-  const openGaps = gaps
-    .filter((g) => g.status !== 'resolved')
-    .map((g) => `- [Needs attention] ${g.title}: ${g.description}`);
+export function resolveQuestionTitle(q, items = []) {
+  const key = q.linkedTo?.key;
+  if (key && BASELINE_TITLES[key]) return BASELINE_TITLES[key];
 
-  const resolvedGaps = gaps
-    .filter((g) => g.status === 'resolved')
-    .map((g) => `- [Confirmed] ${g.title}: ${g.resolvedText}`);
+  const linkedItem = q.linkedTo?.itemId
+    ? items.find((i) => i.id === q.linkedTo.itemId)
+    : null;
 
-  const briefSections = analysisResult?.brief?.sections?.length
-    ? analysisResult.brief.sections.map((s) => `- **${s.label}** (${s.status}): ${s.value}`)
-    : [
-        '- **Website Redesign:** Portfolio showcase, team bios, and customer inquiry form',
-        '- **Audience:** B2B founders and product teams',
-        '- **Launch Plan:** Core pages ready for launch with clear review milestones',
-      ];
+  if (linkedItem?.baseline && BASELINE_TITLES[linkedItem.baseline]) {
+    return BASELINE_TITLES[linkedItem.baseline];
+  }
+  const kind = linkedItem?.vague?.kind || linkedItem?.category;
+  if (kind && VAGUE_KIND_TITLES[kind]) {
+    return VAGUE_KIND_TITLES[kind];
+  }
+  if (linkedItem?.vague?.term) {
+    return `Clarify “${linkedItem.vague.term}”`;
+  }
+  return 'Requirement details';
+}
 
-  const milestoneLines = milestones.map(
-    (m) => `- ${m.title} (${m.window}) — ${m.tasks.filter((t) => t.done).length}/${m.tasks.length} complete`
-  );
-
-  return `# Project Brief: ${projectName}
-
-## 1. Original Request Summary
-${brief}
-
-## 2. Confirmed Scope
-${briefSections.join('\n')}
-
-## 3. Clarified Decisions & Answers
-${resolvedAnswers.length ? resolvedAnswers.join('\n') : '- Waiting for initial client responses.'}
-
-## 4. Action Checklist & Phases (${milestones.length} Phases)
-${milestoneLines.join('\n')}
-
-## 5. Missing Details & Confirmations
-${[...resolvedGaps, ...openGaps].join('\n')}
-
-## 6. Timeline & Readiness
-- Target Schedule: ${milestones.length} phases
-- Action Items Tracked: ${milestones.reduce((acc, m) => acc + m.tasks.length, 0)} items
-- Status: ${openGaps.length === 0 ? 'All identified details confirmed' : `${openGaps.length} detail(s) still open`}
-`;
+export function deriveTitleFromBrief(text) {
+  const cleaned = String(text || '').trim().replace(/\s+/g, ' ');
+  if (!cleaned) return 'Untitled request';
+  if (cleaned.length <= 48) return cleaned;
+  return `${cleaned.slice(0, 45).trimEnd()}...`;
 }
 
 export function mapAnalysisToWorkspace(result) {
-  const keyLabels = {
-    scope: 'Deliverable Scope',
-    timeline: 'Timeline & Launch Date',
-    content: 'Content & Assets',
-    acceptance: 'Sign-off & Revisions',
-    budget: 'Budget & Constraints',
-  };
-
+  const items = result.items || [];
   const mappedQuestions = (result.questions || []).map((q, idx) => {
-    const rawKey = q.linkedTo?.key;
-    const friendlyTitle = (rawKey && keyLabels[rawKey]) || `Follow-up ${idx + 1}`;
+    const title = resolveQuestionTitle(q, items);
+    const linkedItem = q.linkedTo?.itemId ? items.find((i) => i.id === q.linkedTo.itemId) : null;
+    const baselineKey = q.linkedTo?.key || (linkedItem?.baseline !== 'none' ? linkedItem?.baseline : null);
     return {
       id: q.id || `q-${idx + 1}`,
-      title: friendlyTitle,
+      title,
       prompt: q.text,
       kind: 'text',
       status: 'pending',
       answer: '',
       draftAnswer: '',
-      resolvedBadge: 'Confirmed',
-      category: friendlyTitle,
+      category: title,
+      baselineKey,
       linkedTo: q.linkedTo,
     };
   });
@@ -308,36 +177,29 @@ export function mapAnalysisToWorkspace(result) {
     const isUnclear = b.status === 'unclear';
     return {
       id: `gap-${b.key}`,
+      key: b.key,
       title: b.label,
-      risk: isCovered ? 'resolved' : isUnclear ? 'medium' : 'high',
+      baselineStatus: b.status, // 'covered' | 'unclear' | 'missing'
       status: isCovered ? 'resolved' : 'open',
       description: isCovered
-        ? `Confirmed directly from the client message (${b.itemIds?.length || 1} source highlight).`
+        ? `Confirmed from the client message (${b.itemIds?.length || 1} verified ${
+            (b.itemIds?.length || 1) === 1 ? 'quote' : 'quotes'
+          }).`
         : isUnclear
           ? 'Mentioned with vague wording in the message and needs a concrete decision.'
-          : 'Not mentioned in the original message yet.',
-      actionLabel: isUnclear ? 'Clarify & confirm' : 'Add to brief',
-      resolvedText: `${b.label} confirmed in the project brief.`,
+          : 'Not mentioned in the client message yet.',
+      actionLabel: isUnclear ? 'Clarify & mark covered' : 'Mark as covered',
+      resolvedText: `${b.label} confirmed in the brief.`,
       recommendation: `Confirm ${b.label.toLowerCase()} with the client`,
-      axisKey:
-        b.key === 'scope'
-          ? 'functional'
-          : b.key === 'acceptance'
-            ? 'security'
-            : b.key === 'timeline'
-              ? 'performance'
-              : b.key === 'content'
-                ? 'deliverables'
-                : 'architecture',
     };
   });
 
   const openGaps = mappedGaps.filter((g) => g.status !== 'resolved');
-  const mappedRecs = openGaps.slice(0, 3).map((g, idx) => ({
+  const mappedRecs = openGaps.map((g, idx) => ({
     id: `rec-${idx + 1}`,
     gapId: g.id,
     text: g.recommendation,
-    priority: g.risk === 'high' ? 'High' : g.risk === 'medium' ? 'Medium' : 'Low',
+    statusLabel: g.baselineStatus === 'unclear' ? 'Unclear' : 'Missing',
     applied: false,
   }));
 
@@ -345,34 +207,88 @@ export function mapAnalysisToWorkspace(result) {
     id: c.id || `task-${idx + 1}`,
     title: c.text,
     done: c.kind !== 'open',
-    owner: c.kind === 'open' ? 'Needs Client' : 'Confirmed',
+    kind: c.kind === 'open' ? 'Needs answer' : 'Confirmed',
   }));
 
-  const mappedMilestones = [
-    {
-      id: 'm-live-1',
-      title: 'Phase 1: Confirmed Deliverables',
-      window: 'Week 1',
-      status: 'in_progress',
-      tasks: checklistTasks.filter((t) => t.done).length
-        ? checklistTasks.filter((t) => t.done)
-        : [{ id: 't-init', title: 'Confirm project goals from client message', done: true, owner: 'Team' }],
-    },
-    {
-      id: 'm-live-2',
-      title: 'Phase 2: Open Items & Client Sign-off',
-      window: 'Week 2',
-      status: 'pending',
-      tasks: checklistTasks.filter((t) => !t.done).length
-        ? checklistTasks.filter((t) => !t.done)
-        : [{ id: 't-qa', title: 'Final review and client sign-off', done: false, owner: 'Client' }],
-    },
-  ];
+  const briefValues = {};
+  for (const s of result.brief?.sections || []) {
+    briefValues[s.key] = s.value || 'To be confirmed';
+  }
 
   return {
     mappedQuestions,
     mappedGaps,
     mappedRecs,
-    mappedMilestones,
+    checklistTasks,
+    briefValues,
   };
 }
+
+export const SPEC_SECTIONS = [
+  { id: 'sec-1', title: 'Section 1', label: 'Original Request' },
+  { id: 'sec-2', title: 'Section 2', label: 'Project Brief (5 Baseline Areas)' },
+  { id: 'sec-3', title: 'Section 3', label: 'Unclear Wording' },
+  { id: 'sec-4', title: 'Section 4', label: 'Checklist' },
+  { id: 'sec-5', title: 'Section 5', label: 'Questions for the Client' },
+];
+
+export function buildMarkdownSpec({
+  title = INITIAL_TITLE,
+  brief,
+  questions,
+  gaps,
+  analysisResult,
+  briefValues = {},
+  checklist = [],
+}) {
+  const sections = analysisResult?.brief?.sections || INITIAL_ANALYSIS_RESULT.brief.sections;
+  const statusMap = { covered: 'Confirmed', unclear: 'Unclear', missing: 'Missing' };
+
+  const briefLines = sections.map((s) => {
+    const gapMatch = gaps.find((g) => g.key === s.key);
+    const effectiveStatus = gapMatch?.status === 'resolved' ? 'covered' : s.status;
+    const val = (briefValues[s.key] ?? s.value ?? '').trim() || 'To be confirmed';
+    return `- **${s.label}** (${statusMap[effectiveStatus] || 'Open'}): ${val}`;
+  });
+
+  const unclearItems = (analysisResult?.items || []).filter((i) => i.status === 'unclear');
+  const unclearLines = unclearItems.length
+    ? unclearItems.map((i) => `- “${i.quote}”: ${i.reason ?? 'Needs a concrete definition'}`)
+    : ['- None'];
+
+  const checklistLines = checklist.length
+    ? checklist.map((c) => `- [${c.done ? 'x' : ' '}] ${c.text}`)
+    : ['- [ ] No checklist items yet'];
+
+  const questionLines = questions.length
+    ? questions.map((q, idx) => {
+        const ans = q.status === 'resolved' && q.answer ? `\n  - Answer: ${q.answer}` : '';
+        return `${idx + 1}. **${q.title}:** ${q.prompt}${ans}`;
+      })
+    : ['No open questions.'];
+
+  return `# Project Brief: ${title}
+
+## 1. Original Request
+${brief}
+
+## 2. Project Brief (5 Baseline Areas)
+${briefLines.join('\n')}
+
+## 3. Unclear Wording
+${unclearLines.join('\n')}
+
+## 4. Checklist
+${checklistLines.join('\n')}
+
+## 5. Questions for the Client
+${questionLines.join('\n')}
+`;
+}
+
+const initialMapped = mapAnalysisToWorkspace(INITIAL_ANALYSIS_RESULT);
+export const INITIAL_QUESTIONS = initialMapped.mappedQuestions;
+export const INITIAL_GAPS = initialMapped.mappedGaps;
+export const INITIAL_RECOMMENDATIONS = initialMapped.mappedRecs;
+export const INITIAL_CHECKLIST = initialMapped.checklistTasks;
+export const INITIAL_BRIEF_VALUES = initialMapped.briefValues;

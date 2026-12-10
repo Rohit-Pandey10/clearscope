@@ -1,21 +1,42 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Copy } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
+import { copyText, questionsText } from '../lib/export.js';
 import { cn } from '../lib/utils.js';
 
 export default function QuestionsPage() {
-  const { activeProject, questions, answerQuestion, reopenQuestion } = useScope();
+  const {
+    requestTitle,
+    questions,
+    updateQuestionPrompt,
+    answerQuestion,
+    reopenQuestion,
+    notify,
+  } = useScope();
   const [filter, setFilter] = useState('all');
   const [inputs, setInputs] = useState({});
+  const [copiedAll, setCopiedAll] = useState(false);
 
   const visible = questions.filter((q) => {
     if (filter === 'pending') return q.status !== 'resolved';
     if (filter === 'resolved') return q.status === 'resolved';
     return true;
   });
+
+  const handleCopyAll = async () => {
+    const text = questionsText(questions.map((q) => ({ text: q.prompt })));
+    const ok = await copyText(text);
+    if (ok) {
+      setCopiedAll(true);
+      notify('Copied all questions');
+      setTimeout(() => setCopiedAll(false), 1800);
+    } else {
+      notify('Could not copy questions');
+    }
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -25,22 +46,30 @@ export default function QuestionsPage() {
             Questions to Clarify
           </h1>
           <p className="mt-1 text-sm text-[#9AA4B2]">
-            Follow-up questions for <span className="text-[#F2F4F7]">{activeProject.name}</span> to close vague or missing details.
+            Customize and copy follow-up questions for <span className="text-[#F2F4F7]">{requestTitle}</span>.
           </p>
         </div>
-        <Link to="/intake">
-          <Button variant="secondary" size="sm">
-            <span>Back to Request</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {questions.length > 0 && (
+            <Button variant="primary" size="sm" onClick={handleCopyAll}>
+              {copiedAll ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              <span>{copiedAll ? 'Copied all' : 'Copy all questions'}</span>
+            </Button>
+          )}
+          <Link to="/intake">
+            <Button variant="secondary" size="sm">
+              <span>Back to Request</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
+        </div>
       </div>
 
-      {/* Clean Filter Tabs */}
+      {/* Filter Tabs */}
       <div className="flex flex-wrap items-center gap-6 border-b border-[#222831]">
         {[
           { id: 'all', label: `All (${questions.length})` },
-          { id: 'pending', label: `Needs answer (${questions.filter((q) => q.status !== 'resolved').length})` },
+          { id: 'pending', label: `Open (${questions.filter((q) => q.status !== 'resolved').length})` },
           { id: 'resolved', label: `Answered (${questions.filter((q) => q.status === 'resolved').length})` },
         ].map((tab) => (
           <button
@@ -93,36 +122,29 @@ export default function QuestionsPage() {
                           onClick={() => reopenQuestion(q.id)}
                           className="text-xs text-[#9AA4B2] hover:text-[#F2F4F7] underline"
                         >
-                          Edit
+                          Edit answer
                         </button>
                       )}
                     </div>
                   </div>
 
-                  <p className="text-sm leading-relaxed text-[#9AA4B2]">{q.prompt}</p>
+                  <div>
+                    <label htmlFor={`page-q-prompt-${q.id}`} className="block text-[11px] text-[#6B7584] mb-1">
+                      Question wording (editable)
+                    </label>
+                    <input
+                      id={`page-q-prompt-${q.id}`}
+                      type="text"
+                      value={q.prompt}
+                      onChange={(e) => updateQuestionPrompt(q.id, e.target.value)}
+                      className="w-full rounded-[8px] border border-[#222831] bg-[#181D24]/70 px-3 py-2 text-sm text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+                    />
+                  </div>
 
                   {resolved ? (
                     <div className="flex items-start gap-2 rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7]">
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34D399] mt-0.5" />
                       <span>{q.answer}</span>
-                    </div>
-                  ) : q.kind === 'choice' ? (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        className="whitespace-normal text-left"
-                        onClick={() => answerQuestion(q.id, q.recommendedAnswer)}
-                      >
-                        {q.recommendedLabel}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => answerQuestion(q.id, q.skipAnswer)}
-                      >
-                        {q.skipLabel}
-                      </Button>
                     </div>
                   ) : (
                     <div className="space-y-2.5">
@@ -130,7 +152,7 @@ export default function QuestionsPage() {
                         rows={2}
                         value={val}
                         onChange={(e) => setInputs((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                        placeholder="Write your answer for the brief..."
+                        placeholder="Record the client's answer..."
                         className="w-full resize-none rounded-[8px] border border-[#2A313C] focus:border-[#6EC4B4] bg-[#181D24] p-3 text-sm text-[#F2F4F7] placeholder:text-[#6B7584] focus:outline-none"
                       />
                       <Button

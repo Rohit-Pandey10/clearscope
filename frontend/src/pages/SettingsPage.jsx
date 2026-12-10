@@ -4,14 +4,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { useScope } from '../context/ScopeContext.jsx';
 
 export default function SettingsPage() {
-  const { activeProject, serverHealth, saveShareableDraft, resetDemoState } = useScope();
+  const { requestTitle, setRequestTitle, serverHealth, saveShareableDraft, resetDemoState } =
+    useScope();
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">Settings</h1>
         <p className="mt-1 text-sm text-[#9AA4B2]">
-          Manage workspace preferences for <span className="text-[#F2F4F7]">{activeProject.name}</span>.
+          Preferences for the current workspace session.
         </p>
       </div>
 
@@ -19,35 +20,37 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle>Active Request</CardTitle>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <div className="text-xs font-medium text-[#9AA4B2]">Request Name</div>
-            <div className="mt-1.5 rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7]">
-              {activeProject.name}
-            </div>
-          </div>
-          <div>
-            <div className="text-xs font-medium text-[#9AA4B2]">Client / Team</div>
-            <div className="mt-1.5 rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7]">
-              {activeProject.repo}
-            </div>
-          </div>
+        <CardContent className="space-y-2">
+          <label htmlFor="settings-title" className="block text-xs font-medium text-[#9AA4B2]">
+            Request Title
+          </label>
+          <input
+            id="settings-title"
+            type="text"
+            value={requestTitle}
+            onChange={(e) => setRequestTitle(e.target.value)}
+            className="w-full rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+          />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>How Requests Are Analyzed</CardTitle>
+          <CardTitle>Backend &amp; Storage Status</CardTitle>
         </CardHeader>
         <div className="divide-y divide-[#222831] text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
+            <span className="text-[#9AA4B2]">Analyzer server</span>
+            <span className="text-[#F2F4F7]">{serverHealth.ok ? 'Online' : 'Offline'}</span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
             <span className="text-[#9AA4B2]">Source matching</span>
-            <span className="text-[#F2F4F7]">Every finding links directly to exact client words</span>
+            <span className="text-[#F2F4F7]">Every confirmed quote links to exact offsets</span>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
             <span className="text-[#9AA4B2]">Shareable links</span>
             <span className="text-[#F2F4F7]">
-              {serverHealth.drafts ? 'Enabled (30-day saved links)' : 'Local browser storage only'}
+              {serverHealth.drafts ? 'Enabled (30-day saved links)' : 'Disabled (local browser storage only)'}
             </span>
           </div>
         </div>

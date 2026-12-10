@@ -2,17 +2,19 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { analyze as apiAnalyze, health as apiHealth, loadDraft, saveDraft } from '../api.js';
 import {
   buildMarkdownSpec,
-  DEFAULT_MILESTONES,
+  deriveTitleFromBrief,
+  INITIAL_ANALYSIS_RESULT,
   INITIAL_BRIEF,
+  INITIAL_BRIEF_VALUES,
+  INITIAL_CHECKLIST,
   INITIAL_GAPS,
   INITIAL_QUESTIONS,
   INITIAL_RECOMMENDATIONS,
-  INTEGRATIONS_LIST,
+  INITIAL_TITLE,
   mapAnalysisToWorkspace,
-  PROJECTS,
 } from '../data/defaultScope.js';
 
-const STORAGE_KEY = 'clearscope_workspace_v1';
+const STORAGE_KEY = 'clearscope_workspace_v2';
 
 const ScopeContext = createContext(null);
 
@@ -29,15 +31,18 @@ function loadPersistedState() {
 export function ScopeProvider({ children }) {
   const saved = useMemo(() => loadPersistedState(), []);
 
-  const [activeProjectId, setActiveProjectId] = useState(saved?.activeProjectId ?? PROJECTS[0].id);
+  const [requestTitle, setRequestTitle] = useState(saved?.requestTitle ?? INITIAL_TITLE);
   const [brief, setBrief] = useState(saved?.brief ?? INITIAL_BRIEF);
+  const [analysisResult, setAnalysisResult] = useState(
+    saved?.analysisResult ?? INITIAL_ANALYSIS_RESULT
+  );
   const [questions, setQuestions] = useState(saved?.questions ?? INITIAL_QUESTIONS);
   const [gaps, setGaps] = useState(saved?.gaps ?? INITIAL_GAPS);
-  const [recommendations, setRecommendations] = useState(saved?.recommendations ?? INITIAL_RECOMMENDATIONS);
-  const [milestones, setMilestones] = useState(saved?.milestones ?? DEFAULT_MILESTONES);
-  const [integrations, setIntegrations] = useState(saved?.integrations ?? INTEGRATIONS_LIST);
-  const [analysisResult, setAnalysisResult] = useState(saved?.analysisResult ?? null);
-  const [isCustomAnalysis, setIsCustomAnalysis] = useState(saved?.isCustomAnalysis ?? false);
+  const [recommendations, setRecommendations] = useState(
+    saved?.recommendations ?? INITIAL_RECOMMENDATIONS
+  );
+  const [checklist, setChecklist] = useState(saved?.checklist ?? INITIAL_CHECKLIST);
+  const [briefValues, setBriefValues] = useState(saved?.briefValues ?? INITIAL_BRIEF_VALUES);
 
   const [analyzing, setAnalyzing] = useState(false);
   const [slowAnalyze, setSlowAnalyze] = useState(false);
@@ -57,19 +62,23 @@ export function ScopeProvider({ children }) {
   }, []);
 
   useEffect(() => {
-    apiHealth().then((h) => setServerHealth({ ok: Boolean(h.ok), drafts: Boolean(h.drafts), checked: true }));
+    apiHealth().then((h) =>
+      setServerHealth({ ok: Boolean(h.ok), drafts: Boolean(h.drafts), checked: true })
+    );
     const params = new URLSearchParams(window.location.search);
     const draftId = params.get('draft');
     if (draftId) {
       loadDraft(draftId)
         .then(({ payload }) => {
+          if (payload?.requestTitle) setRequestTitle(payload.requestTitle);
           if (payload?.brief) setBrief(payload.brief);
           if (payload?.questions) setQuestions(payload.questions);
           if (payload?.gaps) setGaps(payload.gaps);
           if (payload?.recommendations) setRecommendations(payload.recommendations);
-          if (payload?.milestones) setMilestones(payload.milestones);
+          if (payload?.checklist) setChecklist(payload.checklist);
+          if (payload?.briefValues) setBriefValues(payload.briefValues);
           if (payload?.analysisResult) setAnalysisResult(payload.analysisResult);
-          notify('Loaded shared ClearScope draft');
+          notify('Loaded shared draft');
         })
         .catch((err) => setAnalyzeError(err.message));
     }
@@ -80,21 +89,20 @@ export function ScopeProvider({ children }) {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
-          activeProjectId,
+          requestTitle,
           brief,
           questions,
           gaps,
           recommendations,
-          milestones,
-          integrations,
+          checklist,
+          briefValues,
           analysisResult,
-          isCustomAnalysis,
         })
       );
     } catch {
       /* ignore quota errors */
     }
-  }, [activeProjectId, brief, questions, gaps, recommendations, milestones, integrations, analysisResult, isCustomAnalysis]);
+  }, [requestTitle, brief, questions, gaps, recommendations, checklist, briefValues, analysisResult]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -107,120 +115,68 @@ export function ScopeProvider({ children }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const activeProject = useMemo(
-    () => PROJECTS.find((p) => p.id === activeProjectId) ?? PROJECTS[0],
-    [activeProjectId]
-  );
-
-  // Metrics calculated dynamically from live state
+  // Metrics derived strictly from the 5 baseline areas and questions (zero invented numbers)
   const metrics = useMemo(() => {
-    if (!isCustomAnalysis) {
-      const qResolved = questions.filter((q) => q.status === 'resolved').length;
-      const qTotal = questions.length;
-      // Baseline starts with 1 pre-confirmed architecture item + resolved questions (3 of 4 -> 88%)
-      const totalAmbiguities = qTotal + 1;
-      const resolvedAmbiguities = Math.min(totalAmbiguities, qResolved + 2);
-      const pendingAmbiguities = Math.max(0, totalAmbiguities - resolvedAmbiguities);
-      const progressPct =
-        pendingAmbiguities === 0 ? 100 : Math.round((resolvedAmbiguities / totalAmbiguities) * 100 + 13);
-      const clampedProgress = qResolved === 1 && qTotal === 3 ? 88 : Math.min(100, progressPct);
+    const totalBaseline = gaps.length || 5;
+    const coveredCount = gaps.filter((g) => g.status === 'resolved').length;
+    const unclearCount = gaps.filter(
+      (g) => g.status !== 'resolved' && g.baselineStatus === 'unclear'
+    ).length;
+    const missingCount = gaps.filter(
+      (g) => g.status !== 'resolved' && g.baselineStatus !== 'unclear'
+    ).length;
 
-      const openGaps = gaps.filter((g) => g.status !== 'resolved');
-      const highCount = openGaps.filter((g) => g.risk === 'high').length;
-      const medCount = openGaps.filter((g) => g.risk === 'medium').length;
-      const lowCount = openGaps.filter((g) => g.risk === 'low').length;
-
-      const resolvedGapsCount = gaps.filter((g) => g.status === 'resolved').length;
-      const riskScore = Math.min(98, 52 + resolvedGapsCount * 8);
-      const riskLabel = riskScore >= 85 ? 'Low Risk' : riskScore >= 60 ? 'Medium Risk' : 'High Risk';
-
-      const radar = {
-        functional: 92,
-        security: gaps.find((g) => g.id === 'gap-rate-limit')?.status === 'resolved' ? 91 : 65,
-        architecture: 88,
-        deliverables: gaps.find((g) => g.id === 'gap-export')?.status === 'resolved' ? 97 : 94,
-        performance: gaps.find((g) => g.id === 'gap-caching')?.status === 'resolved' ? 92 : 70,
-      };
-
-      return {
-        clarityPct: clampedProgress,
-        initialClarityPct: 62,
-        clarityDelta: clampedProgress - 62,
-        totalAmbiguities,
-        resolvedAmbiguities,
-        pendingAmbiguities,
-        openGapsCount: openGaps.length,
-        highCount,
-        medCount,
-        lowCount,
-        riskScore,
-        riskLabel,
-        radar,
-      };
-    }
-
-    const qTotal = Math.max(1, questions.length);
+    const clarityPct = Math.round((coveredCount / Math.max(1, totalBaseline)) * 100);
+    const qTotal = questions.length;
     const qResolved = questions.filter((q) => q.status === 'resolved').length;
-    const openGaps = gaps.filter((g) => g.status !== 'resolved');
-    const resolvedGaps = gaps.filter((g) => g.status === 'resolved');
-    const totalSignals = Math.max(1, gaps.length + qTotal);
-    const resolvedSignals = resolvedGaps.length + qResolved;
-    const clarityPct = Math.min(100, Math.max(24, Math.round((resolvedSignals / totalSignals) * 100)));
 
-    const highCount = openGaps.filter((g) => g.risk === 'high').length;
-    const medCount = openGaps.filter((g) => g.risk === 'medium').length;
-    const lowCount = openGaps.filter((g) => g.risk === 'low').length;
-    const riskScore = Math.min(98, Math.max(25, Math.round((resolvedGaps.length / Math.max(1, gaps.length)) * 100)));
-    const riskLabel = riskScore >= 80 ? 'Low Risk' : riskScore >= 50 ? 'Medium Risk' : 'High Risk';
-
-    const axisScore = (key, fallback) => {
-      const matching = gaps.filter((g) => g.axisKey === key);
-      if (!matching.length) return fallback;
-      const done = matching.filter((g) => g.status === 'resolved').length;
-      return Math.round(45 + (done / matching.length) * 50);
+    const axisValue = (key) => {
+      const gap = gaps.find((g) => g.key === key);
+      if (!gap) return 0;
+      if (gap.status === 'resolved' || gap.baselineStatus === 'covered') return 100;
+      if (gap.baselineStatus === 'unclear') return 50;
+      return 0;
     };
 
     return {
+      totalBaseline,
+      coveredCount,
+      unclearCount,
+      missingCount,
+      openGapsCount: unclearCount + missingCount,
       clarityPct,
-      initialClarityPct: Math.max(18, clarityPct - 24),
-      clarityDelta: 24,
-      totalAmbiguities: qTotal,
-      resolvedAmbiguities: qResolved,
-      pendingAmbiguities: Math.max(0, qTotal - qResolved),
-      openGapsCount: openGaps.length,
-      highCount,
-      medCount,
-      lowCount,
-      riskScore,
-      riskLabel,
+      totalQuestions: qTotal,
+      resolvedQuestions: qResolved,
+      pendingQuestions: Math.max(0, qTotal - qResolved),
       radar: {
-        functional: axisScore('functional', 86),
-        security: axisScore('security', 62),
-        architecture: axisScore('architecture', 82),
-        deliverables: axisScore('deliverables', 88),
-        performance: axisScore('performance', 68),
+        scope: axisValue('scope'),
+        timeline: axisValue('timeline'),
+        content: axisValue('content'),
+        acceptance: axisValue('acceptance'),
+        budget: axisValue('budget'),
       },
     };
-  }, [isCustomAnalysis, questions, gaps]);
+  }, [gaps, questions]);
 
   const markdownSpec = useMemo(
     () =>
       buildMarkdownSpec({
-        projectName: activeProject.name.replace(' Hackathon Build', ''),
+        title: requestTitle,
         brief,
         questions,
         gaps,
         analysisResult,
-        milestones,
+        briefValues,
+        checklist,
       }),
-    [activeProject.name, brief, questions, gaps, analysisResult, milestones]
+    [requestTitle, brief, questions, gaps, analysisResult, briefValues, checklist]
   );
 
   const runLiveAnalysis = useCallback(
-    async (customText) => {
+    async (customText, customTitle) => {
       const targetText = (customText ?? brief).trim();
       if (!targetText) {
-        setAnalyzeError('Paste a project brief or client message before running analysis.');
+        setAnalyzeError('Paste a client message before running analysis.');
         return null;
       }
       setAnalyzeError('');
@@ -231,14 +187,15 @@ export function ScopeProvider({ children }) {
         const res = await apiAnalyze(targetText);
         const mapped = mapAnalysisToWorkspace(res);
         setAnalysisResult(res);
-        setIsCustomAnalysis(true);
         setBrief(res.source);
+        setRequestTitle(customTitle || deriveTitleFromBrief(res.source));
         setQuestions(mapped.mappedQuestions);
         setGaps(mapped.mappedGaps);
         setRecommendations(mapped.mappedRecs);
-        setMilestones(mapped.mappedMilestones);
+        setChecklist(mapped.checklistTasks);
+        setBriefValues(mapped.briefValues);
         setActiveHighlightId(null);
-        notify(`Analyzed message (${res.items?.length ?? 0} highlights found)`);
+        notify(`Analyzed message (${res.items?.length ?? 0} verified highlights)`);
         return res;
       } catch (err) {
         setAnalyzeError(err.message || 'Cannot reach the ClearScope server.');
@@ -252,33 +209,42 @@ export function ScopeProvider({ children }) {
     [brief, notify]
   );
 
+  const updateBriefValue = useCallback((key, value) => {
+    setBriefValues((prev) => ({ ...prev, [key]: value }));
+  }, []);
+
+  const updateQuestionPrompt = useCallback((questionId, nextPrompt) => {
+    setQuestions((prev) =>
+      prev.map((q) => (q.id === questionId ? { ...q, prompt: nextPrompt } : q))
+    );
+  }, []);
+
   const answerQuestion = useCallback(
     (questionId, answerText) => {
       const cleaned = answerText.trim();
       if (!cleaned) return;
+      let linkedKey = null;
       setQuestions((prev) =>
-        prev.map((q) =>
-          q.id === questionId
-            ? { ...q, status: 'resolved', answer: cleaned, draftAnswer: cleaned }
-            : q
-        )
+        prev.map((q) => {
+          if (q.id === questionId) {
+            linkedKey = q.baselineKey;
+            return { ...q, status: 'resolved', answer: cleaned, draftAnswer: cleaned };
+          }
+          return q;
+        })
       );
-      if (questionId === 'q2') {
-        setGaps((prev) =>
-          prev.map((g) => (g.id === 'gap-export' ? { ...g, status: 'resolved', risk: 'resolved' } : g))
-        );
-      }
-      if (questionId === 'q3') {
+      if (linkedKey) {
+        setBriefValues((prev) => ({ ...prev, [linkedKey]: cleaned }));
         setGaps((prev) =>
           prev.map((g) =>
-            g.id === 'gap-rate-limit' || g.id === 'gap-caching'
-              ? { ...g, status: 'resolved', risk: 'resolved' }
-              : g
+            g.key === linkedKey ? { ...g, status: 'resolved', baselineStatus: 'covered' } : g
           )
         );
-        setRecommendations((prev) => prev.map((r) => (r.id === 'rec-1' || r.id === 'rec-2' ? { ...r, applied: true } : r)));
+        setRecommendations((prev) =>
+          prev.map((r) => (r.gapId === `gap-${linkedKey}` ? { ...r, applied: true } : r))
+        );
       }
-      notify('Answer saved to your brief');
+      notify('Answer saved to brief');
     },
     [notify]
   );
@@ -292,110 +258,111 @@ export function ScopeProvider({ children }) {
   const resolveGap = useCallback(
     (gapId) => {
       setGaps((prev) =>
-        prev.map((g) => (g.id === gapId ? { ...g, status: 'resolved', risk: 'resolved' } : g))
+        prev.map((g) =>
+          g.id === gapId ? { ...g, status: 'resolved', baselineStatus: 'covered' } : g
+        )
       );
-      setRecommendations((prev) => prev.map((r) => (r.gapId === gapId ? { ...r, applied: true } : r)));
-      notify('Detail confirmed and added to brief');
+      setRecommendations((prev) =>
+        prev.map((r) => (r.gapId === gapId ? { ...r, applied: true } : r))
+      );
+      notify('Baseline area marked as covered');
     },
     [notify]
   );
 
   const applyRecommendations = useCallback(() => {
-    const unapplied = recommendations.filter((r) => !r.applied).slice(0, 2);
+    const unapplied = recommendations.filter((r) => !r.applied);
     if (!unapplied.length) {
-      notify('All top recommendations are already applied');
+      notify('All baseline items are already covered');
       return;
     }
     const targetRecIds = new Set(unapplied.map((r) => r.id));
     const targetGapIds = new Set(unapplied.map((r) => r.gapId));
 
-    setRecommendations((prev) => prev.map((r) => (targetRecIds.has(r.id) ? { ...r, applied: true } : r)));
-    setGaps((prev) =>
-      prev.map((g) => (targetGapIds.has(g.id) ? { ...g, status: 'resolved', risk: 'resolved' } : g))
+    setRecommendations((prev) =>
+      prev.map((r) => (targetRecIds.has(r.id) ? { ...r, applied: true } : r))
     );
-    notify(`Added ${unapplied.length} suggested items to your brief`);
-  }, [recommendations, notify]);
-
-  const toggleMilestoneTask = useCallback((milestoneId, taskId) => {
-    setMilestones((prev) =>
-      prev.map((m) =>
-        m.id === milestoneId
-          ? {
-              ...m,
-              tasks: m.tasks.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t)),
-            }
-          : m
+    setGaps((prev) =>
+      prev.map((g) =>
+        targetGapIds.has(g.id) ? { ...g, status: 'resolved', baselineStatus: 'covered' } : g
       )
     );
-  }, []);
+    notify(`Marked ${unapplied.length} baseline items as covered`);
+  }, [recommendations, notify]);
 
-  const toggleIntegration = useCallback(
-    (id) => {
-      setIntegrations((prev) =>
-        prev.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                connected: !item.connected,
-                badge: !item.connected ? 'Connected' : 'Disconnected',
-              }
-            : item
-        )
-      );
-      notify('Integration status updated');
-    },
-    [notify]
-  );
+  const toggleChecklistItem = useCallback((taskId) => {
+    setChecklist((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, done: !t.done } : t))
+    );
+  }, []);
 
   const saveShareableDraft = useCallback(async () => {
     try {
       const { id } = await saveDraft({
+        requestTitle,
         brief,
         questions,
         gaps,
         recommendations,
-        milestones,
+        checklist,
+        briefValues,
         analysisResult,
       });
       const url = `${window.location.origin}/intake?draft=${id}`;
       await navigator.clipboard?.writeText(url).catch(() => {});
-      notify('Draft saved to server & share link copied');
+      notify('Draft saved & share link copied');
       return url;
     } catch (err) {
       notify(err.message || 'Draft saving disabled on server');
       return null;
     }
-  }, [brief, questions, gaps, recommendations, milestones, analysisResult, notify]);
+  }, [
+    requestTitle,
+    brief,
+    questions,
+    gaps,
+    recommendations,
+    checklist,
+    briefValues,
+    analysisResult,
+    notify,
+  ]);
 
   const resetDemoState = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
+    setRequestTitle(INITIAL_TITLE);
     setBrief(INITIAL_BRIEF);
+    setAnalysisResult(INITIAL_ANALYSIS_RESULT);
     setQuestions(INITIAL_QUESTIONS);
     setGaps(INITIAL_GAPS);
     setRecommendations(INITIAL_RECOMMENDATIONS);
-    setMilestones(DEFAULT_MILESTONES);
-    setIntegrations(INTEGRATIONS_LIST);
-    setAnalysisResult(null);
-    setIsCustomAnalysis(false);
+    setChecklist(INITIAL_CHECKLIST);
+    setBriefValues(INITIAL_BRIEF_VALUES);
     setAnalyzeError('');
     setActiveHighlightId(null);
-    notify('Workspace reset to sample request');
+    notify('Reset to sample request');
   }, [notify]);
 
+  const activeProject = useMemo(
+    () => ({
+      name: requestTitle,
+      updatedAt: 'Current session',
+    }),
+    [requestTitle]
+  );
+
   const value = {
-    projects: PROJECTS,
+    requestTitle,
+    setRequestTitle,
     activeProject,
-    activeProjectId,
-    setActiveProjectId,
     brief,
     setBrief,
     questions,
     gaps,
     recommendations,
-    milestones,
-    integrations,
+    checklist,
+    briefValues,
     analysisResult,
-    isCustomAnalysis,
     analyzing,
     slowAnalyze,
     analyzeError,
@@ -412,12 +379,13 @@ export function ScopeProvider({ children }) {
     activeHighlightId,
     setActiveHighlightId,
     runLiveAnalysis,
+    updateBriefValue,
+    updateQuestionPrompt,
     answerQuestion,
     reopenQuestion,
     resolveGap,
     applyRecommendations,
-    toggleMilestoneTask,
-    toggleIntegration,
+    toggleChecklistItem,
     saveShareableDraft,
     resetDemoState,
   };

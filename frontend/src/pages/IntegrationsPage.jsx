@@ -1,17 +1,37 @@
+import { Copy, Download, Share2 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
-import { cn } from '../lib/utils.js';
+import { copyText } from '../lib/export.js';
 
 export default function IntegrationsPage() {
-  const { activeProject, integrations, toggleIntegration, serverHealth } = useScope();
+  const { requestTitle, markdownSpec, serverHealth, saveShareableDraft, notify } = useScope();
+
+  const handleCopy = async () => {
+    const ok = await copyText(markdownSpec);
+    notify(ok ? 'Brief copied to clipboard' : 'Copy failed');
+  };
+
+  const handleDownload = () => {
+    const blob = new Blob([markdownSpec], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'clearscope_project_brief.md';
+    a.click();
+    URL.revokeObjectURL(url);
+    notify('Downloaded project brief');
+  };
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">Connections</h1>
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
+          Export &amp; Sharing
+        </h1>
         <p className="mt-1 text-sm text-[#9AA4B2]">
-          Choose where your clarified briefs and checklists for <span className="text-[#F2F4F7]">{activeProject.name}</span> can be exported.
+          Real export and draft-sharing options currently available for{' '}
+          <span className="text-[#F2F4F7]">{requestTitle}</span>.
         </p>
       </div>
 
@@ -24,47 +44,59 @@ export default function IntegrationsPage() {
         </CardHeader>
         <CardContent className="text-sm text-[#9AA4B2]">
           {serverHealth.ok
-            ? 'Live request analysis and shareable links are enabled.'
-            : 'Running locally. Start the backend server to enable live analysis and shareable links.'}
+            ? 'Connected to the ClearScope backend (/api/analyze, /api/health).'
+            : 'Cannot reach /api/health right now. Start the backend server to analyze new messages.'}
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Export Destinations</CardTitle>
+          <CardTitle>Available Export Methods</CardTitle>
         </CardHeader>
         <div className="divide-y divide-[#222831]">
-          {integrations.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-sm font-semibold text-[#F2F4F7]">{item.name}</span>
-                  <span
-                    className={cn(
-                      'text-xs font-medium',
-                      item.connected ? 'text-[#34D399]' : 'text-[#6B7584]'
-                    )}
-                  >
-                    {item.connected ? 'Connected' : 'Off'}
-                  </span>
-                </div>
-                <p className="text-xs text-[#9AA4B2]">{item.description}</p>
-                <div className="text-[11px] text-[#6B7584]">{item.target}</div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2.5">
+                <span className="text-sm font-semibold text-[#F2F4F7]">Clipboard &amp; Markdown Download</span>
+                <span className="text-xs font-medium text-[#34D399]">Available</span>
               </div>
-
-              <Button
-                variant={item.connected ? 'outline' : 'secondary'}
-                size="sm"
-                className="shrink-0 self-start sm:self-center"
-                onClick={() => toggleIntegration(item.id)}
-              >
-                {item.connected ? 'Disconnect' : 'Connect'}
+              <p className="text-xs text-[#9AA4B2]">
+                Copy your edited brief and questions directly or download as a Markdown file.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button variant="secondary" size="sm" onClick={handleCopy}>
+                <Copy className="h-3.5 w-3.5" />
+                Copy
+              </Button>
+              <Button variant="primary" size="sm" onClick={handleDownload}>
+                <Download className="h-3.5 w-3.5" />
+                Download
               </Button>
             </div>
-          ))}
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2.5">
+                <span className="text-sm font-semibold text-[#F2F4F7]">Shareable Draft Links</span>
+                <span className="text-xs font-medium text-[#9AA4B2]">
+                  {serverHealth.drafts ? 'Enabled' : 'Disabled'}
+                </span>
+              </div>
+              <p className="text-xs text-[#9AA4B2]">
+                {serverHealth.drafts
+                  ? 'Save a 30-day link via /api/drafts so teammates or clients can view the same draft.'
+                  : 'MongoDB draft storage is not configured on the server; drafts are saved in your browser.'}
+              </p>
+            </div>
+            {serverHealth.drafts && (
+              <Button variant="secondary" size="sm" onClick={saveShareableDraft} className="shrink-0">
+                <Share2 className="h-3.5 w-3.5" />
+                Copy Share Link
+              </Button>
+            )}
+          </div>
         </div>
       </Card>
     </div>

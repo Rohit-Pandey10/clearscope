@@ -29,8 +29,8 @@ beforeEach(() => {
   });
 });
 
-describe('ClearScope user-friendly workspace', () => {
-  it('renders Landing preview and navigates to Request Analysis', async () => {
+describe('ClearScope Round 2 workspace', () => {
+  it('renders Landing real samples, sets page titles, and navigates to Request Analysis', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -38,14 +38,16 @@ describe('ClearScope user-friendly workspace', () => {
       </MemoryRouter>
     );
 
+    expect(document.title).toMatch(/clearscope/i);
     expect(screen.getByRole('heading', { name: /turn vague requests into clear decisions/i })).toBeTruthy();
     expect(screen.getByLabelText(/clearscope interactive request workspace preview/i)).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: /analyse a request/i }));
     expect(await screen.findByText(/original client message/i)).toBeTruthy();
+    expect(document.title).toBe('Analyse Request — ClearScope');
   });
 
-  it('runs live analysis on /intake, shows highlighted quotes & findings, and navigates to Missing Details & Briefs', async () => {
+  it('derives baseline coverage, supports editable brief & copy all questions, and updates Coverage & Brief', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/intake']}>
@@ -53,8 +55,8 @@ describe('ClearScope user-friendly workspace', () => {
       </MemoryRouter>
     );
 
-    // Preloaded sample readiness
-    expect(screen.getByText(/88% clear/i)).toBeTruthy();
+    // 1 of 5 covered = 20%
+    expect(screen.getByText(/1 of 5 \(20%\)/i)).toBeTruthy();
 
     // Load sample and run live /api/analyze
     await user.click(screen.getByRole('button', { name: 'Landing page' }));
@@ -64,20 +66,42 @@ describe('ClearScope user-friendly workspace', () => {
     expect(src.textContent).toBe(fixture.source);
     expect(within(src).getAllByRole('button').length).toBe(fixture.items.length);
 
-    // Navigate to Missing Details via sidebar
+    // Consistent question naming (no "Follow-up N" next to "Content & assets")
+    expect(screen.queryByText(/follow-up/i)).toBeNull();
+    expect(screen.getByText('Style & visual direction')).toBeTruthy();
+
+    // Edit a question prompt and click "Copy all questions"
+    const writeSpy = vi.spyOn(navigator.clipboard, 'writeText');
+    const qInput = screen.getByLabelText(/question wording/i, { selector: '#q-prompt-q1' });
+    await user.clear(qInput);
+    await user.type(qInput, 'What exact launch date do we need?');
+    await user.click(screen.getByRole('button', { name: /copy all questions/i }));
+    expect(writeSpy).toHaveBeenCalledWith(
+      expect.stringContaining('1. What exact launch date do we need?')
+    );
+
+    // Edit a brief field directly
+    const budgetInput = screen.getByLabelText(/budget & constraints/i);
+    await user.clear(budgetInput);
+    await user.type(budgetInput, '$3,000 fixed');
+    expect(budgetInput.value).toBe('$3,000 fixed');
+
+    // Navigate to Baseline Coverage via sidebar
     const sidebar = screen.getByRole('navigation', { name: /workspace navigation/i });
-    await user.click(within(sidebar).getByRole('link', { name: /missing details/i }));
-    expect(await screen.findByRole('heading', { name: /missing details & scope check/i })).toBeTruthy();
+    await user.click(within(sidebar).getByRole('link', { name: /baseline coverage/i }));
+    expect(await screen.findByRole('heading', { name: /baseline coverage/i })).toBeTruthy();
+    expect(document.title).toBe('Baseline Coverage — ClearScope');
     expect(screen.getByRole('img', { name: /scope completeness radar/i })).toBeTruthy();
 
-    // Add suggested items to brief
-    const applyBtn = screen.getByRole('button', { name: /add .* suggested items to brief/i });
+    // Mark all open items covered
+    const applyBtn = screen.getByRole('button', { name: /mark all .* open items covered/i });
     await user.click(applyBtn);
 
-    // Navigate to Briefs via sidebar
-    await user.click(within(sidebar).getByRole('link', { name: /^briefs$/i }));
-    expect(await screen.findByRole('heading', { name: /project brief & action plan/i })).toBeTruthy();
-    expect(screen.getByText(/clearscope_project_spec\.md/i)).toBeTruthy();
+    // Navigate to Project Brief via sidebar
+    await user.click(within(sidebar).getByRole('link', { name: /^brief$/i }));
+    expect(await screen.findByRole('heading', { name: /project brief/i })).toBeTruthy();
+    expect(document.title).toBe('Project Brief — ClearScope');
+    expect(screen.getByText(/clearscope_project_brief\.md/i)).toBeTruthy();
   });
 
   it('shows a clear alert and keeps brief text when backend is unreachable', async () => {
@@ -95,11 +119,13 @@ describe('ClearScope user-friendly workspace', () => {
 
     const textarea = screen.getByLabelText('Project Brief');
     await user.clear(textarea);
-    await user.type(textarea, 'Build a modern website quickly.');
+    await user.type(textarea, 'Need an app for my gym with member login, 2 weeks, 20k budget.');
     await user.click(screen.getByRole('button', { name: /analyse request/i }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/cannot reach/i);
-    expect(screen.getByLabelText('Project Brief').value).toBe('Build a modern website quickly.');
+    expect(screen.getByLabelText('Project Brief').value).toBe(
+      'Need an app for my gym with member login, 2 weeks, 20k budget.'
+    );
   });
 });

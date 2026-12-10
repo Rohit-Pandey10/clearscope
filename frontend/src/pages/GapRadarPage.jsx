@@ -5,12 +5,14 @@ import { useScope } from '../context/ScopeContext.jsx';
 import { cn } from '../lib/utils.js';
 
 function ScopeRadarChart({ radar }) {
+  // Exact 5 baseline areas from backend/src/lib/baseline.js
+  // 100% = covered, 50% = unclear, 0% = missing
   const axes = [
-    { key: 'functional', label: 'Scope', value: radar.functional, angle: -90 },
-    { key: 'security', label: 'Sign-off', value: radar.security, angle: -18 },
-    { key: 'architecture', label: 'Structure', value: radar.architecture, angle: 54 },
-    { key: 'deliverables', label: 'Content', value: radar.deliverables, angle: 126 },
-    { key: 'performance', label: 'Timeline', value: radar.performance, angle: 198 },
+    { key: 'scope', label: 'Scope', value: radar.scope, angle: -90 },
+    { key: 'timeline', label: 'Timeline', value: radar.timeline, angle: -18 },
+    { key: 'content', label: 'Content', value: radar.content, angle: 54 },
+    { key: 'acceptance', label: 'Done', value: radar.acceptance, angle: 126 },
+    { key: 'budget', label: 'Budget', value: radar.budget, angle: 198 },
   ];
 
   const cx = 210;
@@ -19,11 +21,11 @@ function ScopeRadarChart({ radar }) {
 
   const toPoint = (angleDeg, pct) => {
     const rad = (angleDeg * Math.PI) / 180;
-    const r = (Math.max(10, Math.min(100, pct)) / 100) * maxR;
+    const r = (Math.max(4, Math.min(100, pct)) / 100) * maxR;
     return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
   };
 
-  const rings = [25, 50, 75, 100];
+  const rings = [50, 100];
   const dataPoints = axes.map((a) => toPoint(a.angle, a.value));
   const polygonPoints = dataPoints.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
 
@@ -105,19 +107,18 @@ function ScopeRadarChart({ radar }) {
       </svg>
 
       <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-[#6B7584]">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-2 w-2 rounded-full bg-[#6EC4B4]" />
-          Current brief coverage
-        </span>
+        <span>100% covered</span>
         <span>·</span>
-        <span>5 essential project areas</span>
+        <span>50% unclear</span>
+        <span>·</span>
+        <span>0% missing</span>
       </div>
     </div>
   );
 }
 
 export default function GapRadarPage() {
-  const { activeProject, gaps, recommendations, metrics, resolveGap, applyRecommendations } = useScope();
+  const { requestTitle, gaps, recommendations, metrics, resolveGap, applyRecommendations } = useScope();
 
   const openGaps = gaps.filter((g) => g.status !== 'resolved');
   const resolvedGaps = gaps.filter((g) => g.status === 'resolved');
@@ -127,46 +128,44 @@ export default function GapRadarPage() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
-          Missing Details &amp; Scope Check
+          Baseline Coverage
         </h1>
         <p className="mt-1 text-sm text-[#9AA4B2]">
-          Review essential details for <span className="text-[#F2F4F7]">{activeProject.name}</span> before work begins.
+          Every request is checked against the same 5 baseline areas for <span className="text-[#F2F4F7]">{requestTitle}</span>.
         </p>
       </div>
 
-      {/* Calm Readiness Summary */}
+      {/* Derived Summary Row */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardContent className="space-y-1">
-            <div className="text-xs font-medium text-[#9AA4B2]">Details still open</div>
+            <div className="text-xs font-medium text-[#9AA4B2]">Areas covered</div>
             <div className="text-2xl font-semibold text-[#F2F4F7]">
-              {metrics.openGapsCount === 0
-                ? 'None'
-                : `${metrics.openGapsCount} ${metrics.openGapsCount === 1 ? 'detail' : 'details'}`}
+              {metrics.coveredCount} of {metrics.totalBaseline} ({metrics.clarityPct}%)
             </div>
             <p className="text-xs text-[#6B7584]">
-              {resolvedGaps.length} of {gaps.length} key areas confirmed
+              {metrics.coveredCount} covered · {metrics.unclearCount} unclear · {metrics.missingCount} missing
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="space-y-1">
-            <div className="text-xs font-medium text-[#9AA4B2]">Overall confidence</div>
-            <div className="text-2xl font-semibold text-[#F2F4F7]">{metrics.riskLabel}</div>
-            <p className="text-xs text-[#6B7584]">
-              Based on confirmed requirements and answers
-            </p>
+            <div className="text-xs font-medium text-[#9AA4B2]">Unclear wording</div>
+            <div className="text-2xl font-semibold text-[#F2F4F7]">
+              {metrics.unclearCount} {metrics.unclearCount === 1 ? 'area' : 'areas'}
+            </div>
+            <p className="text-xs text-[#6B7584]">Mentioned vaguely in the message</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="space-y-1">
-            <div className="text-xs font-medium text-[#9AA4B2]">Coverage check</div>
-            <div className="text-2xl font-semibold text-[#F2F4F7]">5 areas checked</div>
-            <p className="text-xs text-[#6B7584]">
-              Scope, sign-off, structure, content, timeline
-            </p>
+            <div className="text-xs font-medium text-[#9AA4B2]">Not mentioned yet</div>
+            <div className="text-2xl font-semibold text-[#F2F4F7]">
+              {metrics.missingCount} {metrics.missingCount === 1 ? 'area' : 'areas'}
+            </div>
+            <p className="text-xs text-[#6B7584]">No quote found in the message</p>
           </CardContent>
         </Card>
       </div>
@@ -176,24 +175,23 @@ export default function GapRadarPage() {
         <section className="w-full xl:flex-[1.3] min-w-0">
           <Card>
             <CardHeader>
-              <CardTitle>Items to Confirm</CardTitle>
+              <CardTitle>5 Baseline Areas</CardTitle>
               <span className="text-xs text-[#6B7584]">
-                {openGaps.length} open · {resolvedGaps.length} confirmed
+                {openGaps.length} open · {resolvedGaps.length} covered
               </span>
             </CardHeader>
 
             <div className="divide-y divide-[#222831]">
               {openGaps.length === 0 ? (
                 <div className="p-8 text-center space-y-1.5">
-                  <div className="text-sm font-semibold text-[#F2F4F7]">All missing details confirmed</div>
+                  <div className="text-sm font-semibold text-[#F2F4F7]">All 5 baseline areas covered</div>
                   <p className="text-xs text-[#9AA4B2]">
-                    Every essential area has been reviewed and added to your project brief.
+                    Every baseline requirement has been addressed for this request.
                   </p>
                 </div>
               ) : (
                 openGaps.map((gap) => {
-                  const isHigh = gap.risk === 'high';
-                  const badgeLabel = isHigh ? 'Missing' : gap.risk === 'medium' ? 'Unclear' : 'Optional';
+                  const isUnclear = gap.baselineStatus === 'unclear';
                   return (
                     <div key={gap.id} className="p-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -201,10 +199,10 @@ export default function GapRadarPage() {
                         <span
                           className={cn(
                             'text-xs font-medium shrink-0',
-                            isHigh ? 'text-[#F87171]' : 'text-[#F59E0B]'
+                            isUnclear ? 'text-[#F59E0B]' : 'text-[#F87171]'
                           )}
                         >
-                          {badgeLabel}
+                          {isUnclear ? 'Unclear' : 'Missing'}
                         </span>
                       </div>
                       <p className="text-sm leading-relaxed text-[#9AA4B2]">{gap.description}</p>
@@ -215,7 +213,7 @@ export default function GapRadarPage() {
                           className="whitespace-normal text-left"
                           onClick={() => resolveGap(gap.id)}
                         >
-                          {gap.actionLabel || 'Add to brief'}
+                          {gap.actionLabel || 'Mark as covered'}
                         </Button>
                       </div>
                     </div>
@@ -237,9 +235,7 @@ export default function GapRadarPage() {
                       </div>
                     </div>
                   </div>
-                  <span className="text-xs font-medium text-[#34D399] shrink-0">
-                    Confirmed
-                  </span>
+                  <span className="text-xs font-medium text-[#34D399] shrink-0">Covered</span>
                 </div>
               ))}
             </div>
@@ -249,7 +245,7 @@ export default function GapRadarPage() {
         <aside className="w-full xl:flex-1 flex flex-col gap-5 min-w-0">
           <Card>
             <CardHeader>
-              <CardTitle>Brief Coverage</CardTitle>
+              <CardTitle>5-Area Coverage Map</CardTitle>
             </CardHeader>
             <CardContent>
               <ScopeRadarChart radar={metrics.radar} />
@@ -258,11 +254,11 @@ export default function GapRadarPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Suggested Additions</CardTitle>
+              <CardTitle>Open Baseline Prompts</CardTitle>
             </CardHeader>
             <div className="divide-y divide-[#222831]">
               {recommendations.length === 0 ? (
-                <div className="p-4 text-xs text-[#9AA4B2]">No suggestions pending.</div>
+                <div className="p-4 text-xs text-[#9AA4B2]">All 5 baseline areas are already covered.</div>
               ) : (
                 recommendations.map((rec, idx) => (
                   <div
@@ -283,7 +279,7 @@ export default function GapRadarPage() {
                         rec.applied ? 'text-[#34D399]' : 'text-[#F2F4F7]'
                       )}
                     >
-                      {rec.applied ? 'Added' : rec.priority}
+                      {rec.applied ? 'Covered' : rec.statusLabel}
                     </span>
                   </div>
                 ))
@@ -297,8 +293,8 @@ export default function GapRadarPage() {
                 onClick={applyRecommendations}
               >
                 {pendingRecsCount === 0
-                  ? 'All Suggestions Added'
-                  : `Add ${Math.min(2, pendingRecsCount)} Suggested Items to Brief`}
+                  ? 'All Baseline Items Covered'
+                  : `Mark all ${pendingRecsCount} open items covered`}
               </Button>
             </div>
           </Card>

@@ -1,14 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   FileText,
   HelpCircle,
-  History,
   Inbox,
   ListChecks,
   Play,
-  Search,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { BrandLogo } from '../components/ui/BrandLogo.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -16,201 +15,183 @@ import { Modal } from '../components/ui/Modal.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 import { cn } from '../lib/utils.js';
 
-const PREVIEW_REQUESTS = [
+// Real ClearScope sample briefs and exact backend outputs (never invented)
+const SAMPLE_PREVIEWS = [
   {
-    id: 'northstar',
-    title: 'Website redesign for Northstar Studio',
-    snippet: 'We need a modern website...',
-    fullText: 'We need a modern website that can launch quickly and help us get more customers.',
-    status: 'Analyzed',
-    statusColor: 'emerald',
-    time: '2m ago',
+    id: 'modern-website',
+    title: 'Modern website quickly',
+    snippet: 'Build a modern website quickly.',
+    fullText: 'Build a modern website quickly.',
+    status: 'Sample · 1/5 covered',
+    statusColor: 'amber',
     segments: [
-      { text: '“We need a ' },
-      { text: 'modern', kind: 'unclear', hint: 'Needs a visual style or reference' },
+      { text: '“Build a ' },
+      { text: 'modern', kind: 'unclear', hint: '"modern" has no concrete definition yet.' },
       { text: ' ' },
-      { text: 'website', kind: 'confirmed', hint: 'Confirmed deliverable: website' },
-      { text: ' that can launch ' },
-      { text: 'quickly', kind: 'unclear', hint: 'Needs a specific launch date' },
-      { text: ' and help us get ' },
-      { text: 'more customers', kind: 'unclear', hint: 'Needs a clear goal or action' },
+      { text: 'website', kind: 'confirmed', hint: 'Deliverable: website' },
+      { text: ' ' },
+      { text: 'quickly', kind: 'unclear', hint: '"quickly" has no concrete definition yet.' },
       { text: '.”' },
     ],
     confirmedCount: '1 item',
     confirmedValue: 'Website',
-    confirmedSource: 'Source: “We need a modern website...”',
-    unclearCount: '3 items',
-    unclearValue: 'Modern, Quickly, More customers',
-    unclearSource: 'Source: “We need a modern website...”',
-    missingCount: '3 items',
-    missingValue: 'Target audience, Page count, Launch date',
-    missingSource: 'No source evidence yet',
+    confirmedSource: 'Source: “Build a modern website quickly.”',
+    unclearCount: '2 items',
+    unclearValue: 'Modern, Quickly',
+    unclearSource: 'Source: “Build a modern website quickly.”',
+    missingCount: '3 baseline areas',
+    missingValue: 'Content & assets, Definition of done, Budget & constraints',
+    missingSource: 'Not mentioned in message',
     questions: [
-      'Who is the primary audience?',
-      'Which pages are required for launch?',
+      'What exact date does this need to be live by, and what is driving that date?',
+      'Who will write the copy and supply images, logo and other assets?',
     ],
   },
   {
-    id: 'fitness',
-    title: 'Mobile app for fitness brand',
-    snippet: 'Build a mobile app for our...',
-    fullText: 'Build a simple mobile app for our fitness studio with class booking and trainer profiles by next month.',
-    status: 'Pending',
+    id: 'real-estate',
+    title: 'Real estate landing page',
+    snippet: 'Looking to create a professional landing page...',
+    fullText:
+      'Looking to create a professional landing page for real estate business (2 sub-brands) that contains my logo, links to social media and google reviews, some call-to-action button to contact me... quick turnaround.',
+    status: 'Sample · 2/5 covered',
     statusColor: 'amber',
-    time: '12m ago',
     segments: [
-      { text: '“Build a ' },
-      { text: 'simple', kind: 'unclear', hint: 'Needs exact screen & feature scope' },
+      { text: '“Looking to create a ' },
+      { text: 'professional', kind: 'unclear', hint: '"professional" has no concrete definition yet.' },
       { text: ' ' },
-      { text: 'mobile app', kind: 'confirmed', hint: 'Confirmed deliverable: mobile app' },
-      { text: ' for our fitness studio with ' },
-      { text: 'class booking', kind: 'confirmed', hint: 'Confirmed feature: class booking' },
-      { text: ' and trainer profiles by ' },
-      { text: 'next month', kind: 'unclear', hint: 'Needs an exact calendar date' },
+      { text: 'landing page', kind: 'confirmed', hint: 'Deliverable: landing page' },
+      { text: ' for real estate business (2 sub-brands) that contains ' },
+      { text: 'my logo', kind: 'confirmed', hint: 'Content: my logo' },
+      { text: ', links to social media and ' },
+      { text: 'google reviews', kind: 'confirmed', hint: 'Feature: google reviews' },
+      { text: ', some ' },
+      { text: 'call-to-action', kind: 'confirmed', hint: 'Feature: call-to-action' },
+      { text: ' button to contact me... ' },
+      { text: 'quick turnaround', kind: 'unclear', hint: '"quick turnaround" has no concrete definition yet.' },
       { text: '.”' },
     ],
-    confirmedCount: '2 items',
-    confirmedValue: 'Mobile app, Class booking',
-    confirmedSource: 'Source: “...mobile app... class booking...”',
+    confirmedCount: '4 items',
+    confirmedValue: 'Landing page, My logo, Google reviews, Call-to-action',
+    confirmedSource: 'Source: “...landing page... my logo... google reviews...”',
     unclearCount: '2 items',
-    unclearValue: 'Simple, Next month',
-    unclearSource: 'Source: “Build a simple mobile app...”',
-    missingCount: '2 items',
-    missingValue: 'iOS / Android choice, Budget range',
-    missingSource: 'No source evidence yet',
+    unclearValue: 'Professional, Quick turnaround',
+    unclearSource: 'Source: “...professional... quick turnaround.”',
+    missingCount: '2 baseline areas',
+    missingValue: 'Definition of done, Budget & constraints',
+    missingSource: 'Not mentioned in message',
     questions: [
-      'Do you need iOS, Android, or both at launch?',
-      'What exact launch date are you aiming for?',
+      'What exact date does this need to be live by, and what is driving that date?',
+      'How will we both know the work is finished and accepted (revision rounds and sign-off)?',
     ],
   },
   {
-    id: 'stripe',
-    title: 'API integration with Stripe',
-    snippet: 'Integrate Stripe for payments...',
-    fullText: 'Integrate Stripe for monthly subscriptions and customer invoices on our checkout page.',
-    status: 'Queued',
-    statusColor: 'slate',
-    time: '1h ago',
+    id: 'hinglish-cafe',
+    title: 'Hinglish cafe brief',
+    snippet: 'Bhai mujhe ek simple sa website chahiye...',
+    fullText:
+      'Bhai mujhe ek simple sa website chahiye cafe ke liye, menu aur contact form ke saath. Budget Rs 15000 hai, jaldi chahiye.',
+    status: 'Sample · 2/5 covered',
+    statusColor: 'amber',
     segments: [
-      { text: '“Integrate ' },
-      { text: 'Stripe', kind: 'confirmed', hint: 'Confirmed payment provider' },
-      { text: ' for ' },
-      { text: 'monthly subscriptions', kind: 'confirmed', hint: 'Confirmed billing model' },
-      { text: ' and customer invoices on our checkout page.”' },
+      { text: '“Bhai mujhe ek ' },
+      { text: 'simple', kind: 'unclear', hint: '"simple" needs exact page & design expectations.' },
+      { text: ' sa ' },
+      { text: 'website', kind: 'confirmed', hint: 'Deliverable: website' },
+      { text: ' chahiye cafe ke liye, ' },
+      { text: 'menu', kind: 'confirmed', hint: 'Feature: menu' },
+      { text: ' aur ' },
+      { text: 'contact form', kind: 'confirmed', hint: 'Feature: contact form' },
+      { text: ' ke saath. Budget ' },
+      { text: 'Rs 15000', kind: 'confirmed', hint: 'Budget: Rs 15000' },
+      { text: ' hai, ' },
+      { text: 'jaldi', kind: 'unclear', hint: '"jaldi" has no concrete date yet.' },
+      { text: ' chahiye.”' },
     ],
-    confirmedCount: '3 items',
-    confirmedValue: 'Stripe, Subscriptions, Invoices',
-    confirmedSource: 'Source: “Integrate Stripe for monthly...”',
-    unclearCount: '1 item',
-    unclearValue: 'Plan tiers & trial rules',
-    unclearSource: 'Source: “...monthly subscriptions...”',
-    missingCount: '2 items',
-    missingValue: 'Tax / currency support, Timeline',
-    missingSource: 'No source evidence yet',
+    confirmedCount: '4 items',
+    confirmedValue: 'Website, Menu, Contact form, Rs 15000',
+    confirmedSource: 'Source: “...website... menu aur contact form... Rs 15000”',
+    unclearCount: '2 items',
+    unclearValue: 'Simple, Jaldi',
+    unclearSource: 'Source: “...simple sa website... jaldi chahiye.”',
+    missingCount: '2 baseline areas',
+    missingValue: 'Content & assets, Definition of done',
+    missingSource: 'Not mentioned in message',
     questions: [
-      'Which currencies and subscription tiers do you need?',
-      'Should failed payments trigger automatic retries?',
+      'What exact date does this need to be live by?',
+      'Who will supply the cafe menu text, photos, and logo?',
     ],
   },
   {
-    id: 'analytics',
-    title: 'Dashboard analytics update',
-    snippet: 'Add new analytics to the...',
-    fullText: 'Add weekly team activity summaries and CSV export to our client dashboard.',
-    status: 'Analyzed',
+    id: 'mostly-clear',
+    title: 'Online store (mostly clear)',
+    snippet: 'We need an online store with checkout...',
+    fullText:
+      'We need an online store with checkout and a contact form, live by 20 December. Budget is $500 and we include 2 revision rounds. We will send the product photos and logo.',
+    status: 'Sample · 5/5 covered',
     statusColor: 'emerald',
-    time: '2h ago',
     segments: [
-      { text: '“Add ' },
-      { text: 'weekly team activity', kind: 'confirmed', hint: 'Confirmed report view' },
-      { text: ' summaries and ' },
-      { text: 'CSV export', kind: 'confirmed', hint: 'Confirmed export format' },
-      { text: ' to our client dashboard.”' },
-    ],
-    confirmedCount: '2 items',
-    confirmedValue: 'Activity summaries, CSV export',
-    confirmedSource: 'Source: “...activity summaries and CSV export...”',
-    unclearCount: '1 item',
-    unclearValue: 'Activity metrics to include',
-    unclearSource: 'Source: “...team activity summaries...”',
-    missingCount: '2 items',
-    missingValue: 'User permissions, Delivery date',
-    missingSource: 'No source evidence yet',
-    questions: [
-      'Which team metrics matter most in the weekly summary?',
-      'Who should have permission to export CSV files?',
-    ],
-  },
-  {
-    id: 'security',
-    title: 'Security audit for platform',
-    snippet: 'Conduct a security audit...',
-    fullText: 'Conduct a quick security check before our public launch next quarter.',
-    status: 'Queued',
-    statusColor: 'slate',
-    time: '3h ago',
-    segments: [
-      { text: '“Conduct a ' },
-      { text: 'quick', kind: 'unclear', hint: 'Needs clear scope & depth' },
-      { text: ' ' },
-      { text: 'security check', kind: 'confirmed', hint: 'Confirmed deliverable: security review' },
-      { text: ' before our public launch ' },
-      { text: 'next quarter', kind: 'unclear', hint: 'Needs exact target date' },
+      { text: '“We need an ' },
+      { text: 'online store', kind: 'confirmed', hint: 'Deliverable: online store' },
+      { text: ' with ' },
+      { text: 'checkout', kind: 'confirmed', hint: 'Feature: checkout' },
+      { text: ' and a ' },
+      { text: 'contact form', kind: 'confirmed', hint: 'Feature: contact form' },
+      { text: ', live by ' },
+      { text: '20 December', kind: 'confirmed', hint: 'Timing: 20 December' },
+      { text: '. Budget is ' },
+      { text: '$500', kind: 'confirmed', hint: 'Budget: $500' },
+      { text: ' and we include ' },
+      { text: '2 revision rounds', kind: 'confirmed', hint: 'Acceptance: 2 revision rounds' },
+      { text: '. We will send the ' },
+      { text: 'product photos and logo', kind: 'confirmed', hint: 'Content: product photos and logo' },
       { text: '.”' },
     ],
-    confirmedCount: '1 item',
-    confirmedValue: 'Security review',
-    confirmedSource: 'Source: “Conduct a quick security check...”',
-    unclearCount: '2 items',
-    unclearValue: 'Quick, Next quarter',
-    unclearSource: 'Source: “...quick security check... next quarter”',
-    missingCount: '3 items',
-    missingValue: 'Compliance standard, Staging access, Sign-off owner',
-    missingSource: 'No source evidence yet',
-    questions: [
-      'Are there specific compliance rules (e.g. SOC 2 or GDPR) to check against?',
-      'Who will sign off on fixes before launch?',
-    ],
+    confirmedCount: '7 items',
+    confirmedValue: 'Online store, Checkout, 20 December, $500, 2 revision rounds, Photos & logo',
+    confirmedSource: 'Source: All 5 baseline areas verified in message',
+    unclearCount: '0 items',
+    unclearValue: 'None',
+    unclearSource: 'No vague wording detected',
+    missingCount: '0 baseline areas',
+    missingValue: 'All 5 baseline areas covered',
+    missingSource: 'Ready to export brief',
+    questions: ['No open baseline questions — ready to review and copy brief.'],
   },
 ];
 
 function StatusDot({ color }) {
-  const dotClass =
-    color === 'emerald'
-      ? 'bg-[#34D399]'
-      : color === 'amber'
-        ? 'bg-[#F59E0B]'
-        : 'bg-[#6B7584]';
+  const dotClass = color === 'emerald' ? 'bg-[#34D399]' : 'bg-[#F59E0B]';
   return <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', dotClass)} aria-hidden="true" />;
 }
 
 export default function LandingPage() {
   const navigate = useNavigate();
-  const { setBrief, runLiveAnalysis } = useScope();
+  const { runLiveAnalysis, setBrief } = useScope();
 
-  const [selectedId, setSelectedId] = useState(PREVIEW_REQUESTS[0].id);
-  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState(SAMPLE_PREVIEWS[0].id);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
 
-  const selected = PREVIEW_REQUESTS.find((r) => r.id === selectedId) ?? PREVIEW_REQUESTS[0];
+  useEffect(() => {
+    document.title = 'ClearScope — Turn vague requests into clear decisions';
+  }, []);
 
-  const handleAnalyseRequest = async (textToLoad) => {
-    const briefText = textToLoad || selected.fullText;
-    setBrief(briefText);
+  const selected = SAMPLE_PREVIEWS.find((r) => r.id === selectedId) ?? SAMPLE_PREVIEWS[0];
+
+  const handleAnalyseSample = async (sample = selected) => {
+    setBrief(sample.fullText);
     navigate('/intake');
-    if (briefText.trim()) {
-      await runLiveAnalysis(briefText);
-    }
+    await runLiveAnalysis(sample.fullText, sample.title);
   };
 
   return (
     <div className="min-h-dvh bg-[#0B0E11] text-[#F2F4F7] flex flex-col">
-      {/* Subtle top ambient glow matching reference */}
+      {/* Subtle top ambient gradient */}
       <div
         className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(110,196,180,0.08),transparent_65%)]"
         aria-hidden="true"
       />
 
-      {/* Clean SaaS Header */}
+      {/* Header */}
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0B0E11]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link to="/" className="min-w-0">
@@ -219,16 +200,16 @@ export default function LandingPage() {
 
           <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-7 text-sm text-[#9AA4B2]">
             <a href="#preview" className="hover:text-[#F2F4F7] transition-colors">
-              Product
+              Samples
             </a>
             <a href="#how-it-works" className="hover:text-[#F2F4F7] transition-colors">
               How it works
             </a>
             <Link to="/intake" className="hover:text-[#F2F4F7] transition-colors">
-              Requests
+              Analyse
             </Link>
             <Link to="/deliverables" className="hover:text-[#F2F4F7] transition-colors">
-              Briefs
+              Brief
             </Link>
           </nav>
 
@@ -264,7 +245,7 @@ export default function LandingPage() {
             <Button
               variant="primary"
               size="lg"
-              onClick={() => handleAnalyseRequest(selected.fullText)}
+              onClick={() => handleAnalyseSample(selected)}
               className="w-full sm:w-auto"
             >
               <span>Analyse a request</span>
@@ -273,7 +254,7 @@ export default function LandingPage() {
             <Button
               variant="ghost"
               size="lg"
-              onClick={() => setDemoModalOpen(true)}
+              onClick={() => setWalkthroughOpen(true)}
               className="w-full sm:w-auto text-[#F2F4F7]"
             >
               <Play className="h-3.5 w-3.5 fill-current text-[#9AA4B2]" />
@@ -281,13 +262,13 @@ export default function LandingPage() {
             </Button>
           </div>
 
-          {/* Interactive 3-Pane Workspace Showcase (matching reference layout) */}
+          {/* Real Sample Preview Workspace */}
           <section
             id="preview"
             aria-label="ClearScope Interactive Request Workspace Preview"
             className="mt-9 w-full rounded-[16px] border border-[#222831] bg-[#12161B] shadow-[0_28px_80px_-24px_rgba(0,0,0,0.9)] overflow-hidden"
           >
-            <div className="grid grid-cols-1 lg:grid-cols-[190px_275px_1fr] min-h-[440px]">
+            <div className="grid grid-cols-1 lg:grid-cols-[190px_275px_1fr] min-h-[430px]">
               {/* Left Rail */}
               <div className="hidden lg:flex flex-col justify-between border-r border-[#222831] bg-[#0F1317] p-4">
                 <div className="space-y-4">
@@ -296,10 +277,10 @@ export default function LandingPage() {
                   </div>
                   <div className="space-y-1 text-xs font-medium">
                     {[
-                      { label: 'Inbox', icon: Inbox, active: true, to: '/dashboard' },
-                      { label: 'Requests', icon: ListChecks, active: false, to: '/intake' },
-                      { label: 'Briefs', icon: FileText, active: false, to: '/deliverables' },
-                      { label: 'History', icon: History, active: false, to: '/questions' },
+                      { label: 'Overview', icon: Inbox, active: false, to: '/dashboard' },
+                      { label: 'Analyse', icon: ListChecks, active: true, to: '/intake' },
+                      { label: 'Coverage', icon: SlidersHorizontal, active: false, to: '/gap-radar' },
+                      { label: 'Brief', icon: FileText, active: false, to: '/deliverables' },
                     ].map((nav) => {
                       const Icon = nav.icon;
                       return (
@@ -323,21 +304,19 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                <div className="px-2 pt-4 flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#34D399] shrink-0" aria-hidden="true" />
-                  <span className="text-[11px] font-medium text-[#9AA4B2]">Online</span>
+                <div className="px-2 pt-4 text-[11px] text-[#6B7584]">
+                  4 sample requests
                 </div>
               </div>
 
-              {/* Middle Column: Requests List */}
+              {/* Middle Column: Real Sample Requests */}
               <div className="border-b lg:border-b-0 lg:border-r border-[#222831] bg-[#12161B] flex flex-col">
                 <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#222831]">
-                  <span className="text-sm font-semibold text-[#F2F4F7]">Requests</span>
-                  <Search className="h-3.5 w-3.5 text-[#6B7584]" />
+                  <span className="text-sm font-semibold text-[#F2F4F7]">Sample Requests</span>
                 </div>
 
                 <div className="divide-y divide-[#222831]/70">
-                  {PREVIEW_REQUESTS.map((req) => {
+                  {SAMPLE_PREVIEWS.map((req) => {
                     const isSelected = req.id === selected.id;
                     return (
                       <button
@@ -345,7 +324,7 @@ export default function LandingPage() {
                         type="button"
                         onClick={() => setSelectedId(req.id)}
                         className={cn(
-                          'w-full px-4 py-3 text-left transition-colors',
+                          'w-full px-4 py-3.5 text-left transition-colors',
                           isSelected
                             ? 'bg-[#6EC4B4]/[0.09] border-l-2 border-[#6EC4B4]'
                             : 'hover:bg-[#181D24]/70 border-l-2 border-transparent'
@@ -357,23 +336,18 @@ export default function LandingPage() {
                           </span>
                           <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9AA4B2] shrink-0 pt-0.5">
                             <StatusDot color={req.statusColor} />
-                            {req.status}
                           </span>
                         </div>
-                        <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-[#6B7584]">
-                          <span className="truncate">{req.snippet}</span>
-                          <span className="shrink-0">{req.time}</span>
-                        </div>
+                        <div className="mt-1 truncate text-[11px] text-[#6B7584]">{req.snippet}</div>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Right Column: Active Request Detail */}
+              {/* Right Column: Selected Sample Analysis */}
               <div className="bg-[#14191F] p-5 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
                 <div className="space-y-4">
-                  {/* Request Title Row */}
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="text-base sm:text-lg font-semibold text-[#F2F4F7]">
                       {selected.title}
@@ -488,10 +462,10 @@ export default function LandingPage() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => handleAnalyseRequest(selected.fullText)}
+                    onClick={() => handleAnalyseSample(selected)}
                     className="shrink-0 self-start sm:self-end"
                   >
-                    <span>View full report</span>
+                    <span>Analyse live</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -499,7 +473,7 @@ export default function LandingPage() {
             </div>
           </section>
 
-          {/* Simple, Friendly 3-Step Workflow Strip */}
+          {/* 3-Step Workflow Strip */}
           <section
             id="how-it-works"
             aria-label="How ClearScope works"
@@ -509,7 +483,7 @@ export default function LandingPage() {
               <div className="text-xs font-semibold text-[#6EC4B4]">Step 1</div>
               <h3 className="text-base font-semibold text-[#F2F4F7]">Paste any client message</h3>
               <p className="text-sm text-[#9AA4B2] leading-relaxed">
-                Drop in an email, chat message, or rough project note. ClearScope reads it without adding guesswork.
+                Drop in an email, chat message, or rough note. ClearScope extracts only what was actually written.
               </p>
               <Link
                 to="/intake"
@@ -522,30 +496,30 @@ export default function LandingPage() {
 
             <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-6 space-y-2.5">
               <div className="text-xs font-semibold text-[#6EC4B4]">Step 2</div>
-              <h3 className="text-base font-semibold text-[#F2F4F7]">Spot vague or missing details</h3>
+              <h3 className="text-base font-semibold text-[#F2F4F7]">Check the 5 baseline areas</h3>
               <p className="text-sm text-[#9AA4B2] leading-relaxed">
-                See what is confirmed, what wording needs clarifying, and which important details were left out.
+                Every request is checked against scope, timeline, content ownership, definition of done, and budget.
               </p>
               <Link
                 to="/gap-radar"
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6EC4B4] hover:underline pt-1"
               >
-                <span>Review missing details</span>
+                <span>Check baseline coverage</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
             <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-6 space-y-2.5">
               <div className="text-xs font-semibold text-[#6EC4B4]">Step 3</div>
-              <h3 className="text-base font-semibold text-[#F2F4F7]">Share a clear decision brief</h3>
+              <h3 className="text-base font-semibold text-[#F2F4F7]">Edit and copy your brief</h3>
               <p className="text-sm text-[#9AA4B2] leading-relaxed">
-                Answer quick follow-up questions and export a clean summary your client and team both agree on.
+                Refine the follow-up questions and edit brief fields directly, then copy or download a clean draft.
               </p>
               <Link
                 to="/deliverables"
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6EC4B4] hover:underline pt-1"
               >
-                <span>Browse briefs</span>
+                <span>Open project brief</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -568,43 +542,43 @@ export default function LandingPage() {
       </footer>
 
       <Modal
-        open={demoModalOpen}
-        onClose={() => setDemoModalOpen(false)}
+        open={walkthroughOpen}
+        onClose={() => setWalkthroughOpen(false)}
         title="How ClearScope Works"
-        subtitle="From a messy client message to a clear plan in three calm steps"
+        subtitle="Never present an assumption as fact"
       >
         <div className="p-5 space-y-3 text-sm">
           <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4">
-            <div className="font-semibold text-[#F2F4F7]">1. Trace every word</div>
+            <div className="font-semibold text-[#F2F4F7]">1. Verbatim quote tracing</div>
             <p className="mt-1 text-xs text-[#9AA4B2] leading-relaxed">
-              ClearScope highlights confirmed deliverables in green and vague phrases (like “modern” or “quickly”) in amber—never inventing details that weren’t said.
+              Confirmed items link directly to exact character offsets in the client message. Vague phrases like “modern” or “quickly” are flagged instead of guessed.
             </p>
           </div>
           <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4">
-            <div className="font-semibold text-[#F2F4F7]">2. Ask only what’s missing</div>
+            <div className="font-semibold text-[#F2F4F7]">2. Fixed 5-area baseline</div>
             <p className="mt-1 text-xs text-[#9AA4B2] leading-relaxed">
-              Get a short, prioritized list of plain-English questions for your client about deadlines, budget, audience, and sign-off.
+              Every message is checked for deliverable scope, timeline, content ownership, definition of done, and budget.
             </p>
           </div>
           <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4">
-            <div className="font-semibold text-[#F2F4F7]">3. Share a single clear brief</div>
+            <div className="font-semibold text-[#F2F4F7]">3. Editable brief &amp; questions</div>
             <p className="mt-1 text-xs text-[#9AA4B2] leading-relaxed">
-              Turn answered questions into a clean project brief and checklist you can copy, download, or share with your team.
+              Customize follow-up questions, copy them in one click, and edit brief fields directly before exporting.
             </p>
           </div>
           <div className="pt-2 flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setDemoModalOpen(false)}>
+            <Button variant="secondary" size="sm" onClick={() => setWalkthroughOpen(false)}>
               Close
             </Button>
             <Button
               variant="primary"
               size="sm"
               onClick={() => {
-                setDemoModalOpen(false);
-                handleAnalyseRequest(selected.fullText);
+                setWalkthroughOpen(false);
+                handleAnalyseSample(selected);
               }}
             >
-              Try with this request
+              Analyse this sample
             </Button>
           </div>
         </div>

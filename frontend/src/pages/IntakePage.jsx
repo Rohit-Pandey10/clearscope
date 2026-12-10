@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
+  Copy,
   Edit3,
   Eye,
   FileText,
@@ -15,19 +17,23 @@ import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Progress } from '../components/ui/Progress.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
-import { INITIAL_BRIEF } from '../data/defaultScope.js';
+import { INITIAL_BRIEF, INITIAL_TITLE } from '../data/defaultScope.js';
 import { EXAMPLES } from '../examples.js';
+import { copyText, questionsText } from '../lib/export.js';
 import { buildSegments } from '../lib/segments.js';
 import { cn } from '../lib/utils.js';
 
 export default function IntakePage() {
   const {
-    activeProject,
+    requestTitle,
+    setRequestTitle,
     brief,
     setBrief,
     questions,
     gaps,
+    briefValues,
     metrics,
+    markdownSpec,
     analysisResult,
     analyzing,
     slowAnalyze,
@@ -35,50 +41,55 @@ export default function IntakePage() {
     activeHighlightId,
     setActiveHighlightId,
     runLiveAnalysis,
+    updateBriefValue,
+    updateQuestionPrompt,
     answerQuestion,
     reopenQuestion,
     resetDemoState,
+    notify,
   } = useScope();
 
   const [draftInputs, setDraftInputs] = useState({});
   const [showHighlights, setShowHighlights] = useState(false);
+  const [copiedQuestions, setCopiedQuestions] = useState(false);
+  const [copiedBrief, setCopiedBrief] = useState(false);
 
   const segments =
     analysisResult?.source && analysisResult?.items
       ? buildSegments(analysisResult.source, analysisResult.items)
       : null;
 
-  // Build Findings cards (Confirmed / Unclear / Missing) from live analysis OR sample state
-  const confirmedItems = analysisResult?.items
-    ? analysisResult.items.filter((i) => i.status === 'confirmed')
-    : gaps
-        .filter((g) => g.status === 'resolved')
-        .map((g) => ({
-          id: g.id,
-          label: g.title,
-          quote: g.description,
-        }));
-
-  const unclearItems = analysisResult?.items
-    ? analysisResult.items.filter((i) => i.status === 'unclear')
-    : [
-        { id: 'demo-modern', label: 'modern', quote: 'We need a modern website...' },
-        { id: 'demo-quickly', label: 'quickly', quote: '...that can launch quickly...' },
-        { id: 'demo-customers', label: 'more customers', quote: '...help us get more customers.' },
-      ];
-
-  const missingItems = analysisResult?.baseline
-    ? analysisResult.baseline.filter((b) => b.status === 'missing')
-    : gaps
-        .filter((g) => g.status !== 'resolved')
-        .map((g) => ({
-          id: g.id,
-          label: g.title,
-        }));
+  const confirmedItems = (analysisResult?.items || []).filter((i) => i.status === 'confirmed');
+  const unclearItems = (analysisResult?.items || []).filter((i) => i.status === 'unclear');
+  const missingItems = gaps.filter((g) => g.status !== 'resolved' && g.baselineStatus === 'missing');
+  const briefSections = analysisResult?.brief?.sections || [];
 
   const handleAnalyzeClick = async () => {
     const res = await runLiveAnalysis(brief);
     if (res) setShowHighlights(true);
+  };
+
+  const handleCopyAllQuestions = async () => {
+    const text = questionsText(questions.map((q) => ({ text: q.prompt })));
+    const ok = await copyText(text);
+    if (ok) {
+      setCopiedQuestions(true);
+      notify('Copied all questions');
+      setTimeout(() => setCopiedQuestions(false), 1800);
+    } else {
+      notify('Could not copy questions');
+    }
+  };
+
+  const handleCopyBrief = async () => {
+    const ok = await copyText(markdownSpec);
+    if (ok) {
+      setCopiedBrief(true);
+      notify('Brief copied to clipboard');
+      setTimeout(() => setCopiedBrief(false), 1800);
+    } else {
+      notify('Could not copy brief');
+    }
   };
 
   return (
@@ -87,10 +98,10 @@ export default function IntakePage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
-            {activeProject.name}
+            {requestTitle}
           </h1>
           <p className="mt-1 text-sm text-[#9AA4B2]">
-            Paste a client message to see what is clear, what is vague, and which questions to ask next.
+            Paste a client message to see what is confirmed, what is vague, and what to clarify.
           </p>
         </div>
 
@@ -114,7 +125,7 @@ export default function IntakePage() {
       {/* Main Layout */}
       <div className="flex flex-col xl:flex-row gap-6 items-start">
         {/* Primary Column */}
-        <section className="w-full xl:flex-[2.2] flex flex-col gap-5 min-w-0">
+        <section className="w-full xl:flex-[2.1] flex flex-col gap-5 min-w-0">
           {/* Original Client Message Card */}
           <Card>
             <CardHeader className="flex-col sm:flex-row sm:items-center">
@@ -124,23 +135,14 @@ export default function IntakePage() {
               </CardTitle>
 
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#9AA4B2]">
-                <span className="text-[#6B7584] mr-1">Try sample:</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBrief(INITIAL_BRIEF);
-                    setShowHighlights(false);
-                  }}
-                  className="rounded-[6px] px-2 py-0.5 hover:bg-[#181D24] hover:text-[#F2F4F7] transition-colors"
-                >
-                  Northstar
-                </button>
+                <span className="text-[#6B7584] mr-1">Samples:</span>
                 {EXAMPLES.map((ex) => (
                   <button
                     key={ex.name}
                     type="button"
                     onClick={() => {
                       setBrief(ex.text);
+                      setRequestTitle(ex.name === 'One-liner' ? INITIAL_TITLE : ex.name);
                       setShowHighlights(false);
                     }}
                     className="rounded-[6px] px-2 py-0.5 hover:bg-[#181D24] hover:text-[#F2F4F7] transition-colors"
@@ -217,7 +219,7 @@ export default function IntakePage() {
                     onChange={(e) => setBrief(e.target.value)}
                     rows={4}
                     maxLength={5000}
-                    placeholder="Paste a client email, Slack message, or rough project note..."
+                    placeholder="Paste a client email, chat message, or rough project note..."
                     className="w-full resize-none rounded-[10px] border border-[#222831] bg-[#181D24] p-4 text-[15px] leading-[1.65] text-[#F2F4F7] placeholder:text-[#6B7584] focus:border-[#6EC4B4] focus:outline-none"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#6B7584]">
@@ -264,14 +266,17 @@ export default function IntakePage() {
                     {confirmedItems.length === 0 ? (
                       <li className="text-xs text-[#6B7584]">No confirmed details spotted yet.</li>
                     ) : (
-                      confirmedItems.slice(0, 4).map((item) => (
+                      confirmedItems.map((item) => (
                         <li key={item.id}>
                           <button
                             type="button"
-                            onClick={() => item.start !== undefined && setActiveHighlightId(item.id)}
+                            onClick={() => {
+                              setShowHighlights(true);
+                              setActiveHighlightId(item.id);
+                            }}
                             className="text-left text-sm font-medium text-[#F2F4F7] hover:text-[#6EC4B4] transition-colors"
                           >
-                            {item.label?.replace(/^(Deliverable|Feature|Content):\s*/i, '')}
+                            {item.label}
                           </button>
                         </li>
                       ))
@@ -281,7 +286,7 @@ export default function IntakePage() {
                 <div className="text-[11px] text-[#6B7584] leading-snug border-t border-[#222831] pt-2.5 truncate">
                   {confirmedItems[0]?.quote
                     ? `Source: “${confirmedItems[0].quote}”`
-                    : 'Traced directly to client words'}
+                    : 'No confirmed quotes yet'}
                 </div>
               </div>
 
@@ -299,14 +304,17 @@ export default function IntakePage() {
                     {unclearItems.length === 0 ? (
                       <li className="text-xs text-[#6B7584]">No vague wording detected.</li>
                     ) : (
-                      unclearItems.slice(0, 4).map((item) => (
+                      unclearItems.map((item) => (
                         <li key={item.id}>
                           <button
                             type="button"
-                            onClick={() => item.start !== undefined && setActiveHighlightId(item.id)}
+                            onClick={() => {
+                              setShowHighlights(true);
+                              setActiveHighlightId(item.id);
+                            }}
                             className="text-left text-sm font-medium text-[#F2F4F7] hover:text-[#F59E0B] transition-colors"
                           >
-                            {item.label?.replace(/^Vague wording:\s*/i, '')}
+                            “{item.quote}”
                           </button>
                         </li>
                       ))
@@ -314,9 +322,7 @@ export default function IntakePage() {
                   </ul>
                 </div>
                 <div className="text-[11px] text-[#6B7584] leading-snug border-t border-[#222831] pt-2.5 truncate">
-                  {unclearItems[0]?.quote
-                    ? `Source: “${unclearItems[0].quote}”`
-                    : 'No ambiguous phrases found'}
+                  {unclearItems[0]?.reason || 'No ambiguous phrases found'}
                 </div>
               </div>
 
@@ -327,47 +333,55 @@ export default function IntakePage() {
                     <span className="h-1.5 w-1.5 rounded-full bg-[#F87171]" />
                     <span>Missing</span>
                     <span className="font-normal normal-case text-[#6B7584]">
-                      {missingItems.length} {missingItems.length === 1 ? 'item' : 'items'}
+                      {missingItems.length} {missingItems.length === 1 ? 'area' : 'areas'}
                     </span>
                   </div>
                   <ul className="mt-2.5 space-y-1.5">
                     {missingItems.length === 0 ? (
-                      <li className="text-xs text-[#6B7584]">All core details covered.</li>
+                      <li className="text-xs text-[#6B7584]">All 5 baseline areas addressed.</li>
                     ) : (
-                      missingItems.slice(0, 4).map((item) => (
-                        <li key={item.id || item.key} className="text-sm font-medium text-[#F2F4F7]">
-                          {item.label}
+                      missingItems.map((item) => (
+                        <li key={item.id} className="text-sm font-medium text-[#F2F4F7]">
+                          {item.title}
                         </li>
                       ))
                     )}
                   </ul>
                 </div>
                 <div className="text-[11px] text-[#6B7584] leading-snug border-t border-[#222831] pt-2.5">
-                  {missingItems.length > 0 ? 'No source evidence yet' : 'Ready to confirm'}
+                  {missingItems.length > 0 ? 'Not mentioned in message' : 'All baseline areas covered'}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Questions to Clarify */}
+          {/* Questions to Clarify (Editable + Copy all questions) */}
           <Card>
-            <CardHeader>
+            <CardHeader className="flex-wrap">
               <CardTitle className="flex items-center gap-2">
                 <HelpCircle className="h-4 w-4 text-[#6EC4B4]" />
                 <span>Questions to clarify</span>
               </CardTitle>
-              <Link to="/questions" className="text-xs font-medium text-[#6EC4B4] hover:underline">
-                View all →
-              </Link>
+              <div className="flex items-center gap-3">
+                {questions.length > 0 && (
+                  <Button variant="secondary" size="xs" onClick={handleCopyAllQuestions}>
+                    {copiedQuestions ? (
+                      <Check className="h-3 w-3 text-[#34D399]" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    <span>{copiedQuestions ? 'Copied' : 'Copy all questions'}</span>
+                  </Button>
+                )}
+                <Link to="/questions" className="text-xs font-medium text-[#6EC4B4] hover:underline">
+                  View all →
+                </Link>
+              </div>
             </CardHeader>
 
             {questions.length === 0 ? (
               <CardContent className="py-8 text-center text-sm text-[#9AA4B2]">
-                Everything looks clear! Open{' '}
-                <Link to="/deliverables" className="text-[#6EC4B4] underline">
-                  Briefs
-                </Link>{' '}
-                to review or share your report.
+                No open questions — all 5 baseline areas are covered.
               </CardContent>
             ) : (
               <div className="divide-y divide-[#222831]">
@@ -394,36 +408,30 @@ export default function IntakePage() {
                               onClick={() => reopenQuestion(q.id)}
                               className="text-xs text-[#9AA4B2] hover:text-[#F2F4F7] underline"
                             >
-                              Edit
+                              Edit answer
                             </button>
                           )}
                         </div>
                       </div>
 
-                      <p className="text-sm leading-relaxed text-[#9AA4B2]">{q.prompt}</p>
+                      {/* Directly editable question wording */}
+                      <div>
+                        <label htmlFor={`q-prompt-${q.id}`} className="block text-[11px] text-[#6B7584] mb-1">
+                          Question wording (editable before copying)
+                        </label>
+                        <input
+                          id={`q-prompt-${q.id}`}
+                          type="text"
+                          value={q.prompt}
+                          onChange={(e) => updateQuestionPrompt(q.id, e.target.value)}
+                          className="w-full rounded-[8px] border border-[#222831] bg-[#181D24]/70 px-3 py-2 text-sm text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+                        />
+                      </div>
 
                       {isResolved ? (
                         <div className="flex items-start gap-2 rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7]">
                           <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34D399] mt-0.5" />
                           <span>{q.answer}</span>
-                        </div>
-                      ) : q.kind === 'choice' ? (
-                        <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            className="whitespace-normal text-left"
-                            onClick={() => answerQuestion(q.id, q.recommendedAnswer)}
-                          >
-                            {q.recommendedLabel}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => answerQuestion(q.id, q.skipAnswer)}
-                          >
-                            {q.skipLabel}
-                          </Button>
                         </div>
                       ) : (
                         <div className="space-y-2.5 pt-1">
@@ -433,7 +441,7 @@ export default function IntakePage() {
                             onChange={(e) =>
                               setDraftInputs((prev) => ({ ...prev, [q.id]: e.target.value }))
                             }
-                            placeholder="Write the decision or client reply..."
+                            placeholder="Record the client's answer here..."
                             className="w-full resize-none rounded-[8px] border border-[#2A313C] focus:border-[#6EC4B4] bg-[#181D24] p-3 text-sm text-[#F2F4F7] placeholder:text-[#6B7584] focus:outline-none"
                           />
                           <Button
@@ -454,34 +462,33 @@ export default function IntakePage() {
           </Card>
         </section>
 
-        {/* Quiet Right Summary Rail */}
-        <aside className="w-full xl:flex-1 flex flex-col gap-5 min-w-0">
+        {/* Right Column: Honest Baseline Coverage & Directly Editable Brief */}
+        <aside className="w-full xl:flex-[1.1] flex flex-col gap-5 min-w-0">
           <Card>
             <CardHeader>
-              <CardTitle>Request Readiness</CardTitle>
-              <span className="text-xs font-medium text-[#6EC4B4]">{metrics.clarityPct}% clear</span>
+              <CardTitle>Baseline Coverage</CardTitle>
+              <span className="text-xs font-medium text-[#6EC4B4]">
+                {metrics.coveredCount} of {metrics.totalBaseline} ({metrics.clarityPct}%)
+              </span>
             </CardHeader>
             <CardContent className="space-y-4">
               <Progress value={metrics.clarityPct} />
               <p className="text-xs leading-relaxed text-[#9AA4B2]">
-                {metrics.pendingAmbiguities === 0
-                  ? 'All follow-up questions have been answered. Your brief is ready to share.'
-                  : `${metrics.pendingAmbiguities} ${
-                      metrics.pendingAmbiguities === 1 ? 'question still needs' : 'questions still need'
-                    } an answer before everyone is aligned.`}
+                Derived from the 5 baseline areas: {metrics.coveredCount} covered, {metrics.unclearCount}{' '}
+                unclear, {metrics.missingCount} missing.
               </p>
               <div className="border-t border-[#222831] pt-3 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[#9AA4B2]">Confirmed items</span>
+                  <span className="text-[#9AA4B2]">Confirmed quotes</span>
                   <span className="font-medium text-[#F2F4F7]">{confirmedItems.length}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#9AA4B2]">Open questions</span>
-                  <span className="font-medium text-[#F2F4F7]">{metrics.pendingAmbiguities}</span>
+                  <span className="text-[#9AA4B2]">Unclear phrases</span>
+                  <span className="font-medium text-[#F2F4F7]">{unclearItems.length}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#9AA4B2]">Missing details</span>
-                  <span className="font-medium text-[#F2F4F7]">{metrics.openGapsCount}</span>
+                  <span className="text-[#9AA4B2]">Open questions</span>
+                  <span className="font-medium text-[#F2F4F7]">{metrics.pendingQuestions}</span>
                 </div>
               </div>
             </CardContent>
@@ -489,29 +496,50 @@ export default function IntakePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Brief Snapshot</CardTitle>
+              <CardTitle>Editable Brief</CardTitle>
+              <Button variant="secondary" size="xs" onClick={handleCopyBrief}>
+                {copiedBrief ? <Check className="h-3 w-3 text-[#34D399]" /> : <Copy className="h-3 w-3" />}
+                <span>{copiedBrief ? 'Copied' : 'Copy brief'}</span>
+              </Button>
             </CardHeader>
-            <CardContent className="space-y-3.5">
-              <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-3.5 space-y-2 text-xs text-[#9AA4B2]">
-                <div className="font-medium text-[#F2F4F7]">{activeProject.name}</div>
-                <p className="leading-relaxed">
-                  {questions.find((q) => q.status === 'resolved' && q.answer)?.answer ||
-                    'Answer questions on the left to build a clear decision summary.'}
-                </p>
-              </div>
-              <div className="flex flex-col gap-2">
+            <CardContent className="space-y-3">
+              {briefSections.map((sec) => (
+                <div key={sec.key} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <label htmlFor={`brief-${sec.key}`} className="font-medium text-[#9AA4B2]">
+                      {sec.label}
+                    </label>
+                    <span className="text-[11px] text-[#6B7584]">
+                      {sec.status === 'covered'
+                        ? 'Confirmed'
+                        : sec.status === 'unclear'
+                          ? 'Unclear'
+                          : 'Missing'}
+                    </span>
+                  </div>
+                  <input
+                    id={`brief-${sec.key}`}
+                    type="text"
+                    value={briefValues[sec.key] ?? sec.value ?? ''}
+                    onChange={(e) => updateBriefValue(sec.key, e.target.value)}
+                    className="w-full rounded-[8px] border border-[#222831] bg-[#181D24] px-3 py-2 text-xs text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+                  />
+                </div>
+              ))}
+
+              <div className="pt-1 flex flex-col gap-2">
                 <Link
                   to="/gap-radar"
                   className="inline-flex items-center justify-between rounded-[8px] border border-[#222831] bg-[#181D24]/60 px-3.5 py-2.5 text-xs font-medium text-[#F2F4F7] hover:border-[#303844] transition-colors"
                 >
-                  <span>Review missing details</span>
+                  <span>Check baseline coverage</span>
                   <ArrowRight className="h-3.5 w-3.5 text-[#6EC4B4]" />
                 </Link>
                 <Link
                   to="/deliverables"
                   className="inline-flex items-center justify-between rounded-[8px] border border-[#222831] bg-[#181D24]/60 px-3.5 py-2.5 text-xs font-medium text-[#F2F4F7] hover:border-[#303844] transition-colors"
                 >
-                  <span>View full report</span>
+                  <span>Open full brief</span>
                   <ArrowRight className="h-3.5 w-3.5 text-[#6EC4B4]" />
                 </Link>
               </div>
