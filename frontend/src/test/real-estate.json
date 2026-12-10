@@ -1,0 +1,263 @@
+{
+  "version": 1,
+  "source": "Looking to create a professional landing page for real estate business (2 sub-brands) that contains my logo, links to social media and google reviews, some call-to-action button to contact me... quick turnaround.",
+  "items": [
+    {
+      "id": "i1",
+      "label": "Vague wording: professional",
+      "category": "style",
+      "baseline": "none",
+      "status": "unclear",
+      "quote": "professional",
+      "start": 20,
+      "end": 32,
+      "reason": "\"professional\" has no concrete definition yet.",
+      "vague": {
+        "term": "professional",
+        "kind": "style"
+      }
+    },
+    {
+      "id": "i2",
+      "label": "Deliverable: landing page",
+      "category": "deliverable",
+      "baseline": "scope",
+      "status": "confirmed",
+      "quote": "landing page",
+      "start": 33,
+      "end": 45,
+      "reason": null,
+      "vague": null
+    },
+    {
+      "id": "i3",
+      "label": "Content: my logo",
+      "category": "responsibility",
+      "baseline": "content",
+      "status": "confirmed",
+      "quote": "my logo",
+      "start": 100,
+      "end": 107,
+      "reason": null,
+      "vague": null
+    },
+    {
+      "id": "i4",
+      "label": "Feature: google reviews",
+      "category": "feature",
+      "baseline": "scope",
+      "status": "confirmed",
+      "quote": "google reviews",
+      "start": 135,
+      "end": 149,
+      "reason": null,
+      "vague": null
+    },
+    {
+      "id": "i5",
+      "label": "Feature: call-to-action",
+      "category": "feature",
+      "baseline": "scope",
+      "status": "confirmed",
+      "quote": "call-to-action",
+      "start": 156,
+      "end": 170,
+      "reason": null,
+      "vague": null
+    },
+    {
+      "id": "i6",
+      "label": "Vague wording: quick turnaround",
+      "category": "date",
+      "baseline": "timeline",
+      "status": "unclear",
+      "quote": "quick turnaround",
+      "start": 195,
+      "end": 211,
+      "reason": "\"quick turnaround\" has no concrete definition yet.",
+      "vague": {
+        "term": "quick turnaround",
+        "kind": "timeline"
+      }
+    }
+  ],
+  "baseline": [
+    {
+      "key": "scope",
+      "label": "Deliverable scope (pages / features)",
+      "status": "covered",
+      "itemIds": [
+        "i2",
+        "i4",
+        "i5"
+      ]
+    },
+    {
+      "key": "timeline",
+      "label": "Timeline / deadline",
+      "status": "unclear",
+      "itemIds": [
+        "i6"
+      ]
+    },
+    {
+      "key": "content",
+      "label": "Content & asset ownership",
+      "status": "covered",
+      "itemIds": [
+        "i3"
+      ]
+    },
+    {
+      "key": "acceptance",
+      "label": "Definition of done",
+      "status": "missing",
+      "itemIds": []
+    },
+    {
+      "key": "budget",
+      "label": "Budget & constraints",
+      "status": "missing",
+      "itemIds": []
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "text": "What exact date does this need to be live by, and what is driving that date?",
+      "priority": 1,
+      "linkedTo": {
+        "type": "unclear",
+        "itemId": "i6"
+      }
+    },
+    {
+      "id": "q2",
+      "text": "How will we both know the work is finished and accepted (for example, number of revision rounds and who signs off)?",
+      "priority": 2,
+      "linkedTo": {
+        "type": "missing",
+        "key": "acceptance"
+      }
+    },
+    {
+      "id": "q3",
+      "text": "When you say \"professional\", what would that look like to you? Any example or something we can measure?",
+      "priority": 3,
+      "linkedTo": {
+        "type": "unclear",
+        "itemId": "i1"
+      }
+    },
+    {
+      "id": "q4",
+      "text": "What budget range and constraints (tech stack, hosting, integrations) should I plan around?",
+      "priority": 4,
+      "linkedTo": {
+        "type": "missing",
+        "key": "budget"
+      }
+    }
+  ],
+  "brief": {
+    "sections": [
+      {
+        "key": "scope",
+        "label": "Deliverable scope (pages / features)",
+        "status": "covered",
+        "value": "landing page; google reviews; call-to-action",
+        "itemIds": [
+          "i2",
+          "i4",
+          "i5"
+        ]
+      },
+      {
+        "key": "timeline",
+        "label": "Timeline / deadline",
+        "status": "unclear",
+        "value": "To be confirmed",
+        "itemIds": []
+      },
+      {
+        "key": "content",
+        "label": "Content & asset ownership",
+        "status": "covered",
+        "value": "my logo",
+        "itemIds": [
+          "i3"
+        ]
+      },
+      {
+        "key": "acceptance",
+        "label": "Definition of done",
+        "status": "missing",
+        "value": "To be confirmed",
+        "itemIds": []
+      },
+      {
+        "key": "budget",
+        "label": "Budget & constraints",
+        "status": "missing",
+        "value": "To be confirmed",
+        "itemIds": []
+      }
+    ],
+    "otherConfirmed": []
+  },
+  "checklist": [
+    {
+      "id": "c-i2",
+      "text": "Deliverable: landing page",
+      "kind": "deliverable",
+      "itemId": "i2"
+    },
+    {
+      "id": "c-i3",
+      "text": "Content: my logo",
+      "kind": "deliverable",
+      "itemId": "i3"
+    },
+    {
+      "id": "c-i4",
+      "text": "Feature: google reviews",
+      "kind": "deliverable",
+      "itemId": "i4"
+    },
+    {
+      "id": "c-i5",
+      "text": "Feature: call-to-action",
+      "kind": "deliverable",
+      "itemId": "i5"
+    },
+    {
+      "id": "c-timeline",
+      "text": "Resolve with client: Timeline / deadline",
+      "kind": "open",
+      "key": "timeline"
+    },
+    {
+      "id": "c-acceptance",
+      "text": "Resolve with client: Definition of done",
+      "kind": "open",
+      "key": "acceptance"
+    },
+    {
+      "id": "c-budget",
+      "text": "Resolve with client: Budget & constraints",
+      "kind": "open",
+      "key": "budget"
+    }
+  ],
+  "rejected": [],
+  "warnings": [
+    "No model API keys configured. Running in rule-based mode."
+  ],
+  "meta": {
+    "mode": "fallback",
+    "provider": "rules",
+    "model": null,
+    "ms": 0,
+    "sourceChars": 212
+  }
+}

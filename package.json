@@ -1,0 +1,26 @@
+{
+  "name": "clearscope",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:backend": "npm -w backend run dev",
+    "dev:frontend": "npm -w frontend run dev",
+    "build": "npm -w frontend run build",
+    "start": "npm -w backend start",
+    "test": "npm -w backend test && npm -w frontend test",
+    "test:backend": "npm -w backend test",
+    "test:frontend": "npm -w frontend test",
+    "eval": "npm -w backend run eval",
+    "eval:llm": "npm -w backend run eval:llm",
+    "fixtures": "npm -w backend run fixtures"
+  }
+}

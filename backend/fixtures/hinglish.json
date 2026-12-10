@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "source": "Bhai mujhe ek simple sa website chahiye cafe ke liye, menu aur contact form ke saath. Budget Rs 15000 hai, jaldi chahiye.",
+  "items": [
+    {
+      "id": "i1",
+      "label": "Vague wording: simple sa",
+      "category": "style",
+      "baseline": "none",
+      "status": "unclear",
+      "quote": "simple sa",
+      "start": 14,
+      "end": 23,
+      "reason": "\"simple sa\" has no concrete definition yet.",
+      "vague": {
+        "term": "simple sa",
+        "kind": "style"
+      }
+    },
+    {
+      "id": "i2",
+      "label": "Deliverable: website",
+      "category": "deliverable",
+      "baseline": "scope",
+      "status": "confirmed",
+      "quote": "website",
+      "start": 24,
+      "end": 31,
+      "reason": null,
+      "vague": null
+    },
+    {
+      "id": "i3",
+      "label": "Feature: contact form",
+      "category": "feature",
+      "baseline": "scope",
+      "status": "confirmed",
+      "quote": "contact form",
+      "start": 63,
+      "end": 75,
+      "reason": null,
+      "vague": null
+    },
+    {
+      "id": "i4",
+      "label": "Budget: Budget Rs 15000",
+      "category": "constraint",
+      "baseline": "budget",
+      "status": "confirmed",
+      "quote": "Budget Rs 15000",
+      "start": 86,
+      "end": 101,
+      "reason": null,
+      "vague": null
+    },
+    {
+      "id": "i5",
+      "label": "Vague wording: jaldi",
+      "category": "date",
+      "baseline": "timeline",
+      "status": "unclear",
+      "quote": "jaldi",
+      "start": 107,
+      "end": 112,
+      "reason": "\"jaldi\" has no concrete definition yet.",
+      "vague": {
+        "term": "jaldi",
+        "kind": "timeline"
+      }
+    }
+  ],
+  "baseline": [
+    {
+      "key": "scope",
+      "label": "Deliverable scope (pages / features)",
+      "status": "covered",
+      "itemIds": [
+        "i2",
+        "i3"
+      ]
+    },
+    {
+      "key": "timeline",
+      "label": "Timeline / deadline",
+      "status": "unclear",
+      "itemIds": [
+        "i5"
+      ]
+    },
+    {
+      "key": "content",
+      "label": "Content & asset ownership",
+      "status": "missing",
+      "itemIds": []
+    },
+    {
+      "key": "acceptance",
+      "label": "Definition of done",
+      "status": "missing",
+      "itemIds": []
+    },
+    {
+      "key": "budget",
+      "label": "Budget & constraints",
+      "status": "covered",
+      "itemIds": [
+        "i4"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "text": "What exact date does this need to be live by, and what is driving that date?",
+      "priority": 1,
+      "linkedTo": {
+        "type": "unclear",
+        "itemId": "i5"
+      }
+    },
+    {
+      "id": "q2",
+      "text": "Who will write the copy and supply images, logo and other assets?",
+      "priority": 2,
+      "linkedTo": {
+        "type": "missing",
+        "key": "content"
+      }
+    },
+    {
+      "id": "q3",
+      "text": "How will we both know the work is finished and accepted (for example, number of revision rounds and who signs off)?",
+      "priority": 3,
+      "linkedTo": {
+        "type": "missing",
+        "key": "acceptance"
+      }
+    },
+    {
+      "id": "q4",
+      "text": "When you say \"simple sa\", what would that look like to you? Any example or something we can measure?",
+      "priority": 4,
+      "linkedTo": {
+        "type": "unclear",
+        "itemId": "i1"
+      }
+    }
+  ],
+  "brief": {
+    "sections": [
+      {
+        "key": "scope",
+        "label": "Deliverable scope (pages / features)",
+        "status": "covered",
+        "value": "website; contact form",
+        "itemIds": [
+          "i2",
+          "i3"
+        ]
+      },
+      {
+        "key": "timeline",
+        "label": "Timeline / deadline",
+        "status": "unclear",
+        "value": "To be confirmed",
+        "itemIds": []
+      },
+      {
+        "key": "content",
+        "label": "Content & asset ownership",
+        "status": "missing",
+        "value": "To be confirmed",
+        "itemIds": []
+      },
+      {
+        "key": "acceptance",
+        "label": "Definition of done",
+        "status": "missing",
+        "value": "To be confirmed",
+        "itemIds": []
+      },
+      {
+        "key": "budget",
+        "label": "Budget & constraints",
+        "status": "covered",
+        "value": "Budget Rs 15000",
+        "itemIds": [
+          "i4"
+        ]
+      }
+    ],
+    "otherConfirmed": []
+  },
+  "checklist": [
+    {
+      "id": "c-i2",
+      "text": "Deliverable: website",
+      "kind": "deliverable",
+      "itemId": "i2"
+    },
+    {
+      "id": "c-i3",
+      "text": "Feature: contact form",
+      "kind": "deliverable",
+      "itemId": "i3"
+    },
+    {
+      "id": "c-timeline",
+      "text": "Resolve with client: Timeline / deadline",
+      "kind": "open",
+      "key": "timeline"
+    },
+    {
+      "id": "c-content",
+      "text": "Resolve with client: Content & asset ownership",
+      "kind": "open",
+      "key": "content"
+    },
+    {
+      "id": "c-acceptance",
+      "text": "Resolve with client: Definition of done",
+      "kind": "open",
+      "key": "acceptance"
+    }
+  ],
+  "rejected": [],
+  "warnings": [
+    "No model API keys configured. Running in rule-based mode."
+  ],
+  "meta": {
+    "mode": "fallback",
+    "provider": "rules",
+    "model": null,
+    "ms": 0,
+    "sourceChars": 121
+  }
+}
