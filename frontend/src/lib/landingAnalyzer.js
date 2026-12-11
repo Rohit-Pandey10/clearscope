@@ -17,9 +17,9 @@ export const SAMPLE_CHIPS = [
   },
 ];
 
-// Vague terms (aligned with backend/src/lib/lexicon.js + Stitch sample prompts)
+// Vague terms mapped to the 6 canonical Step 2 categories
 const VAGUE_TERMS = {
-  timeline: [
+  TIMELINE: [
     'as soon as possible',
     'at the earliest',
     'quick turnaround',
@@ -36,7 +36,7 @@ const VAGUE_TERMS = {
     'soon',
     'asap',
   ],
-  style: [
+  AESTHETIC: [
     'user-friendly',
     'eye-catching',
     'good-looking',
@@ -73,40 +73,59 @@ const VAGUE_TERMS = {
     'warm',
     'mast',
   ],
-  goal: [
-    'high-converting',
-    'converts',
-    'convert',
-    'scalable',
-    'smooth',
-    'better',
-    'viral',
-    'best',
+  BUDGET: [
+    'budget-friendly',
+    'low budget',
+    'inexpensive',
+    'kam budget',
+    'affordable',
+    'reasonable',
+    'economical',
+    'sasta',
+    'cheap',
   ],
-  size: [
+  CONTENT: [
+    'some content',
+    'some images',
+    'some photos',
+    'some text',
+    'placeholder',
+  ],
+  SCOPE: [
+    'high-converting',
     'a bunch of',
     'couple of',
+    'something',
+    'converts',
+    'scalable',
     'several',
-    'zyada',
-    'thoda',
+    'convert',
+    'smooth',
+    'better',
+    'things',
+    'viral',
     'small',
     'large',
+    'zyada',
+    'thoda',
+    'stuff',
     'many',
+    'best',
     'few',
     'big',
   ],
 };
 
-// Concrete clear matchers (aligned with backend/src/extractors/fallback.js + backend/src/lib/baseline.js)
+// Concrete clear patterns (aligned with backend/src/extractors/fallback.js + backend/src/lib/baseline.js)
 const CLEAR_PATTERNS = [
   {
     baseline: 'scope',
     category: 'DELIVERABLE',
-    re: /\b(landing pages?|web ?sites?|web pages?|web apps?|mobile apps?|e-?commerce (?:stores?|sites?)|online stores?|shopify stores?|stores?|portfolios?|dashboards?|logos?|branding|presentation sites?|redesign|mockups?|prototypes?|videos?|reels?|posters?|chatbots?|crm|apps?|page)\b/gi,
+    re: /\b(landing pages?|web ?sites?|web pages?|web apps?|mobile apps?|e-?commerce (?:stores?|sites?)|online stores?|shopify stores?|stores?|portfolios?|dashboards?|logos?|branding|presentation sites?|redesign|mockups?|prototypes?|videos?|reels?|posters?|chatbots?|crm|apps?)\b/gi,
   },
   {
     baseline: 'scope',
-    category: 'FEATURE',
+    category: 'SCOPE',
     re: /\b(online menu|contact form|log-?in|sign[- ]?up|payments?|checkout|cart|booking|search|blog|newsletter|live chat|admin panel|cms|call[- ]to[- ]action|social media links?|google reviews|seo|analytics|dark mode|notifications?|menu)\b/gi,
   },
   {
@@ -126,134 +145,110 @@ const CLEAR_PATTERNS = [
   },
   {
     baseline: 'acceptance',
-    category: 'ACCEPTANCE',
+    category: 'SCOPE',
     re: /\b\d+\s+(?:rounds? of\s+)?revisions?\b|\bsign[- ]?off\b|\bapproval\b/gi,
   },
 ];
 
 const VAGUE_ENTRIES = Object.entries(VAGUE_TERMS)
-  .flatMap(([kind, terms]) => terms.map((term) => ({ term, kind })))
+  .flatMap(([category, terms]) => terms.map((term) => ({ term, category })))
   .sort((a, b) => b.term.length - a.term.length);
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const VAGUE_KIND_MAP = new Map(VAGUE_ENTRIES.map((e) => [e.term.toLowerCase(), e.kind]));
+const VAGUE_CAT_MAP = new Map(VAGUE_ENTRIES.map((e) => [e.term.toLowerCase(), e.category]));
 const VAGUE_RE = new RegExp(
   `(?<![\\p{L}\\p{N}])(${VAGUE_ENTRIES.map((e) => escapeRegex(e.term)).join('|')})(?![\\p{L}\\p{N}])`,
   'giu'
 );
 
-const VAGUE_CATEGORY_LABEL = {
-  style: 'AESTHETIC',
-  timeline: 'TIMELINE',
-  goal: 'SUCCESS',
-  size: 'SCOPE SIZE',
-};
+const MAX_TRACE_BOXES = 6;
+const MAX_QUESTION_CARDS = 4;
 
-function templateQuestionForVague(term, kind, subject = 'this project') {
-  const lower = term.toLowerCase();
-  if (kind === 'timeline') {
+function baselineForVagueCategory(category) {
+  if (category === 'TIMELINE') return 'timeline';
+  if (category === 'BUDGET') return 'budget';
+  if (category === 'CONTENT') return 'content';
+  if (category === 'SCOPE') return 'scope';
+  return 'none';
+}
+
+function normalizeCategory(raw) {
+  const up = String(raw || '').toUpperCase();
+  if (['AESTHETIC', 'TIMELINE', 'DELIVERABLE', 'BUDGET', 'CONTENT', 'SCOPE'].includes(up)) {
+    return up;
+  }
+  if (up === 'STYLE') return 'AESTHETIC';
+  if (up === 'DATE') return 'TIMELINE';
+  if (up === 'FEATURE' || up === 'SIZE' || up === 'GOAL' || up === 'ACCEPTANCE') return 'SCOPE';
+  return 'SCOPE';
+}
+
+function templateQuestionForVague(word, category) {
+  const cat = normalizeCategory(category);
+  if (cat === 'TIMELINE') {
     return {
-      question: 'What exact date does this need to be live by?',
+      question: `You mentioned “${word}”. What exact date does this need to be live by, and what is driving that date?`,
       chips: [{ label: 'Oct 15, 2026', icon: 'calendar_today' }],
       defaultResolution: 'Target launch: Oct 15, 2026',
     };
   }
-  if (kind === 'size') {
+  if (cat === 'AESTHETIC') {
     return {
-      question: `Roughly how many pages or items does "${term}" mean for ${subject}?`,
-      chips: [{ label: '5 core pages' }, { label: '10–12 items' }],
-      defaultResolution: 'Scope size: 5 core pages',
+      question: `To make “${word}” concrete, could you share 2–3 examples you like?`,
+      chips: [{ label: 'linear.app' }, { label: 'vercel.com' }],
+      defaultResolution: 'linear.app, vercel.com',
     };
   }
-  if (kind === 'goal') {
+  if (cat === 'CONTENT') {
     return {
-      question: `What measurable action defines "${term}" at launch?`,
-      chips: [{ label: '3%+ checkout conversion' }, { label: 'Lead form signups' }],
-      defaultResolution: 'Goal: Measurable checkout & lead conversion',
+      question: 'Who will provide the copy, images and logo?',
+      chips: [{ label: 'Client provides all' }, { label: 'Need copy & stock assets' }],
+      defaultResolution: 'Client provides all',
     };
   }
-  // Style / Aesthetic
-  if (['simple', 'simple sa', 'basic', 'clean', 'minimal', 'minimalist'].includes(lower)) {
+  if (cat === 'BUDGET') {
     return {
-      question: `Share 2 sites you like to define "${term}".`,
-      chips: [{ label: 'linear.app' }, { label: 'stripe.com' }],
-      defaultResolution: 'linear.app, stripe.com',
+      question: 'What is the maximum budget, and what does it include?',
+      chips: [{ label: '$1,500–$3,000' }, { label: '$3,000–$5,000' }],
+      defaultResolution: '$1,500–$3,000',
     };
   }
   return {
-    question: 'Share 2 sites you like.',
-    chips: [{ label: 'linear.app' }, { label: 'vercel.com' }],
-    defaultResolution: 'linear.app, vercel.com',
+    question: `Which pages or features are included in “${word}”?`,
+    chips: [{ label: 'Landing + contact form' }, { label: 'Multi-page + CMS' }],
+    defaultResolution: 'Landing + contact form',
   };
 }
 
-function templateQuestionForMissing(key, subject = 'this project') {
-  switch (key) {
-    case 'scope':
-      return {
-        category: 'SCOPE',
-        word: 'Scope',
-        question: `Which specific pages or core features do you need included at launch for ${subject}?`,
-        chips: [{ label: 'Landing + contact form' }, { label: 'Multi-page + CMS' }],
-      };
-    case 'timeline':
-      return {
-        category: 'TIMELINE',
-        word: 'Timeline',
-        question: `What exact target date does ${subject} need to be live by?`,
-        chips: [{ label: 'Oct 15, 2026', icon: 'calendar_today' }, { label: 'In 4 weeks' }],
-      };
-    case 'content':
-      return {
-        category: 'CONTENT & ASSETS',
-        word: 'Content & assets',
-        question: `Who will write the copy and supply images, logo, and branding assets?`,
-        chips: [{ label: 'Client provides all' }, { label: 'Need copy & stock assets' }],
-      };
-    case 'acceptance':
-      return {
-        category: 'DEFINITION OF DONE',
-        word: 'Definition of done',
-        question: `How will we confirm ${subject} is finished and accepted (revisions & sign-off)?`,
-        chips: [{ label: '2 revision rounds + sign-off' }, { label: 'Milestone approval' }],
-      };
-    case 'budget':
-    default:
-      return {
-        category: 'BUDGET',
-        word: 'Budget',
-        question: `What budget range and technical constraints should we plan around?`,
-        chips: [{ label: '$1,500–$3,000' }, { label: '$3,000–$5,000' }],
-      };
+function capAndOrderSpans(spans) {
+  // Deduplicate overlapping spans (longer span wins)
+  const byLen = [...spans].sort((a, b) => (b.end - b.start) - (a.end - a.start));
+  const deduped = [];
+  for (const s of byLen) {
+    if (!deduped.some((k) => s.start < k.end && k.start < s.end)) {
+      deduped.push(s);
+    }
   }
-}
 
-function appendMissingBaselineQuestions({ questions, kept, selectedAnswers, apiQuestions = [], subject }) {
-  const coveredBaselines = new Set(
-    kept.filter((s) => s.kind === 'clear' || s.kind === 'vague').map((s) => s.baseline)
-  );
-  const existingMissingKeys = new Set(questions.map((q) => q.missingKey).filter(Boolean));
-  const baselineOrder = ['scope', 'timeline', 'content', 'acceptance', 'budget'];
+  // Prioritize vague words first, then deliverables/clear terms, capped at 6
+  const priority = (s) => {
+    if (s.kind === 'vague') return 0;
+    if (s.category === 'DELIVERABLE') return 1;
+    if (s.category === 'BUDGET' || s.category === 'TIMELINE') return 2;
+    return 3;
+  };
+  const capped = deduped
+    .sort((a, b) => priority(a) - priority(b) || a.start - b.start)
+    .slice(0, MAX_TRACE_BOXES)
+    .sort((a, b) => a.start - b.start);
 
-  for (const key of baselineOrder) {
-    if (coveredBaselines.has(key) || existingMissingKeys.has(key)) continue;
-    const id = `missing-${key}`;
-    const apiMatch = apiQuestions.find((q) => q.linkedTo?.type === 'missing' && q.linkedTo?.key === key);
-    const tpl = templateQuestionForMissing(key, subject);
-    questions.push({
-      id,
-      vagueId: null,
-      missingKey: key,
-      word: tpl.word,
-      category: tpl.category,
-      vagueKind: key,
-      baseline: key,
-      question: apiMatch?.text || tpl.question,
-      chips: tpl.chips,
-      defaultResolution: tpl.chips[0].label,
-      selectedAnswer: selectedAnswers[id] || null,
-    });
-  }
+  // Assign stable spanIds and vagueIds in left-to-right display order
+  let vIdx = 0;
+  return capped.map((s, idx) => ({
+    ...s,
+    spanId: `span-${idx}`,
+    vagueId: s.kind === 'vague' ? `vague-${vIdx++}` : null,
+  }));
 }
 
 /**
@@ -261,18 +256,9 @@ function appendMissingBaselineQuestions({ questions, kept, selectedAnswers, apiQ
  * Guarantees every word is wrapped in its own span so underline & SVG connectors bind tightly.
  */
 function buildTokensFromSpans(text, spans) {
-  const sorted = [...spans].sort((a, b) => a.start - b.start || (b.end - b.start) - (a.end - a.start));
-  const kept = [];
-  for (const s of sorted) {
-    if (!kept.some((k) => s.start < k.end && k.start < s.end)) {
-      kept.push(s);
-    }
-  }
-
-  // Walk character ranges and split into individual words + whitespace/punctuation
   const pieces = [];
   let cursor = 0;
-  for (const span of kept) {
+  for (const span of spans) {
     if (span.start > cursor) {
       pieces.push({ raw: text.slice(cursor, span.start), span: null });
     }
@@ -286,7 +272,6 @@ function buildTokensFromSpans(text, spans) {
   const tokens = [];
   let tokenIdx = 0;
   for (const piece of pieces) {
-    // Split piece into alternating whitespace and non-whitespace word chunks
     const parts = piece.raw.split(/(\s+)/);
     for (const part of parts) {
       if (!part) continue;
@@ -294,7 +279,6 @@ function buildTokensFromSpans(text, spans) {
         tokens.push({ id: `tok-${tokenIdx++}`, text: part, isWord: false, kind: 'space' });
         continue;
       }
-      // Separate trailing punctuation (e.g. "quickly." -> "quickly" + ".") so underline hits the word only
       const m = part.match(/^([("'“‘]*)([\p{L}\p{N}][\p{L}\p{N}'’\-/]*|[$\u20B9\u20AC\u00A3]\d[\d,.]*)([)"'”’.,!?;:]*)$/u);
       if (m) {
         if (m[1]) tokens.push({ id: `tok-${tokenIdx++}`, text: m[1], isWord: false, kind: 'punct' });
@@ -304,6 +288,7 @@ function buildTokensFromSpans(text, spans) {
           isWord: true,
           kind: piece.span ? piece.span.kind : 'plain',
           category: piece.span?.category || null,
+          spanId: piece.span?.spanId || null,
           vagueId: piece.span?.vagueId || null,
           baseline: piece.span?.baseline || null,
         });
@@ -315,6 +300,7 @@ function buildTokensFromSpans(text, spans) {
           isWord: /[\p{L}\p{N}]/u.test(part),
           kind: piece.span ? piece.span.kind : 'plain',
           category: piece.span?.category || null,
+          spanId: piece.span?.spanId || null,
           vagueId: piece.span?.vagueId || null,
           baseline: piece.span?.baseline || null,
         });
@@ -324,13 +310,8 @@ function buildTokensFromSpans(text, spans) {
   return tokens;
 }
 
-/**
- * Deterministic local analyzer (used immediately while typing and as offline fallback).
- */
-export function analyzeLandingLocally(rawText, selectedAnswers = {}) {
-  const text = (rawText || '').trim() || DEFAULT_LANDING_MESSAGE;
+function collectLocalSpans(text) {
   const spans = [];
-
   for (const matcher of CLEAR_PATTERNS) {
     for (const m of text.matchAll(matcher.re)) {
       spans.push({
@@ -343,69 +324,68 @@ export function analyzeLandingLocally(rawText, selectedAnswers = {}) {
       });
     }
   }
-
-  let vagueCounter = 0;
   for (const m of text.matchAll(VAGUE_RE)) {
     const term = m[1];
-    const vagueKind = VAGUE_KIND_MAP.get(term.toLowerCase()) || 'style';
-    const vagueId = `vague-${vagueCounter++}`;
+    const category = VAGUE_CAT_MAP.get(term.toLowerCase()) || 'AESTHETIC';
     spans.push({
       start: m.index,
       end: m.index + term.length,
       quote: term,
       kind: 'vague',
-      vagueKind,
-      category: VAGUE_CATEGORY_LABEL[vagueKind] || 'AESTHETIC',
-      baseline: vagueKind === 'timeline' ? 'timeline' : vagueKind === 'size' ? 'scope' : 'none',
-      vagueId,
+      category,
+      baseline: baselineForVagueCategory(category),
     });
   }
+  return spans;
+}
 
-  // Deduplicate overlapping spans (longer span wins, or vague overrides plain)
-  spans.sort((a, b) => (b.end - b.start) - (a.end - a.start));
-  const kept = [];
-  for (const s of spans) {
-    if (!kept.some((k) => s.start < k.end && k.start < s.end)) {
-      kept.push(s);
-    }
+/**
+ * Deterministic local analyzer (used immediately while typing and as offline fallback).
+ */
+export function analyzeLandingLocally(rawText, selectedAnswers = {}) {
+  const text = (rawText || '').trim() || DEFAULT_LANDING_MESSAGE;
+  let rawSpans = collectLocalSpans(text);
+
+  // Fallback: if nothing in dictionary matched, mark the whole phrase VAGUE · SCOPE
+  if (rawSpans.length === 0) {
+    rawSpans = [
+      {
+        start: 0,
+        end: text.length,
+        quote: text,
+        kind: 'vague',
+        category: 'SCOPE',
+        baseline: 'scope',
+      },
+    ];
   }
-  kept.sort((a, b) => a.start - b.start);
 
+  const kept = capAndOrderSpans(rawSpans);
   const tokens = buildTokensFromSpans(text, kept);
-  const clearItems = kept.filter((s) => s.kind === 'clear');
   const vagueItems = kept.filter((s) => s.kind === 'vague');
 
-  const primaryDeliverable = clearItems.find((i) => i.baseline === 'scope')?.quote || 'project';
-  const subject = `the ${primaryDeliverable.toLowerCase()}`;
-
-  // Order questions cleanly (timeline first when present, matching Stitch Step 3)
-  const orderedVague = [...vagueItems].sort((a, b) => {
-    const score = (v) => (v.vagueKind === 'timeline' ? 0 : v.vagueKind === 'style' ? 1 : 2);
-    return score(a) - score(b);
-  });
+  // Order question cards (timeline first when present, max 4 cards)
+  const orderedVague = [...vagueItems]
+    .sort((a, b) => {
+      const score = (v) => (v.category === 'TIMELINE' ? 0 : v.category === 'AESTHETIC' ? 1 : 2);
+      return score(a) - score(b);
+    })
+    .slice(0, MAX_QUESTION_CARDS);
 
   const questions = orderedVague.map((v) => {
-    const tpl = templateQuestionForVague(v.quote, v.vagueKind, subject);
+    const tpl = templateQuestionForVague(v.quote, v.category);
     return {
       id: v.vagueId,
+      spanId: v.spanId,
       vagueId: v.vagueId,
       word: v.quote,
       category: v.category,
-      vagueKind: v.vagueKind,
       baseline: v.baseline,
       question: tpl.question,
       chips: tpl.chips,
       defaultResolution: tpl.defaultResolution,
       selectedAnswer: selectedAnswers[v.vagueId] || null,
     };
-  });
-
-  // Also ask for any remaining missing baseline areas (Content & assets, Definition of done, Budget, etc.)
-  appendMissingBaselineQuestions({
-    questions,
-    kept,
-    selectedAnswers,
-    subject,
   });
 
   return assembleLandingResult({
@@ -419,14 +399,12 @@ export function analyzeLandingLocally(rawText, selectedAnswers = {}) {
 }
 
 /**
- * Merges an optional live /api/analyze response into the exact structure needed by the landing page.
+ * Merges an optional live /api/analyze response with local dictionary word extraction.
  */
 export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
   const text = apiData?.source || (rawText || '').trim() || DEFAULT_LANDING_MESSAGE;
   const items = Array.isArray(apiData?.items) ? apiData.items : [];
 
-  let vagueCounter = 0;
-  // Ignore sentence-wide quotes (> 4 words) from LLM so word-level tracing stays granular
   const apiSpans = items
     .filter(
       (i) =>
@@ -437,95 +415,58 @@ export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
     )
     .map((i) => {
       const isVague = i.status === 'unclear';
-      const vagueKind = i.vague?.kind || (i.baseline === 'timeline' ? 'timeline' : 'style');
-      const vagueId = isVague ? `vague-${vagueCounter++}` : null;
+      const cat = normalizeCategory(
+        isVague ? i.vague?.kind || i.category : i.category || 'DELIVERABLE'
+      );
       return {
         start: i.start,
         end: i.end,
         quote: i.quote,
         itemId: i.id,
         kind: isVague ? 'vague' : 'clear',
-        vagueKind,
-        category: isVague
-          ? VAGUE_CATEGORY_LABEL[vagueKind] || 'UNCLEAR'
-          : (i.category || 'DELIVERABLE').toUpperCase(),
-        baseline: i.baseline || 'none',
-        vagueId,
+        category: cat,
+        baseline: i.baseline || (isVague ? baselineForVagueCategory(cat) : 'scope'),
       };
     });
 
-  // Always supplement with local deterministic word spans so individual clear/vague words
-  // ("modern", "website", "quickly", etc.) are never missed even if LLM returned partial spans.
-  const localSpans = [];
-  for (const matcher of CLEAR_PATTERNS) {
-    for (const m of text.matchAll(matcher.re)) {
-      localSpans.push({
-        start: m.index,
-        end: m.index + m[0].length,
-        quote: m[0],
-        kind: 'clear',
-        category: matcher.category,
-        baseline: matcher.baseline,
-      });
-    }
-  }
-  for (const m of text.matchAll(VAGUE_RE)) {
-    const term = m[1];
-    const vagueKind = VAGUE_KIND_MAP.get(term.toLowerCase()) || 'style';
-    localSpans.push({
-      start: m.index,
-      end: m.index + term.length,
-      quote: term,
-      kind: 'vague',
-      vagueKind,
-      category: VAGUE_CATEGORY_LABEL[vagueKind] || 'AESTHETIC',
-      baseline: vagueKind === 'timeline' ? 'timeline' : vagueKind === 'size' ? 'scope' : 'none',
-      vagueId: `vague-${vagueCounter++}`,
-    });
-  }
+  const localSpans = collectLocalSpans(text);
+  let combined = [...apiSpans, ...localSpans];
 
-  const combined = [...apiSpans, ...localSpans];
   if (combined.length === 0) {
-    return analyzeLandingLocally(text, selectedAnswers);
+    combined = [
+      {
+        start: 0,
+        end: text.length,
+        quote: text,
+        kind: 'vague',
+        category: 'SCOPE',
+        baseline: 'scope',
+      },
+    ];
   }
 
-  // Deduplicate overlapping spans (API span takes precedence at same offset, longer wins)
-  combined.sort((a, b) => (b.end - b.start) - (a.end - a.start));
-  const spans = [];
-  for (const s of combined) {
-    if (!spans.some((k) => s.start < k.end && k.start < s.end)) {
-      spans.push(s);
-    }
-  }
-  spans.sort((a, b) => a.start - b.start);
-  // Re-index vagueIds cleanly in display order
-  let vIdx = 0;
-  for (const s of spans) {
-    if (s.kind === 'vague') s.vagueId = `vague-${vIdx++}`;
-  }
+  const kept = capAndOrderSpans(combined);
+  const tokens = buildTokensFromSpans(text, kept);
+  const vagueItems = kept.filter((s) => s.kind === 'vague');
 
-  const tokens = buildTokensFromSpans(text, spans);
-  const vagueItems = spans.filter((s) => s.kind === 'vague');
-  const clearItems = spans.filter((s) => s.kind === 'clear');
-  const primaryDeliverable = clearItems.find((i) => i.baseline === 'scope')?.quote || 'project';
-  const subject = `the ${primaryDeliverable.toLowerCase()}`;
-
-  const orderedVague = [...vagueItems].sort((a, b) => {
-    const score = (v) => (v.vagueKind === 'timeline' ? 0 : v.vagueKind === 'style' ? 1 : 2);
-    return score(a) - score(b);
-  });
+  const orderedVague = [...vagueItems]
+    .sort((a, b) => {
+      const score = (v) => (v.category === 'TIMELINE' ? 0 : v.category === 'AESTHETIC' ? 1 : 2);
+      return score(a) - score(b);
+    })
+    .slice(0, MAX_QUESTION_CARDS);
 
   const questions = orderedVague.map((v) => {
     const apiQ = v.itemId
       ? (apiData.questions || []).find((q) => q.linkedTo?.itemId === v.itemId)
       : null;
-    const tpl = templateQuestionForVague(v.quote, v.vagueKind, subject);
+    const tpl = templateQuestionForVague(v.quote, v.category);
     return {
       id: v.vagueId,
+      spanId: v.spanId,
       vagueId: v.vagueId,
       word: v.quote,
       category: v.category,
-      vagueKind: v.vagueKind,
       baseline: v.baseline,
       question: apiQ?.text || tpl.question,
       chips: tpl.chips,
@@ -534,19 +475,10 @@ export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
     };
   });
 
-  // Append all missing baseline questions (Content & assets, Definition of done, Budget, etc.)
-  appendMissingBaselineQuestions({
-    questions,
-    kept: spans,
-    selectedAnswers,
-    apiQuestions: apiData.questions || [],
-    subject,
-  });
-
   return assembleLandingResult({
     text,
     tokens,
-    kept: spans,
+    kept,
     questions,
     selectedAnswers,
     sourceMode: apiData?.meta?.mode || 'api',
@@ -579,13 +511,14 @@ function assembleLandingResult({ text, tokens, kept, questions, selectedAnswers,
   const clearCount = baseline.filter((b) => b.status === 'Clear').length;
   const clarityPct = Math.round((clearCount / baseline.length) * 100);
 
-  // Build classification cards for Step 2 (up to 4 most meaningful items, clear + vague in order)
-  const classifications = kept.slice(0, 4).map((item, idx) => ({
+  // One box per extracted word/phrase (capped at 6)
+  const classifications = kept.map((item, idx) => ({
     id: item.vagueId || `clear-${idx}`,
+    spanId: item.spanId,
     vagueId: item.vagueId || null,
     word: item.quote,
     kind: item.kind,
-    badge: item.kind === 'vague' ? `VAGUE · ${item.category}` : `CLEAR · ${item.category}`,
+    badge: `${item.kind === 'vague' ? 'VAGUE' : 'CLEAR'} · ${item.category}`,
   }));
 
   // Derive Brief sections for Step 5
@@ -594,7 +527,7 @@ function assembleLandingResult({ text, tokens, kept, questions, selectedAnswers,
     ? `${scopeItems.join(', ')} (traced from "${scopeItems[0]}")`
     : 'To be confirmed';
 
-  const timelineQ = questions.find((q) => q.vagueKind === 'timeline' || q.baseline === 'timeline');
+  const timelineQ = questions.find((q) => q.category === 'TIMELINE' || q.baseline === 'timeline');
   const timelineClear = clearItems.find((i) => i.baseline === 'timeline');
   const timelineValue = timelineClear
     ? `${timelineClear.quote} (stated in message)`
@@ -602,25 +535,19 @@ function assembleLandingResult({ text, tokens, kept, questions, selectedAnswers,
       ? `${timelineQ.selectedAnswer ? `Target launch: ${timelineQ.selectedAnswer}` : timelineQ.defaultResolution} (from "${timelineQ.word}")`
       : 'To be confirmed';
 
-  const styleQ = questions.find((q) => q.vagueKind === 'style');
+  const styleQ = questions.find((q) => q.category === 'AESTHETIC');
   const styleValue = styleQ
     ? `${styleQ.selectedAnswer || styleQ.defaultResolution} (from "${styleQ.word}")`
     : 'Not specified';
 
   const openGaps = baseline.filter((b) => b.status === 'Missing').map((b) => b.label);
-  const answeredExtras = questions
-    .filter((q) => q.missingKey && q.selectedAnswer)
-    .map((q) => `${q.word}: ${q.selectedAnswer}`);
 
   const brief = {
     originalRequest: text,
-    scope: selectedAnswers['missing-scope']
-      ? `${selectedAnswers['missing-scope']} (confirmed in Q&A)`
-      : scopeLabel,
+    scope: scopeLabel,
     timeline: timelineValue,
     visualReferences: styleValue,
     openGaps,
-    answeredExtras,
   };
 
   const markdown = `# Project Brief
@@ -638,8 +565,8 @@ ${brief.timeline}
 
 ## 4. Visual References
 ${brief.visualReferences}
-${answeredExtras.length ? `\n## 5. Confirmed Baseline Decisions\n${answeredExtras.map((a) => `- ${a}`).join('\n')}\n` : ''}
-## ${answeredExtras.length ? '6' : '5'}. Open Gaps (${brief.openGaps.length})
+
+## 5. Open Gaps (${brief.openGaps.length})
 ${brief.openGaps.length ? brief.openGaps.map((g) => `- ${g}`).join('\n') : '- None — all 5 baseline areas confirmed.'}
 
 ---
@@ -674,4 +601,3 @@ export async function analyzeLandingWithFallback(rawText, selectedAnswers = {}, 
     return local;
   }
 }
-

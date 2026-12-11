@@ -18,19 +18,21 @@ export default function LandingPage() {
   const [selectedAnswers, setSelectedAnswers] = useState({});
   const [rawApiData, setRawApiData] = useState(null);
   const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [heroCopyHidden, setHeroCopyHidden] = useState(false);
 
   const feedbackTimerRef = useRef(null);
   const abortRef = useRef(null);
+  const debounceTimerRef = useRef(null);
 
   useEffect(() => {
     document.title = 'ClearScope — Every requirement traced to the words that started it.';
     return () => {
       clearTimeout(feedbackTimerRef.current);
+      clearTimeout(debounceTimerRef.current);
       abortRef.current?.abort();
     };
   }, []);
 
-  // Derive analysis instantaneously from either live backend payload or local deterministic rules
   const analysis = useMemo(() => {
     const clean = (text || '').trim() || DEFAULT_LANDING_MESSAGE;
     if (rawApiData && rawApiData.source === clean) {
@@ -52,20 +54,32 @@ export default function LandingPage() {
           setRawApiData(res);
         }
       } catch {
-        /* fallback remains active */
+        /* local deterministic fallback stays active */
       }
     },
     [serverHealth?.ok]
   );
 
-  const handleChangeText = useCallback((nextVal) => {
-    setText(nextVal);
-    setSelectedAnswers({});
-    setRawApiData(null);
-  }, []);
+  const handleChangeText = useCallback(
+    (nextVal) => {
+      setText(nextVal);
+      setSelectedAnswers({});
+      setRawApiData(null);
+      setHeroCopyHidden(true);
+
+      clearTimeout(debounceTimerRef.current);
+      if (serverHealth?.ok && nextVal.trim()) {
+        debounceTimerRef.current = setTimeout(() => {
+          runLiveBackendCheck(nextVal);
+        }, 450);
+      }
+    },
+    [serverHealth?.ok, runLiveBackendCheck]
+  );
 
   const handleSelectSample = useCallback(
     (sampleText) => {
+      clearTimeout(debounceTimerRef.current);
       setText(sampleText);
       setSelectedAnswers({});
       setRawApiData(null);
@@ -74,20 +88,21 @@ export default function LandingPage() {
     [runLiveBackendCheck]
   );
 
-  const handleToggleAnswer = useCallback(
-    (questionId, answerLabel) => {
-      setSelectedAnswers((prev) => {
-        const next = { ...prev };
-        if (next[questionId] === answerLabel) {
-          delete next[questionId];
-        } else {
-          next[questionId] = answerLabel;
-        }
-        return next;
-      });
-    },
-    []
-  );
+  const handleResetHeroCopy = useCallback(() => {
+    setHeroCopyHidden(false);
+  }, []);
+
+  const handleToggleAnswer = useCallback((questionId, answerLabel) => {
+    setSelectedAnswers((prev) => {
+      const next = { ...prev };
+      if (next[questionId] === answerLabel) {
+        delete next[questionId];
+      } else {
+        next[questionId] = answerLabel;
+      }
+      return next;
+    });
+  }, []);
 
   const showFeedback = useCallback((msg) => {
     setFeedbackMsg(msg);
@@ -131,6 +146,7 @@ export default function LandingPage() {
   }, [analysis.markdown, showFeedback]);
 
   const handleAnalyseTrigger = useCallback(() => {
+    setHeroCopyHidden(true);
     runLiveBackendCheck(text);
   }, [runLiveBackendCheck, text]);
 
@@ -140,6 +156,8 @@ export default function LandingPage() {
         text={text}
         analysis={analysis}
         selectedAnswers={selectedAnswers}
+        heroCopyHidden={heroCopyHidden}
+        onResetHeroCopy={handleResetHeroCopy}
         onChangeText={handleChangeText}
         onSelectSample={handleSelectSample}
         onToggleAnswer={handleToggleAnswer}
@@ -153,6 +171,8 @@ export default function LandingPage() {
         text={text}
         analysis={analysis}
         selectedAnswers={selectedAnswers}
+        heroCopyHidden={heroCopyHidden}
+        onResetHeroCopy={handleResetHeroCopy}
         onChangeText={handleChangeText}
         onSelectSample={handleSelectSample}
         onToggleAnswer={handleToggleAnswer}

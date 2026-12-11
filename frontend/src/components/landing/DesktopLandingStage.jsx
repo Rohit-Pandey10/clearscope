@@ -13,15 +13,11 @@ import { SAMPLE_CHIPS } from '../../lib/landingAnalyzer.js';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const RING_CIRCUMFERENCE = 2 * Math.PI * 26; // r=26 -> ~163.36
+const RING_CIRCUMFERENCE = 2 * Math.PI * 26;
 
 function badgeClasses(status) {
-  if (status === 'Clear') {
-    return 'bg-success-container text-on-success-container';
-  }
-  if (status === 'Vague') {
-    return 'bg-primary-container text-on-primary-container';
-  }
+  if (status === 'Clear') return 'bg-success-container text-on-success-container';
+  if (status === 'Vague') return 'bg-primary-container text-on-primary-container';
   return 'bg-error-container text-on-error-container';
 }
 
@@ -29,6 +25,8 @@ export function DesktopLandingStage({
   text,
   analysis,
   selectedAnswers,
+  heroCopyHidden,
+  onResetHeroCopy,
   onChangeText,
   onSelectSample,
   onToggleAnswer,
@@ -56,14 +54,17 @@ export function DesktopLandingStage({
 
   const masterTlRef = useRef(null);
   const dockMetricsRef = useRef({
-    hero: { x: 430, y: 310, scale: 1 },
-    lift: { x: 80, y: 240, scale: 0.6 },
-    trace: { x: 80, y: 230, scale: 0.6 },
-    questions: { x: 80, y: 230, scale: 0.6 },
-    baseline: { x: 260, y: 185, scale: 0.7 },
-    brief: { x: 110, y: 245, scale: 0.68 },
-    final: { x: 525, y: 135, scale: 0.68 },
+    hero: { x: 430, y: 470, scale: 1 },
+    trace: { x: 180, y: 310, scale: 0.6 },
+    questions: { x: 180, y: 310, scale: 0.6 },
+    baseline: { x: 517, y: 340, scale: 0.7 },
+    brief: { x: 290, y: 390, scale: 0.68 },
+    final: { x: 522, y: 252, scale: 0.68 },
   });
+
+  // Vectors for Step 2 Absorb (box -> exact word in tile) and Step 3 Form (word -> bubble)
+  const traceAbsorbVectorsRef = useRef([]);
+  const questionSpawnVectorsRef = useRef([]);
 
   const [activeStep, setActiveStep] = useState(0);
   const [isHeroEditable, setIsHeroEditable] = useState(true);
@@ -73,74 +74,131 @@ export function DesktopLandingStage({
   const pendingFocusRef = useRef(false);
   const targetPctRef = useRef(analysis.clarityPct);
   const currentTimeRef = useRef(0);
+  const maxProgressSeenRef = useRef(0);
 
   targetPctRef.current = analysis.clarityPct;
 
-  // Sync dynamic elements (word underlines, SVG connectors, trace/question cards, ring %)
-  // without ever tearing down or resetting the ScrollTrigger master timeline.
   const syncDynamicEffects = useCallback((time) => {
     const tile = tileRef.current;
     const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    const easeOutBack = (t) => {
+      const c1 = 1.4;
+      const c3 = c1 + 1;
+      return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    };
 
+    // 1. Word underlines inside the ONE traveling tile (start during Step 1->2 arrival, stay through Step 6)
     if (tile) {
       const solidLines = tile.querySelectorAll('.tile-solid-line');
       solidLines.forEach((el, idx) => {
-        const p = clamp01((time - (1.25 + idx * 0.06)) / 0.25);
+        const p = clamp01((time - (1.0 + idx * 0.05)) / 0.24);
         el.style.opacity = p.toFixed(3);
         el.style.transform = `scaleX(${p.toFixed(3)})`;
       });
 
       const wavyLines = tile.querySelectorAll('.tile-wavy-line');
       wavyLines.forEach((el, idx) => {
-        const p = clamp01((time - (1.28 + idx * 0.08)) / 0.25);
+        const p = clamp01((time - (1.02 + idx * 0.06)) / 0.24);
         el.style.opacity = p.toFixed(3);
       });
 
       const vagueLabels = tile.querySelectorAll('.tile-word[data-word-kind="vague"] .tile-word-label');
       vagueLabels.forEach((el, idx) => {
-        const p = clamp01((time - (1.28 + idx * 0.08)) / 0.22);
+        const p = clamp01((time - (1.02 + idx * 0.06)) / 0.22);
         el.style.color = p > 0.35 ? '#F07030' : '#F5F5F5';
         if (p > 0.6) el.classList.add('vague-word-pulse');
         else el.classList.remove('vague-word-pulse');
       });
     }
 
-    if (step2SvgRef.current) {
-      const paths = step2SvgRef.current.querySelectorAll('path[data-draw-path]');
-      paths.forEach((pEl, idx) => {
-        const len = pEl.getTotalLength ? pEl.getTotalLength() : 220;
-        const prog = clamp01((time - (1.42 + idx * 0.07)) / 0.32);
-        pEl.style.strokeDasharray = `${len}`;
-        pEl.style.strokeDashoffset = `${(len * (1 - prog)).toFixed(2)}`;
-      });
-    }
+    // 2. Step 2 Boxes & SVG Connectors: Draw in (1.15 -> 1.55), then Absorb into tile (1.90 -> 2.45)
+    const traceCards = Array.from(frameRefs.current[2]?.querySelectorAll('[data-trace-card]') || []);
+    const s2Paths = Array.from(step2SvgRef.current?.querySelectorAll('path[data-draw-path]') || []);
+    const boxCount = Math.max(1, traceCards.length);
+    const totalAbsorbWindow = 0.55; // Fixed total absorb duration (1.90 -> 2.45) regardless of 1..6 boxes
+    const singleDur = boxCount === 1 ? 0.45 : 0.28;
+    const staggerSpan = boxCount === 1 ? 0 : (totalAbsorbWindow - singleDur) / (boxCount - 1);
 
-    const traceCards = frameRefs.current[2]?.querySelectorAll('[data-trace-card]');
-    traceCards?.forEach((card, idx) => {
-      const prog = clamp01((time - (1.48 + idx * 0.07)) / 0.28);
-      card.style.opacity = prog.toFixed(3);
-      card.style.transform = `translate3d(${((1 - prog) * 20).toFixed(1)}px, 0, 0)`;
+    let pulseBump = 0;
+
+    traceCards.forEach((card, idx) => {
+      const appearStart = 1.06 + (idx / boxCount) * 0.18;
+      const appearProg = clamp01((time - appearStart) / 0.22);
+
+      const absorbStart = 1.9 + idx * staggerSpan;
+      const absorbProg = clamp01((time - absorbStart) / singleDur);
+
+      if (absorbProg <= 0) {
+        // Phase A: Appearing / resting on right
+        const tx = (1 - easeOutBack(appearProg)) * 22;
+        card.style.opacity = appearProg.toFixed(3);
+        card.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0) scale(${(0.92 + 0.08 * appearProg).toFixed(3)})`;
+      } else {
+        // Phase B: Shrinking & flying into exact word inside the tile along its connector
+        const vec = traceAbsorbVectorsRef.current[idx] || { dx: -260, dy: 0 };
+        const e = easeInOut(absorbProg);
+        const tx = vec.dx * e;
+        const ty = vec.dy * e;
+        const sc = 1 - 0.72 * e;
+        const op = 1 - clamp01((absorbProg - 0.55) / 0.45);
+        card.style.opacity = op.toFixed(3);
+        card.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
+
+        // Tile pulse as each box lands (0.72 -> 1.0 of absorbProg)
+        if (absorbProg > 0.7 && absorbProg < 1.0) {
+          const hit = (absorbProg - 0.7) / 0.3;
+          pulseBump = Math.max(pulseBump, Math.sin(hit * Math.PI) * 0.045);
+        }
+      }
     });
 
-    if (step3SvgRef.current) {
-      const paths = step3SvgRef.current.querySelectorAll('path[data-draw-path]');
-      paths.forEach((pEl, idx) => {
-        const len = pEl.getTotalLength ? pEl.getTotalLength() : 220;
-        const prog = clamp01((time - (2.25 + idx * 0.09)) / 0.34);
-        pEl.style.strokeDasharray = `${len}`;
-        pEl.style.strokeDashoffset = `${(len * (1 - prog)).toFixed(2)}`;
-      });
-    }
+    // Sync Step 2 SVG connectors (draw in completely before t=1.50, retract as each box is absorbed)
+    s2Paths.forEach((pEl, idx) => {
+      const len = pEl.getTotalLength ? pEl.getTotalLength() : 220;
+      const drawStart = 1.04 + (idx / boxCount) * 0.18;
+      const drawProg = clamp01((time - drawStart) / 0.22);
 
-    const qBubbles = frameRefs.current[3]?.querySelectorAll('[data-question-bubble]');
-    qBubbles?.forEach((bubble, idx) => {
-      const prog = clamp01((time - (2.28 + Math.min(idx, 5) * 0.05)) / 0.25);
-      const scale = 0.88 + 0.12 * prog;
-      const tx = (1 - prog) * -24;
-      bubble.style.opacity = prog.toFixed(3);
-      bubble.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0) scale(${scale.toFixed(3)})`;
+      const absorbStart = 1.9 + idx * staggerSpan;
+      const absorbProg = clamp01((time - absorbStart) / singleDur);
+
+      const visibleFrac = drawProg * (1 - absorbProg);
+      pEl.style.strokeDasharray = `${len}`;
+      pEl.style.strokeDashoffset = `${(len * (1 - visibleFrac)).toFixed(2)}`;
     });
 
+    // Apply subtle pulse on tile inner wrapper during absorption
+    const pulseEl = tile?.querySelector('[data-tile-pulse]');
+    if (pulseEl) {
+      pulseEl.style.transform = pulseBump > 0 ? `scale(${(1 + pulseBump).toFixed(4)})` : 'scale(1)';
+    }
+
+    // 3. Step 3 Form Phase (2.48 -> 2.95): Connector lines draw out, then question cards grow out of tile
+    const s3Paths = Array.from(step3SvgRef.current?.querySelectorAll('path[data-draw-path]') || []);
+    const qCount = Math.max(1, s3Paths.length);
+    s3Paths.forEach((pEl, idx) => {
+      const len = pEl.getTotalLength ? pEl.getTotalLength() : 220;
+      const start = 2.46 + (idx / qCount) * 0.14;
+      const prog = clamp01((time - start) / 0.24);
+      pEl.style.strokeDasharray = `${len}`;
+      pEl.style.strokeDashoffset = `${(len * (1 - prog)).toFixed(2)}`;
+    });
+
+    const qBubbles = Array.from(frameRefs.current[3]?.querySelectorAll('[data-question-bubble]') || []);
+    const bCount = Math.max(1, qBubbles.length);
+    qBubbles.forEach((bubble, idx) => {
+      const start = 2.52 + (idx / bCount) * 0.18;
+      const prog = clamp01((time - start) / 0.26);
+      const e = easeOutBack(prog);
+      const spawn = questionSpawnVectorsRef.current[idx] || { dx: -120, dy: 0 };
+      const tx = spawn.dx * (1 - e);
+      const ty = spawn.dy * (1 - e);
+      const sc = 0.38 + 0.62 * e;
+      bubble.style.opacity = clamp01(prog * 1.4).toFixed(3);
+      bubble.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
+    });
+
+    // 4. Step 4 Baseline Progress Ring (3.38 -> 3.83)
     const ringProg = clamp01((time - 3.38) / 0.45);
     const targetPct = targetPctRef.current;
     const curPct = Math.round(ringProg * targetPct);
@@ -154,7 +212,6 @@ export function DesktopLandingStage({
     }
   }, []);
 
-  // Detect prefers-reduced-motion reactively
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -164,7 +221,6 @@ export function DesktopLandingStage({
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
 
-  // Focus textarea when returning to Hero via CTA or Try ClearScope
   useEffect(() => {
     if (isHeroEditable && pendingFocusRef.current) {
       pendingFocusRef.current = false;
@@ -176,14 +232,15 @@ export function DesktopLandingStage({
 
   const scrollToStepTime = useCallback(
     (targetTime, focusHero = false) => {
-      if (focusHero) pendingFocusRef.current = true;
+      if (focusHero) {
+        pendingFocusRef.current = true;
+        onResetHeroCopy?.();
+      }
       if (reducedMotion) {
         const idx = Math.round(targetTime);
         const id = idx === 0 ? 'hero' : idx >= 6 ? 'final-cta' : `step-${idx}`;
         document.getElementById(id)?.scrollIntoView({ behavior: 'auto' });
-        if (focusHero) {
-          setTimeout(() => textareaRef.current?.focus(), 60);
-        }
+        if (focusHero) setTimeout(() => textareaRef.current?.focus(), 60);
         return;
       }
       const st = masterTlRef.current?.scrollTrigger;
@@ -195,12 +252,12 @@ export function DesktopLandingStage({
         st.start + (targetTime / TOTAL_TIMELINE_UNITS) * (st.end - st.start);
       window.scrollTo({ top: targetY, behavior: 'smooth' });
     },
-    [reducedMotion]
+    [reducedMotion, onResetHeroCopy]
   );
 
   const handleAnalyseClick = useCallback(() => {
     onAnalyseTrigger?.();
-    scrollToStepTime(0.85, false);
+    scrollToStepTime(1.55, false);
   }, [onAnalyseTrigger, scrollToStepTime]);
 
   const handleReturnToHero = useCallback(
@@ -211,7 +268,7 @@ export function DesktopLandingStage({
     [scrollToStepTime]
   );
 
-  // Measure dock placeholder rects relative to the pinned stage (pinTop = 64px)
+  // Measure dock rects relative to pinned stage (pinTop = 64px)
   const measureDocks = useCallback(() => {
     const stageEl = stageRef.current;
     const tileEl = tileRef.current;
@@ -220,16 +277,15 @@ export function DesktopLandingStage({
     const stageRect = stageEl.getBoundingClientRect();
     const pinTop = 64;
     const baseWidth = TILE_BASE_WIDTH;
-    const tileHeight = tileEl.offsetHeight || 132;
+    const tileHeight = tileEl.offsetHeight || 124;
 
     const next = {};
-    const keys = ['hero', 'lift', 'trace', 'questions', 'baseline', 'brief', 'final'];
+    const keys = ['hero', 'trace', 'questions', 'baseline', 'brief', 'final'];
     for (const key of keys) {
       const dockEl = dockRefs.current[key];
       if (!dockEl) continue;
       const r = dockEl.getBoundingClientRect();
       const scale = Math.max(0.45, Math.min(1.1, (r.width || baseWidth) / baseWidth));
-      // Keep placeholder height proportional so adjacent cards never collide
       dockEl.style.height = `${Math.round(tileHeight * scale)}px`;
       const updatedR = dockEl.getBoundingClientRect();
       next[key] = {
@@ -243,7 +299,7 @@ export function DesktopLandingStage({
     }
   }, [reducedMotion]);
 
-  // Compute SVG connector Bezier paths from vague words in TravelingTile to right-side cards
+  // Compute SVG connector Bezier paths & absorb/spawn vectors from live word spans in tile
   const measureConnectors = useCallback(() => {
     const tileEl = tileRef.current;
     const quoteEl = tileEl?.querySelector('[data-tile-quote-text]');
@@ -251,68 +307,86 @@ export function DesktopLandingStage({
 
     const tileRect = tileEl.getBoundingClientRect();
     const currentTransform = gsap.getProperty(tileEl, 'scale');
-    const currentScale = typeof currentTransform === 'number' && currentTransform > 0 ? currentTransform : 1;
+    const currentScale =
+      typeof currentTransform === 'number' && currentTransform > 0 ? currentTransform : 1;
 
-    // Collect relative unscaled position of every vague/clear word inside tileEl
-    const wordOffsets = {};
-    const vagueEls = quoteEl.querySelectorAll('[data-vague-id]');
-    vagueEls.forEach((el) => {
-      const id = el.getAttribute('data-vague-id');
-      if (!id || wordOffsets[id]) return;
+    // Collect unscaled coordinates for every spanId inside tileEl
+    const spanOffsets = {};
+    const spanEls = quoteEl.querySelectorAll('[data-span-id]');
+    spanEls.forEach((el) => {
+      const id = el.getAttribute('data-span-id');
+      if (!id || spanOffsets[id]) return;
       const r = el.getBoundingClientRect();
-      wordOffsets[id] = {
+      spanOffsets[id] = {
         relRight: (r.right - tileRect.left) / currentScale,
+        relCenterX: (r.left + r.width / 2 - tileRect.left) / currentScale,
         relCenterY: (r.top + r.height / 2 - tileRect.top) / currentScale,
       };
     });
 
-    const clearEl = quoteEl.querySelector('[data-word-kind="clear"]');
-    let clearOffset = null;
-    if (clearEl) {
-      const r = clearEl.getBoundingClientRect();
-      clearOffset = {
-        relRight: (r.right - tileRect.left) / currentScale,
-        relCenterY: (r.top + r.height / 2 - tileRect.top) / currentScale,
-      };
-    }
-
-    // Step 2 paths
+    // Step 2 paths + absorb vectors (read resting layout cleanly without transform drift)
     const s2Canvas = step2CanvasRef.current;
     const s2Dock = dockRefs.current.trace;
     if (s2Canvas && s2Dock) {
       const cRect = s2Canvas.getBoundingClientRect();
       const dRect = s2Dock.getBoundingClientRect();
       const dScale = (dRect.width || TILE_BASE_WIDTH * 0.6) / TILE_BASE_WIDTH;
-      const cards = s2Canvas.querySelectorAll('[data-trace-card]');
+      const cards = Array.from(s2Canvas.querySelectorAll('[data-trace-card]'));
+
+      // Temporarily read resting layout rect before computing absorb vector
+      const prevTransforms = cards.map((c) => c.style.transform);
+      cards.forEach((c) => {
+        c.style.transform = 'none';
+      });
+
       const paths = [];
+      const vectors = [];
       cards.forEach((card, idx) => {
-        const vagueId = card.getAttribute('data-vague-target');
+        const spanId = card.getAttribute('data-span-target');
+        const isVague = Boolean(card.getAttribute('data-vague-target'));
         const cardRect = card.getBoundingClientRect();
         const x2 = cardRect.left - cRect.left;
         const y2 = cardRect.top + cardRect.height / 2 - cRect.top;
+        const cardCenterX = cardRect.left + cardRect.width / 2 - cRect.left;
+        const cardCenterY = y2;
 
-        const src = vagueId ? wordOffsets[vagueId] : clearOffset;
+        const src = spanId ? spanOffsets[spanId] : null;
         const x1 = src
           ? dRect.left - cRect.left + src.relRight * dScale + 4
           : dRect.right - cRect.left;
         const y1 = src
           ? dRect.top - cRect.top + src.relCenterY * dScale
           : dRect.top + dRect.height / 2 - cRect.top;
+        const wordTargetX = src
+          ? dRect.left - cRect.left + src.relCenterX * dScale
+          : x1;
+
         const mx = x1 + (x2 - x1) * 0.5;
         paths.push({
           id: `s2-${idx}`,
           d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${mx.toFixed(1)} ${y1.toFixed(1)}, ${mx.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`,
-          isVague: Boolean(vagueId),
+          isVague,
+        });
+        vectors.push({
+          dx: wordTargetX - cardCenterX,
+          dy: y1 - cardCenterY,
         });
       });
+
+      cards.forEach((c, i) => {
+        c.style.transform = prevTransforms[i];
+      });
+
+      traceAbsorbVectorsRef.current = vectors;
       setStep2Paths((prev) =>
-        prev.length === paths.length && prev.every((p, i) => p.d === paths[i].d && p.isVague === paths[i].isVague)
+        prev.length === paths.length &&
+        prev.every((p, i) => p.d === paths[i].d && p.isVague === paths[i].isVague)
           ? prev
           : paths
       );
     }
 
-    // Step 3 paths (only connect bubbles linked to a vague word in the tile)
+    // Step 3 paths + spawn vectors
     const s3Canvas = step3CanvasRef.current;
     const s3Dock = dockRefs.current.questions;
     if (s3Canvas && s3Dock) {
@@ -320,16 +394,24 @@ export function DesktopLandingStage({
       const dRect = s3Dock.getBoundingClientRect();
       const dScale = (dRect.width || TILE_BASE_WIDTH * 0.6) / TILE_BASE_WIDTH;
       const bubbles = Array.from(s3Canvas.querySelectorAll('[data-question-bubble]')).filter((el) =>
-        Boolean(el.getAttribute('data-vague-target'))
+        Boolean(el.getAttribute('data-span-target'))
       );
+
+      const prevTransforms = bubbles.map((b) => b.style.transform);
+      bubbles.forEach((b) => {
+        b.style.transform = 'none';
+      });
+
       const paths = [];
+      const spawns = [];
       bubbles.forEach((bubble, idx) => {
-        const vagueId = bubble.getAttribute('data-vague-target');
+        const spanId = bubble.getAttribute('data-span-target');
         const bRect = bubble.getBoundingClientRect();
         const x2 = bRect.left - cRect.left;
         const y2 = bRect.top + Math.min(34, bRect.height / 2) - cRect.top;
+        const bubbleCenterX = bRect.left + bRect.width * 0.25 - cRect.left;
 
-        const src = wordOffsets[vagueId];
+        const src = spanId ? spanOffsets[spanId] : null;
         const x1 = src
           ? dRect.left - cRect.left + src.relRight * dScale + 4
           : dRect.right - cRect.left;
@@ -341,19 +423,31 @@ export function DesktopLandingStage({
           id: `s3-${idx}`,
           d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${mx.toFixed(1)} ${y1.toFixed(1)}, ${mx.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`,
         });
+        spawns.push({
+          dx: x1 - bubbleCenterX,
+          dy: y1 - y2,
+        });
       });
+
+      bubbles.forEach((b, i) => {
+        b.style.transform = prevTransforms[i];
+      });
+
+      questionSpawnVectorsRef.current = spawns;
       setStep3Paths((prev) =>
         prev.length === paths.length && prev.every((p, i) => p.d === paths[i].d) ? prev : paths
       );
     }
   }, []);
 
-  // Recompute docks only when tile text/mode changes (never on chip selection)
+  // Recompute docks on text/mode change, then refresh ScrollTrigger so paths & coordinates stay accurate
   useLayoutEffect(() => {
     measureDocks();
+    if (!reducedMotion && masterTlRef.current?.scrollTrigger) {
+      ScrollTrigger.refresh();
+    }
   }, [text, isHeroEditable, reducedMotion, measureDocks]);
 
-  // Recompute connector geometry and re-sync dynamic visual progress without reverting ScrollTrigger
   useLayoutEffect(() => {
     measureConnectors();
     if (!reducedMotion) {
@@ -373,7 +467,6 @@ export function DesktopLandingStage({
       const tile = tileRef.current;
       if (!stageWrap || !stage || !tile) return;
 
-      // Ensure dock coordinates are measured BEFORE ScrollTrigger invalidates functional tween values
       const onRefreshInit = () => {
         measureDocks();
       };
@@ -382,7 +475,6 @@ export function DesktopLandingStage({
       measureDocks();
       measureConnectors();
 
-      // Position ambient glow at hero tile center on initial mount
       if (glowRef.current) {
         const h = dockMetricsRef.current.hero;
         const centerX = h.x + (TILE_BASE_WIDTH * h.scale) / 2 - 360;
@@ -390,7 +482,6 @@ export function DesktopLandingStage({
         glowRef.current.style.transform = `translate3d(${centerX.toFixed(1)}px, ${centerY.toFixed(1)}px, 0)`;
       }
 
-      // Set initial tile & frame states
       gsap.set(tile, {
         x: () => dockMetricsRef.current.hero.x,
         y: () => dockMetricsRef.current.hero.y,
@@ -399,17 +490,10 @@ export function DesktopLandingStage({
 
       const frames = frameRefs.current;
       gsap.set(frames[0], { autoAlpha: 1, y: 0 });
-      for (let i = 1; i <= 6; i++) {
+      [2, 3, 4, 5, 6].forEach((i) => {
         if (frames[i]) gsap.set(frames[i], { autoAlpha: 0 });
-      }
+      });
 
-      const step1Trail = frameRefs.current[1]?.querySelectorAll('path[data-draw-path]');
-      if (step1Trail) {
-        step1Trail.forEach((p) => {
-          const len = p.getTotalLength ? p.getTotalLength() : 260;
-          gsap.set(p, { strokeDasharray: len, strokeDashoffset: len });
-        });
-      }
       const step4FanPaths = frameRefs.current[4]?.querySelectorAll('path[data-draw-path]');
       if (step4FanPaths) {
         step4FanPaths.forEach((p) => {
@@ -438,30 +522,33 @@ export function DesktopLandingStage({
             const time = p * TOTAL_TIMELINE_UNITS;
             currentTimeRef.current = time;
 
-            // Update hero editability right near scroll 0
+            if (p > 0.08) maxProgressSeenRef.current = p;
+            // Scrolling back to the top restores the Hero headline & chips after scrolling down
+            if (p <= 0.015 && maxProgressSeenRef.current > 0.08) {
+              maxProgressSeenRef.current = 0;
+              onResetHeroCopy?.();
+            }
+
             setIsHeroEditable((prev) => {
               const next = p <= 0.025;
               return prev === next ? prev : next;
             });
 
-            // Sync active step dot for right-edge rail
+            // Sync right-edge step rail (00 HERO -> 01 LIFT OFF -> 02 TRACE -> 03 QUESTIONS -> 04 BASELINE -> 05 BRIEF)
             let step = 0;
-            if (time >= 4.5) step = 5;
-            else if (time >= 3.5) step = 4;
-            else if (time >= 2.5) step = 3;
-            else if (time >= 1.5) step = 2;
-            else if (time >= 0.5) step = 1;
+            if (time >= 4.45) step = 5;
+            else if (time >= 3.45) step = 4;
+            else if (time >= 2.42) step = 3;
+            else if (time >= 1.1) step = 2;
+            else if (time >= 0.28) step = 1;
             setActiveStep((prev) => (prev === step ? prev : step));
 
-            // Update dynamic word underlines, SVG connectors, cards, and baseline ring
             syncDynamicEffects(time);
 
-            // Parallax dot grid offset
             if (gridRef.current) {
               gridRef.current.style.setProperty('--grid-offset', `${-(p * 320).toFixed(1)}px`);
             }
 
-            // Ambient orange glow smoothly follows the traveling tile's center
             if (glowRef.current) {
               const curX = Number(gsap.getProperty(tile, 'x')) || 0;
               const curY = Number(gsap.getProperty(tile, 'y')) || 0;
@@ -477,50 +564,15 @@ export function DesktopLandingStage({
       masterTlRef.current = tl;
 
       // ---------------------------------------------------------
-      // STEP 0 -> STEP 1: LIFT OFF (t: 0.0 -> 1.0)
+      // STEP 0 -> STEP 2: DIAGONAL LIFT OFF WHILE COMPRESSING (t: 0.0 -> 1.3)
       // ---------------------------------------------------------
       const heroCopy = frames[0]?.querySelectorAll('[data-hero-fade]');
       if (heroCopy?.length) {
-        tl.to(heroCopy, { opacity: 0, y: -28, ease: 'power2.inOut', duration: 0.35 }, 0.02);
+        tl.to(heroCopy, { opacity: 0, y: -80, ease: 'power2.out', duration: 0.45 }, 0.02);
       }
-      tl.to(frames[0], { autoAlpha: 0, duration: 0.2 }, 0.28);
-      tl.to(frames[1], { autoAlpha: 1, duration: 0.25 }, 0.25);
+      tl.to(frames[0], { autoAlpha: 0, duration: 0.25 }, 0.35);
 
-      // Single tile lifts off from Hero -> top-left Lift dock (60% scale) with back.out dock settle
-      tl.to(
-        tile,
-        {
-          x: () => dockMetricsRef.current.lift.x,
-          y: () => dockMetricsRef.current.lift.y,
-          scale: () => dockMetricsRef.current.lift.scale,
-          ease: 'power3.inOut',
-          duration: 0.5,
-        },
-        0.04
-      );
-      tl.to(
-        tile,
-        {
-          scale: () => dockMetricsRef.current.lift.scale,
-          ease: 'back.out(1.4)',
-          duration: 0.16,
-        },
-        0.54
-      );
-
-      if (step1Trail?.length) {
-        tl.to(step1Trail, { strokeDashoffset: 0, stagger: 0.08, duration: 0.35, ease: 'power2.out' }, 0.42);
-      }
-      const s1Origin = frames[1]?.querySelector('[data-lift-origin]');
-      if (s1Origin) {
-        tl.fromTo(s1Origin, { opacity: 0, scale: 0.92 }, { opacity: 1, scale: 1, duration: 0.3 }, 0.42);
-      }
-
-      // ---------------------------------------------------------
-      // STEP 1 -> STEP 2: TRACE THE WORDS (t: 1.0 -> 2.0)
-      // ---------------------------------------------------------
-      tl.to(frames[1], { autoAlpha: 0, duration: 0.22 }, 1.0);
-      tl.to(frames[2], { autoAlpha: 1, duration: 0.25 }, 1.08);
+      // Continuous diagonal move up-left while scaling down directly into Step 2 dock
       tl.to(
         tile,
         {
@@ -528,16 +580,33 @@ export function DesktopLandingStage({
           y: () => dockMetricsRef.current.trace.y,
           scale: () => dockMetricsRef.current.trace.scale,
           ease: 'power3.inOut',
-          duration: 0.32,
+          duration: 0.85,
         },
-        1.0
+        0.04
+      );
+      tl.to(
+        tile,
+        {
+          scale: () => dockMetricsRef.current.trace.scale,
+          ease: 'back.out(1.25)',
+          duration: 0.16,
+        },
+        0.89
+      );
+
+      // Step 2 container expands gently behind the arriving tile
+      tl.fromTo(
+        frames[2],
+        { autoAlpha: 0, scale: 0.95 },
+        { autoAlpha: 1, scale: 1, duration: 0.48, ease: 'power3.out' },
+        0.62
       );
 
       // ---------------------------------------------------------
-      // STEP 2 -> STEP 3: QUESTIONS ON THE TILE (t: 2.0 -> 3.0)
+      // STEP 2 -> STEP 3: ABSORB (1.90->2.45) THEN QUESTIONS FORM (2.45->3.0)
       // ---------------------------------------------------------
-      tl.to(frames[2], { autoAlpha: 0, duration: 0.22 }, 2.0);
-      tl.to(frames[3], { autoAlpha: 1, duration: 0.25 }, 2.08);
+      tl.to(frames[2], { autoAlpha: 0, duration: 0.18 }, 2.4);
+      tl.to(frames[3], { autoAlpha: 1, duration: 0.22 }, 2.44);
       tl.to(
         tile,
         {
@@ -545,16 +614,16 @@ export function DesktopLandingStage({
           y: () => dockMetricsRef.current.questions.y,
           scale: () => dockMetricsRef.current.questions.scale,
           ease: 'power3.inOut',
-          duration: 0.3,
+          duration: 0.25,
         },
-        2.0
+        2.42
       );
 
       // ---------------------------------------------------------
-      // STEP 3 -> STEP 4: BASELINE CHECK (t: 3.0 -> 4.0)
+      // STEP 3 -> STEP 4: BASELINE CHECK (t: 3.05 -> 4.0)
       // ---------------------------------------------------------
-      tl.to(frames[3], { autoAlpha: 0, duration: 0.22 }, 3.0);
-      tl.to(frames[4], { autoAlpha: 1, duration: 0.25 }, 3.08);
+      tl.to(frames[3], { autoAlpha: 0, duration: 0.22 }, 3.05);
+      tl.to(frames[4], { autoAlpha: 1, duration: 0.25 }, 3.12);
       tl.to(
         tile,
         {
@@ -564,14 +633,14 @@ export function DesktopLandingStage({
           ease: 'power3.inOut',
           duration: 0.36,
         },
-        3.0
+        3.05
       );
 
       if (step4FanPaths?.length) {
         tl.to(
           step4FanPaths,
           { strokeDashoffset: 0, stagger: 0.04, duration: 0.28, ease: 'power2.out' },
-          3.26
+          3.28
         );
       }
       const statusCards = frames[4]?.querySelectorAll('[data-baseline-card]');
@@ -645,10 +714,8 @@ export function DesktopLandingStage({
           5.25
         );
       }
-      // Subtle anchor tween to ensure timeline reaches exact duration 6.0
       tl.to({}, { duration: 0.3 }, 5.7);
 
-      // Re-refresh once fonts settle
       if (document.fonts?.ready) {
         document.fonts.ready.then(() => {
           ScrollTrigger.refresh();
@@ -662,10 +729,12 @@ export function DesktopLandingStage({
     });
 
     return () => mm.revert();
-  }, [reducedMotion, measureDocks, measureConnectors, syncDynamicEffects]);
+  }, [reducedMotion, measureDocks, measureConnectors, syncDynamicEffects, onResetHeroCopy]);
 
   const targetDashOffset =
     RING_CIRCUMFERENCE - (analysis.clarityPct / 100) * RING_CIRCUMFERENCE;
+
+  const vagueQuestions = analysis.questions.filter((q) => Boolean(q.vagueId));
 
   return (
     <div className="hidden md:block">
@@ -698,10 +767,10 @@ export function DesktopLandingStage({
           </div>
           <nav aria-label="Primary" className="flex items-center gap-gutter-lg">
             <a
-              href="#step-1"
+              href="#step-2"
               onClick={(e) => {
                 e.preventDefault();
-                scrollToStepTime(0.85, false);
+                scrollToStepTime(1.55, false);
               }}
               className="font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-150"
             >
@@ -743,7 +812,7 @@ export function DesktopLandingStage({
           const isActive = activeStep === item.step;
           return (
             <a
-              key={item.id}
+              key={item.id + item.step}
               href={`#${item.id}`}
               data-step-link={item.step}
               aria-current={isActive ? 'step' : undefined}
@@ -816,16 +885,28 @@ export function DesktopLandingStage({
                 : 'absolute inset-0 flex flex-col items-center justify-center text-center'
             }
           >
-            <div data-hero-fade className="max-w-3xl mx-auto mb-7">
-              <span className="font-fragment text-mono-xs uppercase tracking-widest text-primary inline-block mb-4">
-                Scroll-Driven Requirement Tracer
-              </span>
-              <h1 className="font-headline text-[54px] lg:text-display-lg leading-[1.06] tracking-[-2.2px] font-bold text-on-surface text-balance mb-4">
-                Turn vague requests into <span className="text-primary">clear</span> decisions.
-              </h1>
-              <p className="text-body-lg text-on-surface-variant max-w-2xl mx-auto text-pretty">
-                Type any client message below. Watch one single tile detach, trace every ambiguous word, and assemble a structured brief.
-              </p>
+            <div
+              data-hero-fade
+              className="max-w-3xl mx-auto mb-7"
+            >
+              <div
+                style={{
+                  transform: heroCopyHidden ? 'translateY(-80px)' : 'translateY(0px)',
+                  opacity: heroCopyHidden ? 0 : 1,
+                  transition: 'transform 500ms ease-out, opacity 500ms ease-out',
+                  pointerEvents: heroCopyHidden ? 'none' : 'auto',
+                }}
+              >
+                <span className="font-fragment text-mono-xs uppercase tracking-widest text-primary inline-block mb-4">
+                  Scroll-Driven Requirement Tracer
+                </span>
+                <h1 className="font-headline text-[54px] lg:text-display-lg leading-[1.06] tracking-[-2.2px] font-bold text-on-surface text-balance mb-4">
+                  Turn vague requests into <span className="text-primary">clear</span> decisions.
+                </h1>
+                <p className="text-body-lg text-on-surface-variant max-w-2xl mx-auto text-pretty">
+                  Type any client message below. Watch one single tile detach, trace every ambiguous word, and assemble a structured brief.
+                </p>
+              </div>
             </div>
 
             {reducedMotion ? (
@@ -848,134 +929,38 @@ export function DesktopLandingStage({
                   dockRefs.current.hero = el;
                 }}
                 aria-hidden="true"
-                className="w-[580px] max-w-full mx-auto mb-6 min-h-[126px] pointer-events-none"
+                className="w-[580px] max-w-full mx-auto mb-6 min-h-[124px] pointer-events-none"
               />
             )}
 
             <div data-hero-fade className="flex flex-wrap items-center justify-center gap-gutter-sm">
-              <span className="font-fragment text-mono-xs text-on-surface-variant mr-1">
-                Try sample:
-              </span>
-              {SAMPLE_CHIPS.map((chip) => (
-                <button
-                  key={chip.label}
-                  type="button"
-                  data-sample={chip.sample}
-                  onClick={() => {
-                    onSelectSample(chip.sample);
-                    textareaRef.current?.focus();
-                  }}
-                  className="sample-chip inline-flex items-center gap-1 px-4 py-1.5 rounded-full bg-surface-container border border-outline text-on-surface-variant font-label text-label-md transition-colors duration-150 hover:border-primary hover:text-on-surface"
-                >
-                  <span>{chip.label}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* =========================================================
-               FRAME 1: SCROLL STEP 1 — "The tile lifts off"
-               ========================================================= */}
-          <section
-            id="step-1"
-            data-step="1"
-            ref={(el) => {
-              frameRefs.current[1] = el;
-            }}
-            className={
-              reducedMotion
-                ? 'py-10 border-b border-outline-variant'
-                : 'absolute inset-0 flex items-center'
-            }
-          >
-            <div className="w-full grid grid-cols-12 gap-gutter-xl items-start">
-              <div className="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-7 relative min-h-[410px] overflow-hidden">
-                <div className="flex items-center justify-between mb-6">
-                  <span className="font-fragment text-mono-xs text-primary">SCROLL STEP 01</span>
-                  <h2 className="font-headline text-headline-md text-on-surface">
-                    The tile lifts off
-                  </h2>
-                </div>
-
-                <div className="text-center py-5 opacity-20 blur-[1px] select-none" aria-hidden="true">
-                  <p className="font-headline text-headline-lg text-on-surface">
-                    Turn vague requests into clear decisions.
-                  </p>
-                </div>
-
-                <svg className="w-full h-24 pointer-events-none" viewBox="0 0 600 100" fill="none" aria-hidden="true">
-                  <path
-                    data-draw-path
-                    d="M 340 86 C 250 86, 195 45, 145 20"
-                    stroke="#F07030"
-                    strokeWidth="1.5"
-                    strokeDasharray="5 5"
-                  />
-                  <polygon points="139,16 150,15 146,25" fill="#F07030" />
-                  <line x1="80" y1="32" x2="80" y2="96" stroke="#F07030" strokeWidth="1.5" strokeDasharray="3 4" opacity="0.55" />
-                  <line x1="200" y1="32" x2="200" y2="96" stroke="#F07030" strokeWidth="1.5" strokeDasharray="3 4" opacity="0.35" />
-                </svg>
-
-                <div className="flex items-start justify-between gap-gutter-lg -mt-14">
-                  {reducedMotion ? (
-                    <div className="w-[348px] max-w-full">
-                      <TravelingTile
-                        text={text}
-                        tokens={analysis.tokens}
-                        isHeroEditable={false}
-                        activeStep={1}
-                        isStaticFallback
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      data-tile-dock="lift"
-                      ref={(el) => {
-                        dockRefs.current.lift = el;
-                      }}
-                      aria-hidden="true"
-                      className="w-[348px] shrink-0 min-h-[82px] pointer-events-none"
-                    />
-                  )}
-
-                  <div
-                    data-lift-origin
-                    className="border border-dashed border-outline bg-surface/80 rounded-tile p-4 w-[230px] hidden sm:block"
+              <div
+                style={{
+                  transform: heroCopyHidden ? 'translateY(-80px)' : 'translateY(0px)',
+                  opacity: heroCopyHidden ? 0 : 1,
+                  transition: 'transform 500ms ease-out, opacity 500ms ease-out',
+                  pointerEvents: heroCopyHidden ? 'none' : 'auto',
+                }}
+                className="flex flex-wrap items-center justify-center gap-gutter-sm"
+              >
+                <span className="font-fragment text-mono-xs text-on-surface-variant mr-1">
+                  Try sample:
+                </span>
+                {SAMPLE_CHIPS.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    data-sample={chip.sample}
+                    onClick={() => {
+                      onSelectSample(chip.sample);
+                      textareaRef.current?.focus();
+                    }}
+                    className="sample-chip inline-flex items-center gap-1 px-4 py-1.5 rounded-full bg-surface-container border border-outline text-on-surface-variant font-label text-label-md transition-colors duration-150 hover:border-primary hover:text-on-surface"
                   >
-                    <span className="font-fragment text-mono-xs text-on-surface-variant">
-                      ORIGIN · HERO CENTER
-                    </span>
-                  </div>
-                </div>
+                    <span>{chip.label}</span>
+                  </button>
+                ))}
               </div>
-
-              <aside className="col-span-12 lg:col-span-4 bg-surface-container border border-outline rounded-lg p-6">
-                <div className="flex items-center gap-2 mb-4 pb-3 border-b border-outline">
-                  <span className="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">
-                    animation
-                  </span>
-                  <span className="font-fragment text-mono-sm text-on-surface">
-                    MOTION SPEC · STEP 01
-                  </span>
-                </div>
-                <p className="text-body-md text-on-surface-variant mb-6">
-                  Pressing Analyse or scrolling detaches the Prompt Tile from the hero, scaling it to 60% and docking it top-left with a subtle overshoot.
-                </p>
-                <dl className="space-y-2 font-fragment text-mono-xs">
-                  <div className="flex justify-between py-1 border-b border-outline-variant">
-                    <dt className="text-on-surface-variant">DURATION</dt>
-                    <dd className="text-on-surface">650ms (scrubbed)</dd>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-outline-variant">
-                    <dt className="text-on-surface-variant">EASING</dt>
-                    <dd className="text-primary">cubic-bezier(0.22, 1.12, 0.36, 1)</dd>
-                  </div>
-                  <div className="flex justify-between py-1">
-                    <dt className="text-on-surface-variant">TRIGGER</dt>
-                    <dd className="text-on-surface">hero-bottom / Analyse click</dd>
-                  </div>
-                </dl>
-              </aside>
             </div>
           </section>
 
@@ -994,19 +979,18 @@ export function DesktopLandingStage({
                 : 'absolute inset-0 flex items-center'
             }
           >
-            <div className="w-full grid grid-cols-12 gap-gutter-xl items-start">
+            <div className="w-full max-w-4xl mx-auto xl:pr-12">
               <div
                 ref={step2CanvasRef}
-                className="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-7 relative min-h-[380px]"
+                className="bg-surface-container/40 border border-outline rounded-tile p-8 relative min-h-[400px]"
               >
-                <div className="flex items-center justify-between mb-7">
-                  <span className="font-fragment text-mono-xs text-primary">SCROLL STEP 02</span>
+                <div className="flex items-center justify-end mb-7">
                   <h2 className="font-headline text-headline-md text-on-surface">
                     Tracing the words
                   </h2>
                 </div>
 
-                {/* Dynamic SVG connectors from vague words inside tile -> right cards */}
+                {/* Dynamic SVG connectors from each word inside tile -> right boxes */}
                 <svg
                   ref={step2SvgRef}
                   className="pointer-events-none absolute inset-0 w-full h-full z-20"
@@ -1019,15 +1003,15 @@ export function DesktopLandingStage({
                       d={p.d}
                       fill="none"
                       stroke={p.isVague ? '#F07030' : '#F5F5F5'}
-                      strokeWidth={p.isVague ? '1.6' : '1'}
+                      strokeWidth={p.isVague ? '1.6' : '1.1'}
                       strokeDasharray={p.isVague ? undefined : '4 4'}
-                      opacity={p.isVague ? '0.95' : '0.4'}
+                      opacity={p.isVague ? '0.95' : '0.45'}
                     />
                   ))}
                 </svg>
 
-                <div className="grid grid-cols-12 gap-6 items-center relative z-10">
-                  <div className="col-span-12 md:col-span-6">
+                <div className="grid grid-cols-12 gap-8 items-start relative z-10">
+                  <div className="col-span-12 md:col-span-5 pt-2">
                     {reducedMotion ? (
                       <div className="w-[348px] max-w-full">
                         <TravelingTile
@@ -1050,18 +1034,19 @@ export function DesktopLandingStage({
                     )}
                   </div>
 
-                  <div className="col-span-12 md:col-span-6 space-y-2.5 pl-4">
+                  <div className="col-span-12 md:col-span-7 flex flex-col justify-center gap-2.5 pl-6 min-h-[240px]">
                     {analysis.classifications.map((c) => (
                       <div
                         key={c.id}
                         data-trace-card={c.id}
+                        data-span-target={c.spanId || ''}
                         data-vague-target={c.vagueId || ''}
                         className={`bg-surface-container border ${
                           c.kind === 'vague' ? 'border-primary/50' : 'border-outline'
-                        } rounded-md p-2.5 flex items-center justify-between gap-2`}
+                        } rounded-md p-3 flex items-center justify-between gap-3`}
                       >
                         <span
-                          className={`font-crimson-italic text-quote-md ${
+                          className={`font-crimson-italic text-quote-md truncate ${
                             c.kind === 'vague' ? 'text-primary' : 'text-on-surface'
                           }`}
                         >
@@ -1079,34 +1064,6 @@ export function DesktopLandingStage({
                   </div>
                 </div>
               </div>
-
-              <aside className="col-span-12 lg:col-span-4 bg-surface-container border border-outline rounded-lg p-6">
-                <div className="flex items-center gap-2 mb-4 pb-3 border-b border-outline">
-                  <span className="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">
-                    draw
-                  </span>
-                  <span className="font-fragment text-mono-sm text-on-surface">
-                    MOTION SPEC · STEP 02
-                  </span>
-                </div>
-                <p className="text-body-md text-on-surface-variant mb-6">
-                  Words underline sequentially left-to-right. Clear terms lock in solid white; vague terms pulse with wavy orange underlines and draw SVG paths right.
-                </p>
-                <dl className="space-y-2 font-fragment text-mono-xs">
-                  <div className="flex justify-between py-1 border-b border-outline-variant">
-                    <dt className="text-on-surface-variant">DURATION</dt>
-                    <dd className="text-on-surface">400ms / word (80ms stagger)</dd>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-outline-variant">
-                    <dt className="text-on-surface-variant">EASING</dt>
-                    <dd className="text-primary">cubic-bezier(0.16, 1, 0.3, 1)</dd>
-                  </div>
-                  <div className="flex justify-between py-1">
-                    <dt className="text-on-surface-variant">TRIGGER</dt>
-                    <dd className="text-on-surface">step-2 enter (0% → 65%)</dd>
-                  </div>
-                </dl>
-              </aside>
             </div>
           </section>
 
@@ -1125,19 +1082,18 @@ export function DesktopLandingStage({
                 : 'absolute inset-0 flex items-center'
             }
           >
-            <div className="w-full grid grid-cols-12 gap-gutter-xl items-start">
+            <div className="w-full max-w-4xl mx-auto xl:pr-12">
               <div
                 ref={step3CanvasRef}
-                className="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-6 relative min-h-[410px]"
+                className="bg-surface-container/40 border border-outline rounded-tile p-8 relative min-h-[400px]"
               >
-                <div className="flex items-center justify-between mb-4">
-                  <span className="font-fragment text-mono-xs text-primary">SCROLL STEP 03</span>
+                <div className="flex items-center justify-end mb-7">
                   <h2 className="font-headline text-headline-md text-on-surface">
                     Questions on the tile
                   </h2>
                 </div>
 
-                {/* Dynamic SVG connectors from vague words -> question bubbles */}
+                {/* Dynamic SVG connectors from vague words -> question cards */}
                 <svg
                   ref={step3SvgRef}
                   className="pointer-events-none absolute inset-0 w-full h-full z-20"
@@ -1155,8 +1111,8 @@ export function DesktopLandingStage({
                   ))}
                 </svg>
 
-                <div className="grid grid-cols-12 gap-6 items-start relative z-10">
-                  <div className="col-span-12 md:col-span-6 pt-2">
+                <div className="grid grid-cols-12 gap-8 items-start relative z-10">
+                  <div className="col-span-12 md:col-span-5 pt-2">
                     {reducedMotion ? (
                       <div className="w-[348px] max-w-full">
                         <TravelingTile
@@ -1179,16 +1135,15 @@ export function DesktopLandingStage({
                     )}
                   </div>
 
-                  <div className="col-span-12 md:col-span-6 space-y-2.5 pl-4">
-                    {analysis.questions
-                      .filter((q) => Boolean(q.vagueId))
-                      .slice(0, 3)
-                      .map((q, idx) => (
+                  <div className="col-span-12 md:col-span-7 space-y-3 pl-6">
+                    {vagueQuestions.length > 0 ? (
+                      vagueQuestions.map((q, idx) => (
                         <div
                           key={q.id}
                           data-question-bubble={q.id}
+                          data-span-target={q.spanId || ''}
                           data-vague-target={q.vagueId || ''}
-                          className={`bg-surface-container border border-outline rounded-md p-3 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)] ${
+                          className={`bg-surface-container border border-outline rounded-md p-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)] ${
                             idx % 2 === 1 ? 'md:translate-x-2' : ''
                           }`}
                         >
@@ -1200,7 +1155,7 @@ export function DesktopLandingStage({
                               {q.category}
                             </span>
                           </header>
-                          <p className="text-body-sm text-on-surface mb-2 text-balance">
+                          <p className="text-body-sm text-on-surface mb-2.5 text-balance">
                             {q.question}
                           </p>
                           <div className="flex flex-wrap gap-1.5">
@@ -1232,84 +1187,23 @@ export function DesktopLandingStage({
                             })}
                           </div>
                         </div>
-                      ))}
-
-                    {analysis.questions.some((q) => !q.vagueId) && (
-                      <div className="pt-1 space-y-2">
-                        <div className="font-fragment text-[10px] tracking-wider uppercase text-on-surface-variant">
-                          Missing baseline areas · not yet mentioned
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          {analysis.questions
-                            .filter((q) => !q.vagueId)
-                            .map((q) => (
-                              <div
-                                key={q.id}
-                                data-question-bubble={q.id}
-                                className="bg-surface-container border border-outline border-l-2 border-l-primary rounded-md p-2.5"
-                              >
-                                <div className="font-fragment text-[10px] text-primary mb-1">
-                                  {q.category}
-                                </div>
-                                <p className="text-[12px] leading-snug text-on-surface mb-2">
-                                  {q.question}
-                                </p>
-                                <div className="flex flex-wrap gap-1">
-                                  {q.chips.map((chip) => {
-                                    const isSelected = selectedAnswers[q.id] === chip.label;
-                                    return (
-                                      <button
-                                        key={chip.label}
-                                        type="button"
-                                        onMouseDown={(e) => e.preventDefault()}
-                                        onClick={() => onToggleAnswer(q.id, chip.label)}
-                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-fragment text-[10px] transition-colors ${
-                                          isSelected
-                                            ? 'bg-primary/15 border-primary text-primary'
-                                            : 'bg-surface-container-high border-outline text-on-surface-variant hover:border-primary hover:text-on-surface'
-                                        }`}
-                                      >
-                                        <span>{chip.label}</span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            ))}
-                        </div>
+                      ))
+                    ) : (
+                      <div
+                        data-question-bubble="none"
+                        className="bg-surface-container border border-outline rounded-md p-4"
+                      >
+                        <span className="font-fragment text-mono-xs text-on-success-container block mb-1">
+                          NO VAGUE PHRASES DETECTED
+                        </span>
+                        <p className="text-body-sm text-on-surface-variant">
+                          All stated words in this message are concrete. Continue to Baseline check to inspect any missing project details.
+                        </p>
                       </div>
                     )}
                   </div>
                 </div>
               </div>
-
-              <aside className="col-span-12 lg:col-span-4 bg-surface-container border border-outline rounded-lg p-6">
-                <div className="flex items-center gap-2 mb-4 pb-3 border-b border-outline">
-                  <span className="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">
-                    chat_bubble
-                  </span>
-                  <span className="font-fragment text-mono-sm text-on-surface">
-                    MOTION SPEC · STEP 03
-                  </span>
-                </div>
-                <p className="text-body-md text-on-surface-variant mb-6">
-                  Each vague word sprouts an animated SVG connector and a staggered question bubble with an inline answer chip.
-                </p>
-                <dl className="space-y-2 font-fragment text-mono-xs">
-                  <div className="flex justify-between py-1 border-b border-outline-variant">
-                    <dt className="text-on-surface-variant">DURATION</dt>
-                    <dd className="text-on-surface">450ms (120ms stagger)</dd>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-outline-variant">
-                    <dt className="text-on-surface-variant">EASING</dt>
-                    <dd className="text-primary">cubic-bezier(0.22, 1.15, 0.36, 1)</dd>
-                  </div>
-                  <div className="flex justify-between py-1">
-                    <dt className="text-on-surface-variant">TRIGGER</dt>
-                    <dd className="text-on-surface">step-3 20% → 80%</dd>
-                  </div>
-                </dl>
-              </aside>
             </div>
           </section>
 
@@ -1328,10 +1222,9 @@ export function DesktopLandingStage({
                 : 'absolute inset-0 flex items-center'
             }
           >
-            <div className="w-full grid grid-cols-12 gap-gutter-xl items-start">
-              <div className="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-7 relative">
-                <div className="flex items-center justify-between mb-5">
-                  <span className="font-fragment text-mono-xs text-primary">SCROLL STEP 04</span>
+            <div className="w-full max-w-4xl mx-auto xl:pr-12">
+              <div className="bg-surface-container/40 border border-outline rounded-tile p-8 relative">
+                <div className="flex items-center justify-end mb-6">
                   <h2 className="font-headline text-headline-md text-on-surface">
                     Baseline check
                   </h2>
@@ -1369,14 +1262,14 @@ export function DesktopLandingStage({
                 </div>
 
                 <div className="flex flex-col md:flex-row items-center gap-5">
-                  <div className="grid grid-cols-5 gap-2 flex-1 w-full">
+                  <div className="grid grid-cols-5 gap-2.5 flex-1 w-full">
                     {analysis.baseline.map((b) => (
                       <div
                         key={b.key}
                         data-baseline-card
                         className={`bg-surface-container border ${
                           b.status === 'Vague' ? 'border-primary/50' : 'border-outline'
-                        } rounded-md p-2.5 flex flex-col justify-between gap-3 min-w-0`}
+                        } rounded-md p-3 flex flex-col justify-between gap-3 min-w-0`}
                       >
                         <span className="text-label-md text-on-surface leading-snug break-words">
                           {b.label}
@@ -1429,34 +1322,6 @@ export function DesktopLandingStage({
                   </div>
                 </div>
               </div>
-
-              <aside className="col-span-12 lg:col-span-4 bg-surface-container border border-outline rounded-lg p-6">
-                <div className="flex items-center gap-2 mb-4 pb-3 border-b border-outline">
-                  <span className="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">
-                    checklist
-                  </span>
-                  <span className="font-fragment text-mono-sm text-on-surface">
-                    MOTION SPEC · STEP 04
-                  </span>
-                </div>
-                <p className="text-body-md text-on-surface-variant mb-6">
-                  Tile slides top-center; 5 status cards drop and fan out beneath it while the clarity ring sweeps from 0% to {analysis.clarityPct}%.
-                </p>
-                <dl className="space-y-2 font-fragment text-mono-xs">
-                  <div className="flex justify-between py-1 border-b border-outline-variant">
-                    <dt className="text-on-surface-variant">DURATION</dt>
-                    <dd className="text-on-surface">550ms (60ms fan stagger)</dd>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-outline-variant">
-                    <dt className="text-on-surface-variant">EASING</dt>
-                    <dd className="text-primary">cubic-bezier(0.22, 1.12, 0.36, 1)</dd>
-                  </div>
-                  <div className="flex justify-between py-1">
-                    <dt className="text-on-surface-variant">TRIGGER</dt>
-                    <dd className="text-on-surface">step-4 enter (scrub)</dd>
-                  </div>
-                </dl>
-              </aside>
             </div>
           </section>
 
@@ -1475,10 +1340,9 @@ export function DesktopLandingStage({
                 : 'absolute inset-0 flex items-center'
             }
           >
-            <div className="w-full grid grid-cols-12 gap-gutter-xl items-start">
-              <div className="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-7 relative">
-                <div className="flex items-center justify-between mb-5">
-                  <span className="font-fragment text-mono-xs text-primary">SCROLL STEP 05</span>
+            <div className="w-full max-w-4xl mx-auto xl:pr-12">
+              <div className="bg-surface-container/40 border border-outline rounded-tile p-8 relative">
+                <div className="flex items-center justify-end mb-5">
                   <h2 className="font-headline text-headline-md text-on-surface">
                     Becoming the brief
                   </h2>
@@ -1500,7 +1364,6 @@ export function DesktopLandingStage({
                   </header>
 
                   <div className="space-y-3 mb-5">
-                    {/* Section 1: Dock where the ONE TravelingTile converges */}
                     <div className="flex items-center justify-between gap-4">
                       {reducedMotion ? (
                         <div className="w-[395px] max-w-full">
@@ -1560,11 +1423,6 @@ export function DesktopLandingStage({
                             ? analysis.brief.openGaps.join(', ')
                             : 'All 5 baseline areas confirmed'}
                         </p>
-                        {analysis.brief.answeredExtras?.length > 0 && (
-                          <p className="text-body-sm text-on-success-container mt-1">
-                            Confirmed: {analysis.brief.answeredExtras.join(' · ')}
-                          </p>
-                        )}
                       </div>
                     </div>
                   </div>
@@ -1620,34 +1478,6 @@ export function DesktopLandingStage({
                   </footer>
                 </article>
               </div>
-
-              <aside className="col-span-12 lg:col-span-4 bg-surface-container border border-outline rounded-lg p-6">
-                <div className="flex items-center gap-2 mb-4 pb-3 border-b border-outline">
-                  <span className="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">
-                    merge
-                  </span>
-                  <span className="font-fragment text-mono-sm text-on-surface">
-                    MOTION SPEC · STEP 05
-                  </span>
-                </div>
-                <p className="text-body-md text-on-surface-variant mb-6">
-                  The Prompt Tile, answered questions, and status tiles converge into the Project Brief card; the tile settles into Section 1.
-                </p>
-                <dl className="space-y-2 font-fragment text-mono-xs">
-                  <div className="flex justify-between py-1 border-b border-outline-variant">
-                    <dt className="text-on-surface-variant">DURATION</dt>
-                    <dd className="text-on-surface">700ms (FLUID MERGE)</dd>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-outline-variant">
-                    <dt className="text-on-surface-variant">EASING</dt>
-                    <dd className="text-primary">cubic-bezier(0.16, 1, 0.3, 1)</dd>
-                  </div>
-                  <div className="flex justify-between py-1">
-                    <dt className="text-on-surface-variant">TRIGGER</dt>
-                    <dd className="text-on-surface">step-5 15% → 85%</dd>
-                  </div>
-                </dl>
-              </aside>
             </div>
           </section>
 
@@ -1666,7 +1496,6 @@ export function DesktopLandingStage({
                 : 'absolute inset-0 flex flex-col items-center justify-center text-center'
             }
           >
-            {/* Floating Centered Project Brief Summary */}
             <div
               data-final-fade
               className="bg-surface-container border border-outline rounded-tile p-5 max-w-xl w-full shadow-[0_0_64px_-14px_rgba(240,112,48,0.22)] mb-5 text-left"
@@ -1705,6 +1534,7 @@ export function DesktopLandingStage({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={onCopyBrief}
                     className="inline-flex items-center gap-1 px-3 py-1 rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm hover:border-primary transition-colors"
                   >
@@ -1712,6 +1542,7 @@ export function DesktopLandingStage({
                   </button>
                   <button
                     type="button"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={onDownloadMd}
                     className="inline-flex items-center gap-1 px-3 py-1 rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm hover:border-primary transition-colors"
                   >
@@ -1757,7 +1588,7 @@ export function DesktopLandingStage({
                 ClearScope · Every requirement traced to the words that started it.
               </span>
               <span className="font-fragment text-mono-xs">
-                GSAP ScrollTrigger Ready
+                Every requirement traced to the words that started it.
               </span>
             </footer>
           </section>

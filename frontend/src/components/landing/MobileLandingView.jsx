@@ -14,7 +14,7 @@ function mobileBadgeClasses(status) {
   return 'bg-error-container text-on-error-container';
 }
 
-function TokenizedQuote({ tokens, animateClass = false }) {
+function TokenizedQuote({ tokens }) {
   return (
     <>
       “
@@ -22,22 +22,14 @@ function TokenizedQuote({ tokens, animateClass = false }) {
         if (!tok.isWord) return <span key={tok.id}>{tok.text}</span>;
         if (tok.kind === 'vague') {
           return (
-            <span
-              key={tok.id}
-              className={`wavy-orange text-primary ${
-                animateClass ? 'mobile-trace-vague vague-word-pulse' : 'vague-word-pulse'
-              }`}
-            >
+            <span key={tok.id} className="wavy-orange text-primary vague-word-pulse">
               {tok.text}
             </span>
           );
         }
         if (tok.kind === 'clear') {
           return (
-            <span
-              key={tok.id}
-              className={`solid-white ${animateClass ? 'mobile-trace-clear' : ''}`}
-            >
+            <span key={tok.id} className="solid-white">
               {tok.text}
             </span>
           );
@@ -53,6 +45,8 @@ export function MobileLandingView({
   text,
   analysis,
   selectedAnswers,
+  heroCopyHidden,
+  onResetHeroCopy,
   onChangeText,
   onSelectSample,
   onToggleAnswer,
@@ -73,6 +67,7 @@ export function MobileLandingView({
   const [reducedMotion, setReducedMotion] = useState(false);
   const targetPctRef = useRef(analysis.clarityPct);
   const ringProgressRef = useRef(0);
+  const scrolledPastHeroRef = useRef(false);
 
   targetPctRef.current = analysis.clarityPct;
 
@@ -98,7 +93,6 @@ export function MobileLandingView({
     return () => mq.removeEventListener?.('change', onChange);
   }, []);
 
-  // Auto-size mobile textarea cleanly
   useEffect(() => {
     const el = inputRef.current;
     if (!el) return;
@@ -106,20 +100,24 @@ export function MobileLandingView({
     el.style.height = `${Math.max(32, Math.min(el.scrollHeight, 120))}px`;
   }, [text]);
 
-  const scrollToHeroAndFocus = useCallback((e) => {
-    e?.preventDefault();
-    setBarExpanded(false);
-    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
-    setTimeout(() => {
-      inputRef.current?.focus();
-    }, reducedMotion ? 20 : 420);
-  }, [reducedMotion]);
+  const scrollToHeroAndFocus = useCallback(
+    (e) => {
+      e?.preventDefault();
+      setBarExpanded(false);
+      onResetHeroCopy?.();
+      window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, reducedMotion ? 20 : 420);
+    },
+    [reducedMotion, onResetHeroCopy]
+  );
 
   const handleMobileAnalyse = useCallback(() => {
     onAnalyseTrigger?.();
-    const s1 = document.getElementById('mobile-step-1');
-    if (s1) {
-      s1.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+    const s2 = document.getElementById('mobile-step-2');
+    if (s2) {
+      s2.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
     }
   }, [onAnalyseTrigger, reducedMotion]);
 
@@ -131,22 +129,27 @@ export function MobileLandingView({
       const root = rootRef.current;
       if (!root) return;
 
-      // Sticky bar trigger after hero
       const heroEl = document.getElementById('mobile-hero');
       if (heroEl) {
         ScrollTrigger.create({
           trigger: heroEl,
           start: 'bottom 110px',
           end: 'max',
-          onEnter: () => setBarVisible(true),
+          onEnter: () => {
+            scrolledPastHeroRef.current = true;
+            setBarVisible(true);
+          },
           onLeaveBack: () => {
             setBarVisible(false);
             setBarExpanded(false);
+            if (scrolledPastHeroRef.current) {
+              scrolledPastHeroRef.current = false;
+              onResetHeroCopy?.();
+            }
           },
         });
       }
 
-      // Track active mobile step 0..5
       const stepEls = Array.from(root.querySelectorAll('[data-mobile-step]'));
       stepEls.forEach((sec) => {
         const stepNum = Number(sec.getAttribute('data-mobile-step') || 0);
@@ -161,7 +164,6 @@ export function MobileLandingView({
 
       if (reducedMotion) return;
 
-      // Scrubbed section reveals & baseline progress ring
       const cards = root.querySelectorAll('[data-mobile-reveal]');
       cards.forEach((card) => {
         gsap.fromTo(
@@ -215,7 +217,7 @@ export function MobileLandingView({
     });
 
     return () => mm.revert();
-  }, [reducedMotion, syncMobileRing]);
+  }, [reducedMotion, syncMobileRing, onResetHeroCopy]);
 
   useEffect(() => {
     syncMobileRing(reducedMotion ? 1 : ringProgressRef.current);
@@ -223,6 +225,8 @@ export function MobileLandingView({
 
   const targetDashOffset =
     RING_CIRCUMFERENCE - (analysis.clarityPct / 100) * RING_CIRCUMFERENCE;
+
+  const vagueQuestions = analysis.questions.filter((q) => Boolean(q.vagueId));
 
   return (
     <div ref={rootRef} className="md:hidden relative overflow-x-clip">
@@ -257,9 +261,6 @@ export function MobileLandingView({
                   “{analysis.text}”
                 </p>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-fragment text-mono-xs text-primary">
-                    0{Math.min(5, Math.max(1, activeStep))}/05
-                  </span>
                   <button
                     type="button"
                     aria-expanded={barExpanded}
@@ -306,15 +307,24 @@ export function MobileLandingView({
           data-mobile-step="0"
           className="pt-gutter-xl pb-gutter-lg border-b border-outline-variant text-center"
         >
-          <span className="font-fragment text-mono-xs uppercase tracking-widest text-primary block mb-gutter-sm">
-            Requirement Tracer
-          </span>
-          <h1 className="font-headline text-display-lg-mobile text-on-surface text-balance mb-gutter-sm">
-            Turn vague requests into <span className="text-primary">clear</span> decisions.
-          </h1>
-          <p className="text-body-md text-on-surface-variant mb-gutter-lg text-pretty">
-            Type any client message. Watch one tile pin to the top and trace every word.
-          </p>
+          <div
+            style={{
+              transform: heroCopyHidden ? 'translateY(-80px)' : 'translateY(0px)',
+              opacity: heroCopyHidden ? 0 : 1,
+              transition: 'transform 500ms ease-out, opacity 500ms ease-out',
+              pointerEvents: heroCopyHidden ? 'none' : 'auto',
+            }}
+          >
+            <span className="font-fragment text-mono-xs uppercase tracking-widest text-primary block mb-gutter-sm">
+              Requirement Tracer
+            </span>
+            <h1 className="font-headline text-display-lg-mobile text-on-surface text-balance mb-gutter-sm">
+              Turn vague requests into <span className="text-primary">clear</span> decisions.
+            </h1>
+            <p className="text-body-md text-on-surface-variant mb-gutter-lg text-pretty">
+              Type any client message. Watch one tile pin to the top and trace every word.
+            </p>
+          </div>
 
           <article className="prompt-tile-glass border border-outline rounded-tile p-gutter-md text-left mb-gutter-md">
             <header className="mb-gutter-xs flex items-center justify-between">
@@ -346,7 +356,15 @@ export function MobileLandingView({
             </button>
           </article>
 
-          <div className="flex flex-wrap items-center justify-center gap-gutter-xs">
+          <div
+            style={{
+              transform: heroCopyHidden ? 'translateY(-80px)' : 'translateY(0px)',
+              opacity: heroCopyHidden ? 0 : 1,
+              transition: 'transform 500ms ease-out, opacity 500ms ease-out',
+              pointerEvents: heroCopyHidden ? 'none' : 'auto',
+            }}
+            className="flex flex-wrap items-center justify-center gap-gutter-xs"
+          >
             {SAMPLE_CHIPS.map((chip) => (
               <button
                 key={chip.label}
@@ -364,44 +382,13 @@ export function MobileLandingView({
           </div>
         </section>
 
-        {/* STEP 1: The tile lifts off */}
-        <section
-          id="mobile-step-1"
-          data-mobile-step="1"
-          className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
-        >
-          <div className="flex items-center justify-between">
-            <span className="font-fragment text-mono-xs text-primary">STEP 01</span>
-            <h2 className="font-headline text-headline-sm text-on-surface">
-              The tile lifts off
-            </h2>
-          </div>
-          <div
-            data-mobile-reveal
-            className="bg-surface-container/40 border border-outline rounded-tile p-gutter-md space-y-gutter-sm"
-          >
-            <article className="prompt-tile-glass border border-outline rounded-md p-gutter-sm">
-              <span className="font-fragment text-mono-xs text-primary block mb-gutter-xs">
-                PINNED TOP BAR · COMPACT
-              </span>
-              <p className="font-crimson-italic text-quote-md text-on-surface">
-                “{analysis.text}”
-              </p>
-            </article>
-            <p className="font-fragment text-mono-xs text-on-surface-variant">
-              650ms · cubic-bezier(0.22, 1.12, 0.36, 1) · hero-bottom
-            </p>
-          </div>
-        </section>
-
         {/* STEP 2: Tracing the words */}
         <section
           id="mobile-step-2"
           data-mobile-step="2"
           className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
         >
-          <div className="flex items-center justify-between">
-            <span className="font-fragment text-mono-xs text-primary">STEP 02</span>
+          <div className="flex items-center justify-end">
             <h2 className="font-headline text-headline-sm text-on-surface">
               Tracing the words
             </h2>
@@ -411,34 +398,31 @@ export function MobileLandingView({
             className="bg-surface-container/40 border border-outline rounded-tile p-gutter-md space-y-gutter-md"
           >
             <p className="font-crimson-italic text-quote-lg text-on-surface leading-relaxed">
-              <TokenizedQuote tokens={analysis.tokens} animateClass />
+              <TokenizedQuote tokens={analysis.tokens} />
             </p>
             <div className="space-y-gutter-xs font-fragment text-mono-xs">
               {analysis.classifications.map((c) => (
                 <div
                   key={c.id}
-                  className={`flex justify-between p-gutter-xs rounded bg-surface-container border ${
+                  className={`flex justify-between gap-2 p-gutter-xs rounded bg-surface-container border ${
                     c.kind === 'vague' ? 'border-primary/40' : 'border-outline'
                   }`}
                 >
-                  <span className={c.kind === 'vague' ? 'text-primary' : 'text-on-surface'}>
+                  <span className={`${c.kind === 'vague' ? 'text-primary' : 'text-on-surface'} truncate`}>
                     “{c.word}”
                   </span>
                   <span
-                    className={
+                    className={`shrink-0 ${
                       c.kind === 'vague'
-                        ? 'text-on-surface-variant'
+                        ? 'text-primary'
                         : 'text-on-success-container'
-                    }
+                    }`}
                   >
                     {c.badge}
                   </span>
                 </div>
               ))}
             </div>
-            <p className="font-fragment text-mono-xs text-on-surface-variant">
-              400ms / word · 80ms stagger · cubic-bezier(0.16, 1, 0.3, 1)
-            </p>
           </div>
         </section>
 
@@ -448,58 +432,71 @@ export function MobileLandingView({
           data-mobile-step="3"
           className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
         >
-          <div className="flex items-center justify-between">
-            <span className="font-fragment text-mono-xs text-primary">STEP 03</span>
+          <div className="flex items-center justify-end">
             <h2 className="font-headline text-headline-sm text-on-surface">
               Questions on the tile
             </h2>
           </div>
           <div className="space-y-gutter-sm">
-            {analysis.questions.map((q) => (
-              <div
-                key={q.id}
-                data-mobile-question
-                className={`bg-surface-container border border-outline ${
-                  q.vagueId ? '' : 'border-l-2 border-l-primary'
-                } rounded-md p-gutter-md`}
-              >
-                <span className="font-fragment text-mono-xs text-primary block mb-gutter-xs">
-                  {q.vagueId ? `FROM “${q.word.toUpperCase()}”` : `MISSING · ${q.category}`}
-                </span>
-                <p className="text-body-md text-on-surface mb-gutter-sm">{q.question}</p>
-                <div className="flex flex-wrap gap-gutter-xs font-fragment text-mono-xs">
-                  {q.chips.map((chip) => {
-                    const isSelected = selectedAnswers[q.id] === chip.label;
-                    return (
-                      <button
-                        key={chip.label}
-                        type="button"
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => onToggleAnswer(q.id, chip.label)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
-                          isSelected
-                            ? 'bg-primary/15 border-primary text-primary'
-                            : 'bg-surface-container-high border-outline text-on-surface-variant'
-                        }`}
-                      >
-                        {chip.icon && (
-                          <span
-                            className="material-symbols-outlined text-body-sm text-primary"
-                            aria-hidden="true"
-                          >
-                            {chip.icon}
-                          </span>
-                        )}
-                        <span>{chip.label}</span>
-                      </button>
-                    );
-                  })}
+            {vagueQuestions.length > 0 ? (
+              vagueQuestions.map((q) => (
+                <div
+                  key={q.id}
+                  data-mobile-question
+                  className="bg-surface-container border border-outline rounded-md p-gutter-md"
+                >
+                  <div className="flex items-center justify-between gap-2 mb-gutter-xs">
+                    <span className="font-fragment text-mono-xs text-primary">
+                      FROM “{q.word.toUpperCase()}”
+                    </span>
+                    <span className="font-fragment text-mono-xs text-on-surface-variant">
+                      {q.category}
+                    </span>
+                  </div>
+                  <p className="text-body-md text-on-surface mb-gutter-sm">{q.question}</p>
+                  <div className="flex flex-wrap gap-gutter-xs font-fragment text-mono-xs">
+                    {q.chips.map((chip) => {
+                      const isSelected = selectedAnswers[q.id] === chip.label;
+                      return (
+                        <button
+                          key={chip.label}
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => onToggleAnswer(q.id, chip.label)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
+                            isSelected
+                              ? 'bg-primary/15 border-primary text-primary'
+                              : 'bg-surface-container-high border-outline text-on-surface-variant'
+                          }`}
+                        >
+                          {chip.icon && (
+                            <span
+                              className="material-symbols-outlined text-body-sm text-primary"
+                              aria-hidden="true"
+                            >
+                              {chip.icon}
+                            </span>
+                          )}
+                          <span>{chip.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+              ))
+            ) : (
+              <div
+                data-mobile-question
+                className="bg-surface-container border border-outline rounded-md p-gutter-md"
+              >
+                <span className="font-fragment text-mono-xs text-on-success-container block mb-1">
+                  NO VAGUE PHRASES DETECTED
+                </span>
+                <p className="text-body-sm text-on-surface-variant">
+                  All stated words are concrete. Check Baseline check below for any unmentioned project details.
+                </p>
               </div>
-            ))}
-            <p className="font-fragment text-mono-xs text-on-surface-variant">
-              450ms · 120ms stagger · cubic-bezier(0.22, 1.15, 0.36, 1)
-            </p>
+            )}
           </div>
         </section>
 
@@ -509,8 +506,7 @@ export function MobileLandingView({
           data-mobile-step="4"
           className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
         >
-          <div className="flex items-center justify-between">
-            <span className="font-fragment text-mono-xs text-primary">STEP 04</span>
+          <div className="flex items-center justify-end">
             <h2 className="font-headline text-headline-sm text-on-surface">
               Baseline check
             </h2>
@@ -549,7 +545,7 @@ export function MobileLandingView({
                 {analysis.clarityPct}% Baseline
               </span>
               <span className="font-fragment text-mono-xs text-on-surface-variant">
-                {analysis.clearCount} OF {analysis.baseline.length} FIELDS CLEAR
+                {analysis.clearCount} / {analysis.baseline.length} CLEAR
               </span>
             </div>
           </div>
@@ -581,8 +577,7 @@ export function MobileLandingView({
           data-mobile-step="5"
           className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
         >
-          <div className="flex items-center justify-between">
-            <span className="font-fragment text-mono-xs text-primary">STEP 05</span>
+          <div className="flex items-center justify-end">
             <h2 className="font-headline text-headline-sm text-on-surface">
               Becoming the brief
             </h2>
@@ -637,6 +632,7 @@ export function MobileLandingView({
             <footer className="flex flex-wrap items-center gap-gutter-xs pt-gutter-sm border-t border-outline">
               <button
                 type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={onCopyBrief}
                 className="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm"
               >
@@ -644,6 +640,7 @@ export function MobileLandingView({
               </button>
               <button
                 type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={onDownloadMd}
                 className="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm"
               >
@@ -651,6 +648,7 @@ export function MobileLandingView({
               </button>
               <button
                 type="button"
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={onShareBrief}
                 className="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm"
               >
