@@ -90,20 +90,33 @@
   will-change: transform;
 }
 
-/* 3D Glossy Sphere Bubble (CSS gradient shading, GPU transform/opacity only) */
+/* 3D Glossy Sphere Bubble (vibrant #F07030 CSS gradient shading, GPU transform/opacity only) */
 .bubble-sphere-stage {
   perspective: 800px;
 }
 
 .bubble-sphere-3d {
   transform-style: preserve-3d;
+  border: 1px solid rgba(255, 194, 152, 0.36);
   background:
-    radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.36) 15%, transparent 38%),
-    radial-gradient(circle at 42% 40%, #ffa06d 0%, #f07030 46%, #aa3f10 80%, #481704 100%);
+    radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.42) 14%, transparent 36%),
+    radial-gradient(circle at 40% 38%, #ff9d66 0%, #f07030 44%, #c44a12 78%, #521a04 100%);
   box-shadow:
-    inset 3px 4px 10px rgba(255, 215, 188, 0.6),
-    inset -6px -8px 16px rgba(42, 10, 2, 0.78),
-    0 12px 26px -6px rgba(240, 112, 48, 0.58);
+    inset 3px 4px 10px rgba(255, 224, 200, 0.65),
+    inset -6px -8px 16px rgba(48, 12, 2, 0.8),
+    0 0 26px rgba(240, 112, 48, 0.68),
+    0 12px 24px -6px rgba(10, 10, 10, 0.78);
+}
+
+.bubble-sibling-3d {
+  border: 1px solid rgba(255, 205, 170, 0.4);
+  background:
+    radial-gradient(circle at 30% 26%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.35) 18%, transparent 42%),
+    radial-gradient(circle at 44% 42%, #ff985c 0%, #f07030 50%, #a53c0c 88%, #481704 100%);
+  box-shadow:
+    inset 2px 2px 6px rgba(255, 220, 195, 0.6),
+    inset -3px -4px 8px rgba(42, 10, 2, 0.78),
+    0 0 16px rgba(240, 112, 48, 0.62);
 }
 
 .bubble-sphere-gloss {

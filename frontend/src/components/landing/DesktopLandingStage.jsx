@@ -45,6 +45,7 @@ export function DesktopLandingStage({
   const stageWrapRef = useRef(null);
   const stageRef = useRef(null);
   const tileRef = useRef(null);
+  const tileBackdropRef = useRef(null);
   const textareaRef = useRef(null);
   const gridRef = useRef(null);
   const glowRef = useRef(null);
@@ -97,6 +98,7 @@ export function DesktopLandingStage({
   const bubbleSphereRef = useRef(null);
   const bubbleInnerRef = useRef(null);
   const bubbleShadowRef = useRef(null);
+  const siblingRefs = useRef([]);
   const nextAnimTlRef = useRef(null);
 
   targetPctRef.current = analysis.clarityPct;
@@ -201,10 +203,15 @@ export function DesktopLandingStage({
       pEl.style.strokeDashoffset = `${(len * (1 - visibleFrac)).toFixed(2)}`;
     });
 
-    // Apply subtle pulse on tile inner wrapper during absorption
+    // Apply subtle pulse on tile inner wrapper & synced backdrop during absorption
     const pulseEl = tile?.querySelector('[data-tile-pulse]');
+    const pulseScale = pulseBump > 0 ? `scale(${(1 + pulseBump).toFixed(4)})` : 'scale(1)';
     if (pulseEl) {
-      pulseEl.style.transform = pulseBump > 0 ? `scale(${(1 + pulseBump).toFixed(4)})` : 'scale(1)';
+      pulseEl.style.transform = pulseScale;
+    }
+    const backdropPulse = tileBackdropRef.current?.firstElementChild;
+    if (backdropPulse) {
+      backdropPulse.style.transform = pulseScale;
     }
 
     // 3. Step 2 (Questions) Form Phase (2.46 -> 2.88):
@@ -443,9 +450,23 @@ export function DesktopLandingStage({
     // Right edge, vertically centered (clean open gutter clear of the right-edge xl progress rail)
     const sideX =
       window.innerWidth >= 1280
-        ? window.innerWidth - 232
-        : Math.max(window.innerWidth - 110, window.innerWidth * 0.85);
+        ? window.innerWidth - 248
+        : Math.max(window.innerWidth - 118, window.innerWidth * 0.85);
     const sideY = window.innerHeight / 2 - bubbleRadius;
+    const btnCenterX = startRect.left + startRect.width / 2;
+    const btnCenterY = startRect.top + startRect.height / 2;
+    const mainSideCenterX = sideX + bubbleRadius;
+    const mainSideCenterY = sideY + bubbleRadius;
+
+    // 3 smaller sibling glossy orange 3D bubbles that burst out, float alongside/trail, and converge back
+    const siblingSpecs = [
+      { radius: 12, burstX: -32, burstY: -24, orbitX: -40, orbitY: -36, bobAmp: -12, delay: 0.03 },
+      { radius: 8, burstX: 30, burstY: -18, orbitX: 42, orbitY: -26, bobAmp: 13, delay: 0.06 },
+      { radius: 6, burstX: 20, burstY: 28, orbitX: -26, orbitY: 46, bobAmp: -14, delay: 0.09 },
+    ];
+    const siblings = siblingSpecs
+      .map((spec, i) => ({ spec, el: siblingRefs.current[i] }))
+      .filter((s) => Boolean(s.el));
 
     nextAnimTlRef.current?.kill();
     setNextBtnHidden(true);
@@ -459,6 +480,14 @@ export function DesktopLandingStage({
     });
     gsap.set([sphere, inner], { rotationX: 0, rotationY: 0, scaleX: 1, scaleY: 1 });
     if (shadow) gsap.set(shadow, { scale: 0.75, y: 0, opacity: 0.55 });
+    siblings.forEach(({ spec, el }) => {
+      gsap.set(el, {
+        x: btnCenterX - spec.radius,
+        y: btnCenterY - spec.radius,
+        scale: 0,
+        opacity: 0,
+      });
+    });
 
     const tlBtn = gsap.timeline({
       onComplete: () => {
@@ -486,6 +515,65 @@ export function DesktopLandingStage({
     const scrollStart = 0.2;
     const arrivalTime = scrollStart + scrollDur;
     const bobDuration = Math.max(0.35, (scrollDur - 0.36) / 4);
+
+    siblings.forEach(({ spec, el }) => {
+      // Burst outward from button
+      tlBtn.to(
+        el,
+        {
+          x: btnCenterX + spec.burstX - spec.radius,
+          y: btnCenterY + spec.burstY - spec.radius,
+          scale: 1.12,
+          opacity: 0.95,
+          duration: 0.22,
+          ease: 'back.out(2.4)',
+        },
+        spec.delay
+      );
+      // Float beside/trailing the main sphere on the right side
+      tlBtn.to(
+        el,
+        {
+          x: mainSideCenterX + spec.orbitX - spec.radius,
+          y: mainSideCenterY + spec.orbitY - spec.radius,
+          scale: 1,
+          duration: 0.42,
+          ease: 'power3.out',
+        },
+        0.16 + spec.delay
+      );
+      // Gentle independent idle bob while scrolling
+      tlBtn.to(
+        el,
+        {
+          y: mainSideCenterY + spec.orbitY + spec.bobAmp - spec.radius,
+          duration: bobDuration * 0.95,
+          ease: 'sine.inOut',
+          yoyo: true,
+          repeat: 3,
+        },
+        0.58 + spec.delay
+      );
+      // Converge and merge cleanly into the arriving tile button
+      tlBtn.to(
+        el,
+        {
+          x: () => {
+            const r = nextBtnRef.current?.getBoundingClientRect();
+            return r ? r.left + r.width / 2 - spec.radius : mainSideCenterX;
+          },
+          y: () => {
+            const r = nextBtnRef.current?.getBoundingClientRect();
+            return r ? r.top + r.height / 2 - spec.radius : mainSideCenterY;
+          },
+          scale: 0.35,
+          opacity: 0,
+          duration: 0.34,
+          ease: 'power3.inOut',
+        },
+        arrivalTime - 0.04 + spec.delay * 0.5
+      );
+    });
 
     tlBtn.to(
       scrollProxy,
@@ -651,12 +739,15 @@ export function DesktopLandingStage({
     const stageRect = stageEl.getBoundingClientRect();
     const pinTop = 64;
     const baseWidth = TILE_BASE_WIDTH;
-    const currentTransformScale = Number(gsap.getProperty(tileEl, 'scale')) || 1;
-    const measuredHeroH = tileEl.offsetHeight || 124;
+    const measuredH = tileEl.offsetHeight || 124;
     // Reserve the Trace/Brief bottom-padding & button height before hero lifts off so docks don't jump
     const hasDockedFooter = Boolean(tileEl.querySelector('[data-next-slide-trigger]'));
-    const heroHeight = hasDockedFooter ? Math.max(120, measuredHeroH - 82) : measuredHeroH;
-    const dockedHeight = hasDockedFooter ? measuredHeroH : measuredHeroH + 82;
+    const heroHeight = hasDockedFooter ? Math.max(120, measuredH - 80) : measuredH;
+    const dockedHeight = hasDockedFooter ? measuredH : measuredH + 80;
+
+    if (tileBackdropRef.current) {
+      tileBackdropRef.current.style.height = `${measuredH}px`;
+    }
 
     const next = {};
     const keys = ['hero', 'trace', 'questions', 'baseline', 'brief', 'final'];
@@ -674,7 +765,6 @@ export function DesktopLandingStage({
         scale,
       };
     }
-    void currentTransformScale;
     if (Object.keys(next).length) {
       dockMetricsRef.current = { ...dockMetricsRef.current, ...next };
     }
@@ -792,17 +882,14 @@ export function DesktopLandingStage({
       });
 
       // Rightmost words take shallowest drops, leftmost words take deepest lanes (zero crossing!)
+      // All dropY lanes go strictly BELOW the entire tile + button area before turning right
       const byRightFirst = [...rawItems].sort((a, b) => b.x1 - a.x1);
-      let belowBtnRank = 0;
+      const tileBottomScreen = Math.max(dRect.bottom - oy, quoteBottomScreen + 48);
+      const safeFloorY = Math.max(tileBottomScreen + 14, btnScreen.bottom + 12);
       const pathsByIdx = new Array(rawItems.length);
 
       byRightFirst.forEach((item, rank) => {
-        let dropY = Math.max(item.y1 + 20, quoteBottomScreen + 14) + rank * 8;
-        // Safety net: if a lane would intersect the Next slide button, push it cleanly below
-        if (dropY >= btnScreen.top && dropY <= btnScreen.bottom) {
-          dropY = btnScreen.bottom + 8 + belowBtnRank * 7;
-          belowBtnRank += 1;
-        }
+        const dropY = Math.max(item.y1 + 24, safeFloorY) + rank * 14;
         pathsByIdx[item.idx] = {
           id: `${prefix}-${item.idx}`,
           d: buildConnectorPath({
@@ -909,7 +996,9 @@ export function DesktopLandingStage({
       const stageWrap = stageWrapRef.current;
       const stage = stageRef.current;
       const tile = tileRef.current;
+      const tileBackdrop = tileBackdropRef.current;
       if (!stageWrap || !stage || !tile) return;
+      const tileEls = tileBackdrop ? [tile, tileBackdrop] : [tile];
 
       const onRefreshInit = () => {
         measureDocks();
@@ -926,7 +1015,7 @@ export function DesktopLandingStage({
         glowRef.current.style.transform = `translate3d(${centerX.toFixed(1)}px, ${centerY.toFixed(1)}px, 0)`;
       }
 
-      gsap.set(tile, {
+      gsap.set(tileEls, {
         x: () => dockMetricsRef.current.hero.x,
         y: () => dockMetricsRef.current.hero.y,
         scale: () => dockMetricsRef.current.hero.scale,
@@ -1043,7 +1132,7 @@ export function DesktopLandingStage({
 
       // Continuous diagonal move up-left while scaling down directly into Step 1 dock
       tl.to(
-        tile,
+        tileEls,
         {
           x: () => dockMetricsRef.current.trace.x,
           y: () => dockMetricsRef.current.trace.y,
@@ -1054,7 +1143,7 @@ export function DesktopLandingStage({
         0.04
       );
       tl.to(
-        tile,
+        tileEls,
         {
           scale: () => dockMetricsRef.current.trace.scale,
           ease: 'back.out(1.25)',
@@ -1077,7 +1166,7 @@ export function DesktopLandingStage({
       tl.to(frames[1], { autoAlpha: 0, duration: 0.18 }, 2.4);
       tl.to(frames[2], { autoAlpha: 1, duration: 0.22 }, 2.44);
       tl.to(
-        tile,
+        tileEls,
         {
           x: () => dockMetricsRef.current.questions.x,
           y: () => dockMetricsRef.current.questions.y,
@@ -1094,7 +1183,7 @@ export function DesktopLandingStage({
       tl.to(frames[2], { autoAlpha: 0, duration: 0.22 }, 3.05);
       tl.to(frames[3], { autoAlpha: 1, duration: 0.25 }, 3.12);
       tl.to(
-        tile,
+        tileEls,
         {
           x: () => dockMetricsRef.current.baseline.x,
           y: () => dockMetricsRef.current.baseline.y,
@@ -1128,7 +1217,7 @@ export function DesktopLandingStage({
       tl.to(frames[3], { autoAlpha: 0, duration: 0.22 }, 4.0);
       tl.to(frames[4], { autoAlpha: 1, duration: 0.26 }, 4.08);
       tl.to(
-        tile,
+        tileEls,
         {
           x: () => dockMetricsRef.current.brief.x,
           y: () => dockMetricsRef.current.brief.y,
@@ -1155,7 +1244,7 @@ export function DesktopLandingStage({
       tl.to(frames[4], { autoAlpha: 0, duration: 0.22 }, 5.0);
       tl.to(frames[5], { autoAlpha: 1, duration: 0.28 }, 5.1);
       tl.to(
-        tile,
+        tileEls,
         {
           x: () => dockMetricsRef.current.final.x,
           y: () => dockMetricsRef.current.final.y,
@@ -1327,46 +1416,88 @@ export function DesktopLandingStage({
         </div>
       )}
 
-      {/* Floating 3D Glossy Sphere Bubble Overlay */}
+      {/* Floating Vibrant #F07030 3D Glossy Sphere + Sibling Bubbles Overlay */}
+      {!reducedMotion && (
+        <>
+          {[0, 1, 2].map((i) => {
+            const sizeCls =
+              i === 0 ? 'w-6 h-6' : i === 1 ? 'w-4 h-4' : 'w-3 h-3';
+            return (
+              <div
+                key={`sib-${i}`}
+                ref={(el) => {
+                  siblingRefs.current[i] = el;
+                }}
+                aria-hidden="true"
+                style={{ willChange: 'transform, opacity' }}
+                className={`fixed top-0 left-0 ${sizeCls} rounded-full bubble-sibling-3d pointer-events-none opacity-0 z-[44]`}
+              />
+            );
+          })}
+          <div
+            id="next-slide-bubble"
+            ref={bubbleRef}
+            aria-hidden="true"
+            style={{ willChange: 'transform, opacity' }}
+            className="fixed top-0 left-0 w-14 h-14 bubble-sphere-stage pointer-events-none opacity-0 z-[45]"
+          >
+            <div
+              ref={bubbleShadowRef}
+              style={{ willChange: 'transform, opacity' }}
+              className="absolute left-1/2 -bottom-3 -translate-x-1/2 w-12 h-3.5 rounded-full bubble-sphere-shadow pointer-events-none"
+            />
+            <div
+              ref={bubbleSphereRef}
+              style={{ willChange: 'transform' }}
+              className="relative w-14 h-14 rounded-full bubble-sphere-3d flex items-center justify-center overflow-hidden"
+            >
+              <span className="pointer-events-none absolute top-1.5 left-2.5 w-5 h-3 rounded-full -rotate-[32deg] bubble-sphere-gloss" />
+              <span
+                ref={bubbleInnerRef}
+                style={{ willChange: 'transform' }}
+                className="relative z-10 text-on-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] flex items-center justify-center"
+              >
+                <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                  arrow_downward
+                </span>
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Traveling Tile Glass Backdrop (z-28, sits below z-29 connector SVGs and z-30 tile text/button) */}
       {!reducedMotion && (
         <div
-          id="next-slide-bubble"
-          ref={bubbleRef}
+          ref={tileBackdropRef}
           aria-hidden="true"
-          style={{ willChange: 'transform, opacity' }}
-          className="fixed top-0 left-0 w-14 h-14 bubble-sphere-stage pointer-events-none opacity-0 z-[45]"
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: `${TILE_BASE_WIDTH}px`,
+            transformOrigin: 'top left',
+            willChange: 'transform',
+            zIndex: 28,
+          }}
+          className="pointer-events-none"
         >
           <div
-            ref={bubbleShadowRef}
-            style={{ willChange: 'transform, opacity' }}
-            className="absolute left-1/2 -bottom-3 -translate-x-1/2 w-12 h-3.5 rounded-full bubble-sphere-shadow pointer-events-none"
-          />
-          <div
-            ref={bubbleSphereRef}
             style={{ willChange: 'transform' }}
-            className="relative w-14 h-14 rounded-full bubble-sphere-3d flex items-center justify-center overflow-hidden"
-          >
-            <span className="pointer-events-none absolute top-1.5 left-2.5 w-5 h-3 rounded-full -rotate-[32deg] bubble-sphere-gloss" />
-            <span
-              ref={bubbleInnerRef}
-              style={{ willChange: 'transform' }}
-              className="relative z-10 text-on-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] flex items-center justify-center"
-            >
-              <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                arrow_downward
-              </span>
-            </span>
-          </div>
+            className={`w-full h-full prompt-tile-glass border ${
+              activeStep >= 4 ? 'border-primary/40' : 'border-outline'
+            } rounded-tile transition-colors duration-150`}
+          />
         </div>
       )}
 
-      {/* Viewport SVG Connector Overlays (masked strictly clear of letters, underlines & button) */}
+      {/* Viewport SVG Connector Overlays (z-29 < tile text/button z-30, all #F07030 orange) */}
       {!reducedMotion && (
         <>
           <div
             ref={traceSvgWrapRef}
             aria-hidden="true"
-            className="fixed inset-0 pointer-events-none z-[31] opacity-0"
+            className="fixed inset-0 pointer-events-none z-[29] opacity-0"
           >
             <svg ref={traceSvgRef} className="w-full h-full">
               <defs>
@@ -1392,10 +1523,10 @@ export function DesktopLandingStage({
                     data-draw-path
                     d={p.d}
                     fill="none"
-                    stroke={p.isVague ? '#F07030' : '#F5F5F5'}
-                    strokeWidth={p.isVague ? '1.75' : '1.15'}
+                    stroke="#F07030"
+                    strokeWidth={p.isVague ? '1.85' : '1.25'}
                     strokeLinecap="round"
-                    opacity={p.isVague ? '0.95' : '0.5'}
+                    opacity={p.isVague ? '0.95' : '0.72'}
                   />
                 ))}
               </g>
@@ -1404,7 +1535,7 @@ export function DesktopLandingStage({
           <div
             ref={questionsSvgWrapRef}
             aria-hidden="true"
-            className="fixed inset-0 pointer-events-none z-[31] opacity-0"
+            className="fixed inset-0 pointer-events-none z-[29] opacity-0"
           >
             <svg ref={questionsSvgRef} className="w-full h-full">
               <defs>
@@ -1431,7 +1562,7 @@ export function DesktopLandingStage({
                     d={p.d}
                     fill="none"
                     stroke="#F07030"
-                    strokeWidth="1.75"
+                    strokeWidth="1.85"
                     strokeLinecap="round"
                     opacity="0.95"
                   />
@@ -1442,7 +1573,7 @@ export function DesktopLandingStage({
         </>
       )}
 
-      {/* ONE Real Traveling Prompt Tile (position: fixed, GPU transform only) */}
+      {/* ONE Real Traveling Prompt Tile Foreground (z-30, strictly above z-29 connector SVGs) */}
       {!reducedMotion && (
         <TravelingTile
           ref={tileRef}
@@ -1459,6 +1590,7 @@ export function DesktopLandingStage({
           isAtFinalSlide={isAtFinalSlide}
           isBubbleAnimating={isBubbleAnimating}
           nextBtnHidden={nextBtnHidden}
+          hasSeparateBackdrop
         />
       )}
 
@@ -1588,7 +1720,7 @@ export function DesktopLandingStage({
             <div className="w-full max-w-5xl mx-auto xl:pr-16">
               <div
                 ref={traceCanvasRef}
-                className="bg-surface-container/40 border border-outline rounded-tile p-8 relative min-h-[420px]"
+                className="bg-surface-container/40 border border-outline rounded-tile p-8 pb-14 relative min-h-[480px]"
               >
                 <div className="flex items-center justify-end mb-7">
                   <h2 className="font-headline text-headline-md text-on-surface">
@@ -1626,10 +1758,10 @@ export function DesktopLandingStage({
                           data-draw-path
                           d={p.d}
                           fill="none"
-                          stroke={p.isVague ? '#F07030' : '#F5F5F5'}
-                          strokeWidth={p.isVague ? '1.75' : '1.15'}
+                          stroke="#F07030"
+                          strokeWidth={p.isVague ? '1.85' : '1.25'}
                           strokeLinecap="round"
-                          opacity={p.isVague ? '0.95' : '0.5'}
+                          opacity={p.isVague ? '0.95' : '0.72'}
                         />
                       ))}
                     </g>
@@ -1712,7 +1844,7 @@ export function DesktopLandingStage({
             <div className="w-full max-w-5xl mx-auto xl:pr-16">
               <div
                 ref={questionsCanvasRef}
-                className="bg-surface-container/40 border border-outline rounded-tile p-8 relative min-h-[420px]"
+                className="bg-surface-container/40 border border-outline rounded-tile p-8 pb-14 relative min-h-[480px]"
               >
                 <div className="flex items-center justify-end mb-7">
                   <h2 className="font-headline text-headline-md text-on-surface">

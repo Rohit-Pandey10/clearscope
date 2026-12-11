@@ -23,6 +23,7 @@ export const TravelingTile = forwardRef(function TravelingTile(
     nextBtnRef,
     textareaRef,
     isStaticFallback = false,
+    hasSeparateBackdrop = false,
   },
   ref
 ) {
@@ -63,10 +64,14 @@ export const TravelingTile = forwardRef(function TravelingTile(
       <div
         data-tile-pulse
         style={{ willChange: 'transform' }}
-        className={`prompt-tile-glass border ${
-          activeStep >= 4 ? 'border-primary/40' : 'border-outline'
+        className={`${
+          hasSeparateBackdrop
+            ? 'bg-transparent border border-transparent shadow-none'
+            : `prompt-tile-glass border ${
+                activeStep >= 4 ? 'border-primary/40' : 'border-outline'
+              }`
         } rounded-tile px-6 pt-5 ${
-          isHeroEditable ? 'pb-6' : 'pb-3'
+          isHeroEditable ? 'pb-6' : 'pb-4'
         } text-left transition-colors duration-150`}
       >
         <header className="flex items-center justify-between gap-gutter-sm mb-3">
@@ -214,7 +219,7 @@ export const TravelingTile = forwardRef(function TravelingTile(
 
         {/* In-tile bottom-right Next slide / Back to top button (hidden on Hero, visible from Trace to end) */}
         {!isHeroEditable && (onNextSlide || onBackToTop) && (
-          <div className="mt-14 -mr-3 flex items-center justify-end">
+          <div className="mt-11 flex items-center justify-end">
             <button
               ref={nextBtnRef}
               id={isStaticFallback ? undefined : 'next-slide-btn'}
@@ -228,10 +233,10 @@ export const TravelingTile = forwardRef(function TravelingTile(
                 opacity: nextBtnHidden ? 0 : 1,
                 pointerEvents: nextBtnHidden || isBubbleAnimating ? 'none' : 'auto',
               }}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-mono-xs tracking-wide transition-opacity duration-150 hover:opacity-90 disabled:opacity-70 whitespace-nowrap shadow-[0_4px_16px_-4px_rgba(240,112,48,0.4)]"
+              className="relative z-20 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-primary text-on-primary font-label text-[14px] leading-none font-semibold tracking-wide transition-opacity duration-150 hover:opacity-90 disabled:opacity-70 whitespace-nowrap shadow-[0_6px_18px_-4px_rgba(240,112,48,0.5)]"
             >
               <span>{isAtFinalSlide ? 'Back to top' : 'Next slide'}</span>
-              <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 {isAtFinalSlide ? 'arrow_upward' : 'arrow_downward'}
               </span>
             </button>

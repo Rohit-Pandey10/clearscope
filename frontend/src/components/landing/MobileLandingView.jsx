@@ -80,6 +80,7 @@ export function MobileLandingView({
   const bubbleSphereRef = useRef(null);
   const bubbleInnerRef = useRef(null);
   const bubbleShadowRef = useRef(null);
+  const siblingRefs = useRef([]);
   const nextAnimTlRef = useRef(null);
 
   targetPctRef.current = analysis.clarityPct;
@@ -282,8 +283,21 @@ export function MobileLandingView({
       const startRect = activeSource.getBoundingClientRect();
       const startX = startRect.left + startRect.width / 2 - bubbleRadius;
       const startY = startRect.top + startRect.height / 2 - bubbleRadius;
-      const sideX = Math.max(window.innerWidth - 72, window.innerWidth * 0.78);
+      const sideX = Math.max(window.innerWidth - 82, window.innerWidth * 0.76);
       const sideY = window.innerHeight / 2 - bubbleRadius;
+      const btnCenterX = startRect.left + startRect.width / 2;
+      const btnCenterY = startRect.top + startRect.height / 2;
+      const mainSideCenterX = sideX + bubbleRadius;
+      const mainSideCenterY = sideY + bubbleRadius;
+
+      const siblingSpecs = [
+        { radius: 9, burstX: -24, burstY: -18, orbitX: -28, orbitY: -28, bobAmp: -10, delay: 0.03 },
+        { radius: 7, burstX: 22, burstY: -14, orbitX: 28, orbitY: -20, bobAmp: 11, delay: 0.06 },
+        { radius: 5, burstX: 14, burstY: 22, orbitX: -18, orbitY: 34, bobAmp: -12, delay: 0.09 },
+      ];
+      const siblings = siblingSpecs
+        .map((spec, i) => ({ spec, el: siblingRefs.current[i] }))
+        .filter((s) => Boolean(s.el));
 
       const scrollDur = AUTO_SCROLL_DURATION;
       const scrollStart = 0.2;
@@ -303,6 +317,14 @@ export function MobileLandingView({
       });
       gsap.set([sphere, inner], { rotationX: 0, rotationY: 0, scaleX: 1, scaleY: 1 });
       if (shadow) gsap.set(shadow, { scale: 0.75, y: 0, opacity: 0.55 });
+      siblings.forEach(({ spec, el }) => {
+        gsap.set(el, {
+          x: btnCenterX - spec.radius,
+          y: btnCenterY - spec.radius,
+          scale: 0,
+          opacity: 0,
+        });
+      });
 
       const tlBtn = gsap.timeline({
         onComplete: () => {
@@ -329,6 +351,63 @@ export function MobileLandingView({
       tlBtn.to(sphere, { rotationY: 15, rotationX: -8, duration: 0.4, ease: 'power2.out' }, 0.14);
       tlBtn.to(inner, { rotationY: -15, rotationX: 8, duration: 0.4, ease: 'power2.out' }, 0.14);
       if (shadow) tlBtn.to(shadow, { scale: 0.9, y: 8, opacity: 0.5, duration: 0.4 }, 0.14);
+
+      siblings.forEach(({ spec, el }) => {
+        tlBtn.to(
+          el,
+          {
+            x: btnCenterX + spec.burstX - spec.radius,
+            y: btnCenterY + spec.burstY - spec.radius,
+            scale: 1.12,
+            opacity: 0.95,
+            duration: 0.22,
+            ease: 'back.out(2.4)',
+          },
+          spec.delay
+        );
+        tlBtn.to(
+          el,
+          {
+            x: mainSideCenterX + spec.orbitX - spec.radius,
+            y: mainSideCenterY + spec.orbitY - spec.radius,
+            scale: 1,
+            duration: 0.42,
+            ease: 'power3.out',
+          },
+          0.16 + spec.delay
+        );
+        tlBtn.to(
+          el,
+          {
+            y: mainSideCenterY + spec.orbitY + spec.bobAmp - spec.radius,
+            duration: bobDuration * 0.95,
+            ease: 'sine.inOut',
+            yoyo: true,
+            repeat: 3,
+          },
+          0.58 + spec.delay
+        );
+        tlBtn.to(
+          el,
+          {
+            x: () => {
+              const targetBtn = pinnedNextBtnRef.current;
+              const r = targetBtn?.getBoundingClientRect();
+              return r ? r.left + r.width / 2 - spec.radius : mainSideCenterX;
+            },
+            y: () => {
+              const targetBtn = pinnedNextBtnRef.current;
+              const r = targetBtn?.getBoundingClientRect();
+              return r ? r.top + r.height / 2 - spec.radius : mainSideCenterY;
+            },
+            scale: 0.35,
+            opacity: 0,
+            duration: 0.34,
+            ease: 'power3.inOut',
+          },
+          arrivalTime - 0.04 + spec.delay * 0.5
+        );
+      });
 
       // 2b. Gentle idle bob + 3D tilt while scrolling smoothly with AUTO_SCROLL_DURATION & AUTO_SCROLL_EASE
       tlBtn.to(
@@ -556,37 +635,53 @@ export function MobileLandingView({
         </div>
       )}
 
-      {/* Mobile 3D Glossy Sphere Bubble Overlay */}
+      {/* Mobile 3D Glossy Sphere + Sibling Bubbles Overlay */}
       {!reducedMotion && (
-        <div
-          id="mobile-next-slide-bubble"
-          ref={bubbleRef}
-          aria-hidden="true"
-          style={{ willChange: 'transform, opacity' }}
-          className="fixed top-0 left-0 w-12 h-12 bubble-sphere-stage pointer-events-none opacity-0 z-[45]"
-        >
+        <>
+          {[0, 1, 2].map((i) => {
+            const sz = i === 0 ? 'w-[18px] h-[18px]' : i === 1 ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5';
+            return (
+              <div
+                key={`msib-${i}`}
+                ref={(el) => {
+                  siblingRefs.current[i] = el;
+                }}
+                aria-hidden="true"
+                style={{ willChange: 'transform, opacity' }}
+                className={`fixed top-0 left-0 ${sz} rounded-full bubble-sibling-3d pointer-events-none opacity-0 z-[44]`}
+              />
+            );
+          })}
           <div
-            ref={bubbleShadowRef}
+            id="mobile-next-slide-bubble"
+            ref={bubbleRef}
+            aria-hidden="true"
             style={{ willChange: 'transform, opacity' }}
-            className="absolute left-1/2 -bottom-2.5 -translate-x-1/2 w-10 h-3 rounded-full bubble-sphere-shadow pointer-events-none"
-          />
-          <div
-            ref={bubbleSphereRef}
-            style={{ willChange: 'transform' }}
-            className="relative w-12 h-12 rounded-full bubble-sphere-3d flex items-center justify-center overflow-hidden"
+            className="fixed top-0 left-0 w-12 h-12 bubble-sphere-stage pointer-events-none opacity-0 z-[45]"
           >
-            <span className="pointer-events-none absolute top-1 left-2 w-4 h-2.5 rounded-full -rotate-[32deg] bubble-sphere-gloss" />
-            <span
-              ref={bubbleInnerRef}
+            <div
+              ref={bubbleShadowRef}
+              style={{ willChange: 'transform, opacity' }}
+              className="absolute left-1/2 -bottom-2.5 -translate-x-1/2 w-10 h-3 rounded-full bubble-sphere-shadow pointer-events-none"
+            />
+            <div
+              ref={bubbleSphereRef}
               style={{ willChange: 'transform' }}
-              className="relative z-10 text-on-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] flex items-center justify-center"
+              className="relative w-12 h-12 rounded-full bubble-sphere-3d flex items-center justify-center overflow-hidden"
             >
-              <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                arrow_downward
+              <span className="pointer-events-none absolute top-1 left-2 w-4 h-2.5 rounded-full -rotate-[32deg] bubble-sphere-gloss" />
+              <span
+                ref={bubbleInnerRef}
+                style={{ willChange: 'transform' }}
+                className="relative z-10 text-on-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] flex items-center justify-center"
+              >
+                <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                  arrow_downward
+                </span>
               </span>
-            </span>
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       {/* Mobile Header + Compact Sticky Pinned Tile Bar */}
@@ -651,7 +746,7 @@ export function MobileLandingView({
                 </div>
               )}
 
-              <div className="flex items-center justify-end">
+              <div className="flex items-center justify-end pt-1">
                 <button
                   ref={pinnedNextBtnRef}
                   id="mobile-pinned-next-btn"
@@ -668,7 +763,7 @@ export function MobileLandingView({
                     willChange: 'transform, opacity',
                     opacity: nextBtnHidden ? 0 : 1,
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-primary text-on-primary font-label text-[11px] hover:opacity-90 disabled:opacity-70 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-on-primary font-label text-mono-xs font-semibold hover:opacity-90 disabled:opacity-70 whitespace-nowrap shadow-[0_4px_14px_-4px_rgba(240,112,48,0.45)]"
                 >
                   <span>{activeStep >= 5 ? 'Back to top' : 'Next slide'}</span>
                   <span className="material-symbols-outlined text-body-xs" aria-hidden="true">
