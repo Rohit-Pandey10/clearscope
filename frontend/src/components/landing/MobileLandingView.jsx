@@ -71,6 +71,23 @@ export function MobileLandingView({
   const [barExpanded, setBarExpanded] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const targetPctRef = useRef(analysis.clarityPct);
+  const ringProgressRef = useRef(0);
+
+  targetPctRef.current = analysis.clarityPct;
+
+  const syncMobileRing = useCallback((prog) => {
+    const targetPct = targetPctRef.current;
+    const curPct = Math.round(prog * targetPct);
+    const curOffset =
+      RING_CIRCUMFERENCE - ((prog * targetPct) / 100) * RING_CIRCUMFERENCE;
+    if (ringCircleRef.current) {
+      ringCircleRef.current.style.strokeDashoffset = curOffset.toFixed(2);
+    }
+    if (ringPctRef.current) {
+      ringPctRef.current.textContent = `${curPct}% Baseline`;
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -185,46 +202,24 @@ export function MobileLandingView({
         );
       }
 
-      const targetPct = analysis.clarityPct;
-      const targetDashOffset =
-        RING_CIRCUMFERENCE - (targetPct / 100) * RING_CIRCUMFERENCE;
-      const ringCounter = { pct: 0 };
-
-      if (ringCircleRef.current) {
-        gsap.fromTo(
-          ringCircleRef.current,
-          { strokeDashoffset: RING_CIRCUMFERENCE },
-          {
-            strokeDashoffset: targetDashOffset,
-            ease: 'power2.out',
-            scrollTrigger: {
-              trigger: '#mobile-step-4',
-              start: 'top 80%',
-              end: 'top 35%',
-              scrub: true,
-            },
-          }
-        );
-      }
-      gsap.to(ringCounter, {
-        pct: targetPct,
-        ease: 'power2.out',
-        scrollTrigger: {
-          trigger: '#mobile-step-4',
-          start: 'top 80%',
-          end: 'top 35%',
-          scrub: true,
-        },
-        onUpdate: () => {
-          if (ringPctRef.current) {
-            ringPctRef.current.textContent = `${Math.round(ringCounter.pct)}% Baseline`;
-          }
+      ScrollTrigger.create({
+        trigger: '#mobile-step-4',
+        start: 'top 80%',
+        end: 'top 35%',
+        scrub: true,
+        onUpdate: (self) => {
+          ringProgressRef.current = self.progress;
+          syncMobileRing(self.progress);
         },
       });
     });
 
     return () => mm.revert();
-  }, [reducedMotion, analysis.clarityPct]);
+  }, [reducedMotion, syncMobileRing]);
+
+  useEffect(() => {
+    syncMobileRing(reducedMotion ? 1 : ringProgressRef.current);
+  }, [analysis.clarityPct, reducedMotion, syncMobileRing]);
 
   const targetDashOffset =
     RING_CIRCUMFERENCE - (analysis.clarityPct / 100) * RING_CIRCUMFERENCE;

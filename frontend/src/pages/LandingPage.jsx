@@ -3,9 +3,10 @@ import { useScope } from '../context/ScopeContext.jsx';
 import { copyText } from '../lib/export.js';
 import {
   analyzeLandingLocally,
-  analyzeLandingWithFallback,
   DEFAULT_LANDING_MESSAGE,
+  mapApiResultToLanding,
 } from '../lib/landingAnalyzer.js';
+import { analyze as apiAnalyze } from '../api.js';
 import { DesktopLandingStage } from '../components/landing/DesktopLandingStage.jsx';
 import { MobileLandingView } from '../components/landing/MobileLandingView.jsx';
 import '../styles/landing.css';
@@ -15,7 +16,7 @@ export default function LandingPage() {
 
   const [text, setText] = useState(DEFAULT_LANDING_MESSAGE);
   const [selectedAnswers, setSelectedAnswers] = useState({});
-  const [apiAnalysis, setApiAnalysis] = useState(null);
+  const [rawApiData, setRawApiData] = useState(null);
   const [feedbackMsg, setFeedbackMsg] = useState('');
 
   const feedbackTimerRef = useRef(null);
@@ -29,49 +30,46 @@ export default function LandingPage() {
     };
   }, []);
 
-  // Immediate deterministic analysis for 60fps typing & scroll updates
-  const localAnalysis = useMemo(
-    () => analyzeLandingLocally(text, selectedAnswers),
-    [text, selectedAnswers]
-  );
-
-  // Use live backend analysis if available for the exact current text, else local deterministic analysis
-  const analysis =
-    apiAnalysis && apiAnalysis.text === localAnalysis.text
-      ? apiAnalysis
-      : localAnalysis;
+  // Derive analysis instantaneously from either live backend payload or local deterministic rules
+  const analysis = useMemo(() => {
+    const clean = (text || '').trim() || DEFAULT_LANDING_MESSAGE;
+    if (rawApiData && rawApiData.source === clean) {
+      return mapApiResultToLanding(clean, rawApiData, selectedAnswers);
+    }
+    return analyzeLandingLocally(text, selectedAnswers);
+  }, [text, rawApiData, selectedAnswers]);
 
   const runLiveBackendCheck = useCallback(
-    async (rawText, answers = selectedAnswers) => {
+    async (rawText) => {
       if (!serverHealth?.ok) return;
+      const clean = (rawText || '').trim() || DEFAULT_LANDING_MESSAGE;
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
-      const res = await analyzeLandingWithFallback(
-        rawText,
-        answers,
-        true,
-        ctrl.signal
-      );
-      if (!ctrl.signal.aborted) {
-        setApiAnalysis(res);
+      try {
+        const res = await apiAnalyze(clean, ctrl.signal);
+        if (!ctrl.signal.aborted && res) {
+          setRawApiData(res);
+        }
+      } catch {
+        /* fallback remains active */
       }
     },
-    [serverHealth?.ok, selectedAnswers]
+    [serverHealth?.ok]
   );
 
   const handleChangeText = useCallback((nextVal) => {
     setText(nextVal);
     setSelectedAnswers({});
-    setApiAnalysis(null);
+    setRawApiData(null);
   }, []);
 
   const handleSelectSample = useCallback(
     (sampleText) => {
       setText(sampleText);
       setSelectedAnswers({});
-      setApiAnalysis(null);
-      runLiveBackendCheck(sampleText, {});
+      setRawApiData(null);
+      runLiveBackendCheck(sampleText);
     },
     [runLiveBackendCheck]
   );
@@ -90,14 +88,6 @@ export default function LandingPage() {
     },
     []
   );
-
-  // Re-sync apiAnalysis if selectedAnswers changes while apiAnalysis is active
-  useEffect(() => {
-    if (apiAnalysis && serverHealth?.ok) {
-      runLiveBackendCheck(text, selectedAnswers);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedAnswers]);
 
   const showFeedback = useCallback((msg) => {
     setFeedbackMsg(msg);
@@ -141,8 +131,8 @@ export default function LandingPage() {
   }, [analysis.markdown, showFeedback]);
 
   const handleAnalyseTrigger = useCallback(() => {
-    runLiveBackendCheck(text, selectedAnswers);
-  }, [runLiveBackendCheck, text, selectedAnswers]);
+    runLiveBackendCheck(text);
+  }, [runLiveBackendCheck, text]);
 
   return (
     <div className="landing-root min-h-dvh bg-surface text-on-surface relative selection:bg-primary selection:text-on-primary">

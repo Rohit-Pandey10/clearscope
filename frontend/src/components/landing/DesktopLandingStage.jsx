@@ -71,6 +71,88 @@ export function DesktopLandingStage({
   const [step2Paths, setStep2Paths] = useState([]);
   const [step3Paths, setStep3Paths] = useState([]);
   const pendingFocusRef = useRef(false);
+  const targetPctRef = useRef(analysis.clarityPct);
+  const currentTimeRef = useRef(0);
+
+  targetPctRef.current = analysis.clarityPct;
+
+  // Sync dynamic elements (word underlines, SVG connectors, trace/question cards, ring %)
+  // without ever tearing down or resetting the ScrollTrigger master timeline.
+  const syncDynamicEffects = useCallback((time) => {
+    const tile = tileRef.current;
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+    if (tile) {
+      const solidLines = tile.querySelectorAll('.tile-solid-line');
+      solidLines.forEach((el, idx) => {
+        const p = clamp01((time - (1.25 + idx * 0.06)) / 0.25);
+        el.style.opacity = p.toFixed(3);
+        el.style.transform = `scaleX(${p.toFixed(3)})`;
+      });
+
+      const wavyLines = tile.querySelectorAll('.tile-wavy-line');
+      wavyLines.forEach((el, idx) => {
+        const p = clamp01((time - (1.28 + idx * 0.08)) / 0.25);
+        el.style.opacity = p.toFixed(3);
+      });
+
+      const vagueLabels = tile.querySelectorAll('.tile-word[data-word-kind="vague"] .tile-word-label');
+      vagueLabels.forEach((el, idx) => {
+        const p = clamp01((time - (1.28 + idx * 0.08)) / 0.22);
+        el.style.color = p > 0.35 ? '#F07030' : '#F5F5F5';
+        if (p > 0.6) el.classList.add('vague-word-pulse');
+        else el.classList.remove('vague-word-pulse');
+      });
+    }
+
+    if (step2SvgRef.current) {
+      const paths = step2SvgRef.current.querySelectorAll('path[data-draw-path]');
+      paths.forEach((pEl, idx) => {
+        const len = pEl.getTotalLength ? pEl.getTotalLength() : 220;
+        const prog = clamp01((time - (1.42 + idx * 0.07)) / 0.32);
+        pEl.style.strokeDasharray = `${len}`;
+        pEl.style.strokeDashoffset = `${(len * (1 - prog)).toFixed(2)}`;
+      });
+    }
+
+    const traceCards = frameRefs.current[2]?.querySelectorAll('[data-trace-card]');
+    traceCards?.forEach((card, idx) => {
+      const prog = clamp01((time - (1.48 + idx * 0.07)) / 0.28);
+      card.style.opacity = prog.toFixed(3);
+      card.style.transform = `translate3d(${((1 - prog) * 20).toFixed(1)}px, 0, 0)`;
+    });
+
+    if (step3SvgRef.current) {
+      const paths = step3SvgRef.current.querySelectorAll('path[data-draw-path]');
+      paths.forEach((pEl, idx) => {
+        const len = pEl.getTotalLength ? pEl.getTotalLength() : 220;
+        const prog = clamp01((time - (2.25 + idx * 0.09)) / 0.34);
+        pEl.style.strokeDasharray = `${len}`;
+        pEl.style.strokeDashoffset = `${(len * (1 - prog)).toFixed(2)}`;
+      });
+    }
+
+    const qBubbles = frameRefs.current[3]?.querySelectorAll('[data-question-bubble]');
+    qBubbles?.forEach((bubble, idx) => {
+      const prog = clamp01((time - (2.35 + idx * 0.1)) / 0.34);
+      const scale = 0.88 + 0.12 * prog;
+      const tx = (1 - prog) * -24;
+      bubble.style.opacity = prog.toFixed(3);
+      bubble.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0) scale(${scale.toFixed(3)})`;
+    });
+
+    const ringProg = clamp01((time - 3.38) / 0.45);
+    const targetPct = targetPctRef.current;
+    const curPct = Math.round(ringProg * targetPct);
+    const curOffset =
+      RING_CIRCUMFERENCE - ((ringProg * targetPct) / 100) * RING_CIRCUMFERENCE;
+    if (ringCircleRef.current) {
+      ringCircleRef.current.style.strokeDashoffset = curOffset.toFixed(2);
+    }
+    if (ringPctRef.current) {
+      ringPctRef.current.textContent = `${curPct}%`;
+    }
+  }, []);
 
   // Detect prefers-reduced-motion reactively
   useEffect(() => {
@@ -258,11 +340,14 @@ export function DesktopLandingStage({
     }
   }, []);
 
-  // Recompute connector geometry whenever text/analysis or editable state changes
+  // Recompute connector geometry and re-sync dynamic visual progress without reverting ScrollTrigger
   useLayoutEffect(() => {
     measureDocks();
     measureConnectors();
-  }, [text, analysis, isHeroEditable, measureDocks, measureConnectors]);
+    if (!reducedMotion) {
+      syncDynamicEffects(currentTimeRef.current);
+    }
+  }, [text, analysis, isHeroEditable, reducedMotion, measureDocks, measureConnectors, syncDynamicEffects]);
 
   // Master GSAP ScrollTrigger Timeline (desktop >= 768px & no reduced motion)
   useLayoutEffect(() => {
@@ -306,17 +391,6 @@ export function DesktopLandingStage({
         if (frames[i]) gsap.set(frames[i], { autoAlpha: 0 });
       }
 
-      // Prepare SVG path strokeDashoffset states
-      const prepPaths = (svgEl) => {
-        if (!svgEl) return [];
-        const paths = Array.from(svgEl.querySelectorAll('path[data-draw-path]'));
-        paths.forEach((p) => {
-          const len = p.getTotalLength ? p.getTotalLength() : 220;
-          gsap.set(p, { strokeDasharray: len, strokeDashoffset: len });
-        });
-        return paths;
-      };
-
       const step1Trail = frameRefs.current[1]?.querySelectorAll('path[data-draw-path]');
       if (step1Trail) {
         step1Trail.forEach((p) => {
@@ -332,17 +406,7 @@ export function DesktopLandingStage({
         });
       }
 
-      // Baseline progress ring initial state (0%)
-      const ringCounter = { pct: 0 };
-      const targetPct = analysis.clarityPct;
-      const targetDashOffset =
-        RING_CIRCUMFERENCE - (targetPct / 100) * RING_CIRCUMFERENCE;
-      if (ringCircleRef.current) {
-        gsap.set(ringCircleRef.current, { strokeDashoffset: RING_CIRCUMFERENCE });
-      }
-      if (ringPctRef.current) {
-        ringPctRef.current.textContent = '0%';
-      }
+      syncDynamicEffects(0);
 
       const tl = gsap.timeline({
         scrollTrigger: {
@@ -355,10 +419,12 @@ export function DesktopLandingStage({
           invalidateOnRefresh: true,
           onRefresh: () => {
             measureConnectors();
+            syncDynamicEffects(currentTimeRef.current);
           },
           onUpdate: (self) => {
             const p = self.progress;
             const time = p * TOTAL_TIMELINE_UNITS;
+            currentTimeRef.current = time;
 
             // Update hero editability right near scroll 0
             setIsHeroEditable((prev) => {
@@ -374,6 +440,9 @@ export function DesktopLandingStage({
             else if (time >= 1.5) step = 2;
             else if (time >= 0.5) step = 1;
             setActiveStep((prev) => (prev === step ? prev : step));
+
+            // Update dynamic word underlines, SVG connectors, cards, and baseline ring
+            syncDynamicEffects(time);
 
             // Parallax dot grid offset
             if (gridRef.current) {
@@ -452,52 +521,6 @@ export function DesktopLandingStage({
         1.0
       );
 
-      // Word-by-word underlines inside the ONE traveling tile
-      const solidLines = tile.querySelectorAll('.tile-solid-line');
-      const wavyLines = tile.querySelectorAll('.tile-wavy-line');
-      const vagueLabels = tile.querySelectorAll('.tile-word[data-word-kind="vague"] .tile-word-label');
-
-      if (solidLines.length) {
-        tl.to(
-          solidLines,
-          { opacity: 1, scaleX: 1, stagger: 0.06, duration: 0.25, ease: 'power2.out' },
-          1.25
-        );
-      }
-      if (wavyLines.length) {
-        tl.to(
-          wavyLines,
-          { opacity: 1, stagger: 0.08, duration: 0.25, ease: 'power2.out' },
-          1.28
-        );
-      }
-      if (vagueLabels.length) {
-        tl.to(
-          vagueLabels,
-          { color: '#F07030', stagger: 0.08, duration: 0.22 },
-          1.28
-        );
-      }
-
-      // Connector lines + classification cards in Step 2
-      const s2Paths = prepPaths(step2SvgRef.current);
-      if (s2Paths.length) {
-        tl.to(
-          s2Paths,
-          { strokeDashoffset: 0, stagger: 0.07, duration: 0.32, ease: 'power2.out' },
-          1.42
-        );
-      }
-      const traceCards = frames[2]?.querySelectorAll('[data-trace-card]');
-      if (traceCards?.length) {
-        tl.fromTo(
-          traceCards,
-          { opacity: 0, x: 20 },
-          { opacity: 1, x: 0, stagger: 0.07, duration: 0.28, ease: 'back.out(1.2)' },
-          1.48
-        );
-      }
-
       // ---------------------------------------------------------
       // STEP 2 -> STEP 3: QUESTIONS ON THE TILE (t: 2.0 -> 3.0)
       // ---------------------------------------------------------
@@ -514,24 +537,6 @@ export function DesktopLandingStage({
         },
         2.0
       );
-
-      const s3Paths = prepPaths(step3SvgRef.current);
-      if (s3Paths.length) {
-        tl.to(
-          s3Paths,
-          { strokeDashoffset: 0, stagger: 0.09, duration: 0.34, ease: 'power2.out' },
-          2.25
-        );
-      }
-      const qBubbles = frames[3]?.querySelectorAll('[data-question-bubble]');
-      if (qBubbles?.length) {
-        tl.fromTo(
-          qBubbles,
-          { opacity: 0, scale: 0.88, x: -24 },
-          { opacity: 1, scale: 1, x: 0, stagger: 0.1, duration: 0.36, ease: 'back.out(1.35)' },
-          2.35
-        );
-      }
 
       // ---------------------------------------------------------
       // STEP 3 -> STEP 4: BASELINE CHECK (t: 3.0 -> 4.0)
@@ -566,27 +571,6 @@ export function DesktopLandingStage({
           3.34
         );
       }
-      if (ringCircleRef.current) {
-        tl.to(
-          ringCircleRef.current,
-          { strokeDashoffset: targetDashOffset, duration: 0.45, ease: 'power2.out' },
-          3.38
-        );
-      }
-      tl.to(
-        ringCounter,
-        {
-          pct: targetPct,
-          duration: 0.45,
-          ease: 'power2.out',
-          onUpdate: () => {
-            if (ringPctRef.current) {
-              ringPctRef.current.textContent = `${Math.round(ringCounter.pct)}%`;
-            }
-          },
-        },
-        3.38
-      );
 
       // ---------------------------------------------------------
       // STEP 4 -> STEP 5: BECOMING THE BRIEF (t: 4.0 -> 5.0)
@@ -666,7 +650,7 @@ export function DesktopLandingStage({
     });
 
     return () => mm.revert();
-  }, [reducedMotion, analysis.clarityPct, step2Paths.length, step3Paths.length, measureDocks, measureConnectors]);
+  }, [reducedMotion, measureDocks, measureConnectors, syncDynamicEffects]);
 
   const targetDashOffset =
     RING_CIRCUMFERENCE - (analysis.clarityPct / 100) * RING_CIRCUMFERENCE;
