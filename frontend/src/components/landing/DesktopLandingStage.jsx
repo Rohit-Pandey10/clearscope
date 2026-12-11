@@ -134,7 +134,7 @@ export function DesktopLandingStage({
 
     const qBubbles = frameRefs.current[3]?.querySelectorAll('[data-question-bubble]');
     qBubbles?.forEach((bubble, idx) => {
-      const prog = clamp01((time - (2.35 + idx * 0.1)) / 0.34);
+      const prog = clamp01((time - (2.28 + Math.min(idx, 5) * 0.05)) / 0.25);
       const scale = 0.88 + 0.12 * prog;
       const tx = (1 - prog) * -24;
       bubble.style.opacity = prog.toFixed(3);
@@ -305,17 +305,23 @@ export function DesktopLandingStage({
           isVague: Boolean(vagueId),
         });
       });
-      setStep2Paths(paths);
+      setStep2Paths((prev) =>
+        prev.length === paths.length && prev.every((p, i) => p.d === paths[i].d && p.isVague === paths[i].isVague)
+          ? prev
+          : paths
+      );
     }
 
-    // Step 3 paths
+    // Step 3 paths (only connect bubbles linked to a vague word in the tile)
     const s3Canvas = step3CanvasRef.current;
     const s3Dock = dockRefs.current.questions;
     if (s3Canvas && s3Dock) {
       const cRect = s3Canvas.getBoundingClientRect();
       const dRect = s3Dock.getBoundingClientRect();
       const dScale = (dRect.width || TILE_BASE_WIDTH * 0.6) / TILE_BASE_WIDTH;
-      const bubbles = s3Canvas.querySelectorAll('[data-question-bubble]');
+      const bubbles = Array.from(s3Canvas.querySelectorAll('[data-question-bubble]')).filter((el) =>
+        Boolean(el.getAttribute('data-vague-target'))
+      );
       const paths = [];
       bubbles.forEach((bubble, idx) => {
         const vagueId = bubble.getAttribute('data-vague-target');
@@ -323,7 +329,7 @@ export function DesktopLandingStage({
         const x2 = bRect.left - cRect.left;
         const y2 = bRect.top + Math.min(34, bRect.height / 2) - cRect.top;
 
-        const src = vagueId ? wordOffsets[vagueId] : clearOffset;
+        const src = wordOffsets[vagueId];
         const x1 = src
           ? dRect.left - cRect.left + src.relRight * dScale + 4
           : dRect.right - cRect.left;
@@ -336,18 +342,24 @@ export function DesktopLandingStage({
           d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${mx.toFixed(1)} ${y1.toFixed(1)}, ${mx.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`,
         });
       });
-      setStep3Paths(paths);
+      setStep3Paths((prev) =>
+        prev.length === paths.length && prev.every((p, i) => p.d === paths[i].d) ? prev : paths
+      );
     }
   }, []);
 
-  // Recompute connector geometry and re-sync dynamic visual progress without reverting ScrollTrigger
+  // Recompute docks only when tile text/mode changes (never on chip selection)
   useLayoutEffect(() => {
     measureDocks();
+  }, [text, isHeroEditable, reducedMotion, measureDocks]);
+
+  // Recompute connector geometry and re-sync dynamic visual progress without reverting ScrollTrigger
+  useLayoutEffect(() => {
     measureConnectors();
     if (!reducedMotion) {
       syncDynamicEffects(currentTimeRef.current);
     }
-  }, [text, analysis, isHeroEditable, reducedMotion, measureDocks, measureConnectors, syncDynamicEffects]);
+  }, [text, analysis, isHeroEditable, reducedMotion, measureConnectors, syncDynamicEffects]);
 
   // Master GSAP ScrollTrigger Timeline (desktop >= 768px & no reduced motion)
   useLayoutEffect(() => {
@@ -1116,9 +1128,9 @@ export function DesktopLandingStage({
             <div className="w-full grid grid-cols-12 gap-gutter-xl items-start">
               <div
                 ref={step3CanvasRef}
-                className="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-7 relative min-h-[410px]"
+                className="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-6 relative min-h-[410px]"
               >
-                <div className="flex items-center justify-between mb-7">
+                <div className="flex items-center justify-between mb-4">
                   <span className="font-fragment text-mono-xs text-primary">SCROLL STEP 03</span>
                   <h2 className="font-headline text-headline-md text-on-surface">
                     Questions on the tile
@@ -1167,56 +1179,106 @@ export function DesktopLandingStage({
                     )}
                   </div>
 
-                  <div className="col-span-12 md:col-span-6 space-y-3 pl-4">
-                    {analysis.questions.slice(0, 3).map((q, idx) => (
-                      <div
-                        key={q.id}
-                        data-question-bubble={q.id}
-                        data-vague-target={q.vagueId || ''}
-                        className={`bg-surface-container border border-outline rounded-md p-4 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)] ${
-                          idx % 2 === 1 ? 'md:translate-x-3' : ''
-                        }`}
-                      >
-                        <header className="mb-1.5 flex items-center justify-between gap-2">
-                          <span className="font-fragment text-mono-xs text-primary">
-                            FROM “{q.word.toUpperCase()}”
-                          </span>
-                          <span className="font-fragment text-mono-xs text-on-surface-variant">
-                            {q.category}
-                          </span>
-                        </header>
-                        <p className="text-body-md text-on-surface mb-2.5 text-balance">
-                          {q.question}
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {q.chips.map((chip) => {
-                            const isSelected = selectedAnswers[q.id] === chip.label;
-                            return (
-                              <button
-                                key={chip.label}
-                                type="button"
-                                onClick={() => onToggleAnswer(q.id, chip.label)}
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border font-fragment text-mono-xs transition-colors ${
-                                  isSelected
-                                    ? 'bg-primary/15 border-primary text-primary'
-                                    : 'bg-surface-container-high border-outline text-on-surface-variant hover:border-primary hover:text-on-surface'
-                                }`}
+                  <div className="col-span-12 md:col-span-6 space-y-2.5 pl-4">
+                    {analysis.questions
+                      .filter((q) => Boolean(q.vagueId))
+                      .slice(0, 3)
+                      .map((q, idx) => (
+                        <div
+                          key={q.id}
+                          data-question-bubble={q.id}
+                          data-vague-target={q.vagueId || ''}
+                          className={`bg-surface-container border border-outline rounded-md p-3 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)] ${
+                            idx % 2 === 1 ? 'md:translate-x-2' : ''
+                          }`}
+                        >
+                          <header className="mb-1 flex items-center justify-between gap-2">
+                            <span className="font-fragment text-mono-xs text-primary">
+                              FROM “{q.word.toUpperCase()}”
+                            </span>
+                            <span className="font-fragment text-mono-xs text-on-surface-variant">
+                              {q.category}
+                            </span>
+                          </header>
+                          <p className="text-body-sm text-on-surface mb-2 text-balance">
+                            {q.question}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {q.chips.map((chip) => {
+                              const isSelected = selectedAnswers[q.id] === chip.label;
+                              return (
+                                <button
+                                  key={chip.label}
+                                  type="button"
+                                  onMouseDown={(e) => e.preventDefault()}
+                                  onClick={() => onToggleAnswer(q.id, chip.label)}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border font-fragment text-mono-xs transition-colors ${
+                                    isSelected
+                                      ? 'bg-primary/15 border-primary text-primary'
+                                      : 'bg-surface-container-high border-outline text-on-surface-variant hover:border-primary hover:text-on-surface'
+                                  }`}
+                                >
+                                  {chip.icon && (
+                                    <span
+                                      className="material-symbols-outlined text-body-sm text-primary"
+                                      aria-hidden="true"
+                                    >
+                                      {chip.icon}
+                                    </span>
+                                  )}
+                                  <span>{chip.label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+
+                    {analysis.questions.some((q) => !q.vagueId) && (
+                      <div className="pt-1 space-y-2">
+                        <div className="font-fragment text-[10px] tracking-wider uppercase text-on-surface-variant">
+                          Missing baseline areas · not yet mentioned
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {analysis.questions
+                            .filter((q) => !q.vagueId)
+                            .map((q) => (
+                              <div
+                                key={q.id}
+                                data-question-bubble={q.id}
+                                className="bg-surface-container border border-outline border-l-2 border-l-primary rounded-md p-2.5"
                               >
-                                {chip.icon && (
-                                  <span
-                                    className="material-symbols-outlined text-body-sm text-primary"
-                                    aria-hidden="true"
-                                  >
-                                    {chip.icon}
-                                  </span>
-                                )}
-                                <span>{chip.label}</span>
-                              </button>
-                            );
-                          })}
+                                <div className="font-fragment text-[10px] text-primary mb-1">
+                                  {q.category}
+                                </div>
+                                <p className="text-[12px] leading-snug text-on-surface mb-2">
+                                  {q.question}
+                                </p>
+                                <div className="flex flex-wrap gap-1">
+                                  {q.chips.map((chip) => {
+                                    const isSelected = selectedAnswers[q.id] === chip.label;
+                                    return (
+                                      <button
+                                        key={chip.label}
+                                        type="button"
+                                        onMouseDown={(e) => e.preventDefault()}
+                                        onClick={() => onToggleAnswer(q.id, chip.label)}
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border font-fragment text-[10px] transition-colors ${
+                                          isSelected
+                                            ? 'bg-primary/15 border-primary text-primary'
+                                            : 'bg-surface-container-high border-outline text-on-surface-variant hover:border-primary hover:text-on-surface'
+                                        }`}
+                                      >
+                                        <span>{chip.label}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ))}
                         </div>
                       </div>
-                    ))}
+                    )}
                   </div>
                 </div>
               </div>
@@ -1498,6 +1560,11 @@ export function DesktopLandingStage({
                             ? analysis.brief.openGaps.join(', ')
                             : 'All 5 baseline areas confirmed'}
                         </p>
+                        {analysis.brief.answeredExtras?.length > 0 && (
+                          <p className="text-body-sm text-on-success-container mt-1">
+                            Confirmed: {analysis.brief.answeredExtras.join(' · ')}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1509,6 +1576,7 @@ export function DesktopLandingStage({
                     <button
                       id="copy-brief-btn"
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={onCopyBrief}
                       className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded bg-surface-container-high border border-outline text-on-surface font-label text-label-md hover:border-primary transition-colors"
                     >
@@ -1520,6 +1588,7 @@ export function DesktopLandingStage({
                     <button
                       id="download-md-btn"
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={onDownloadMd}
                       className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded bg-surface-container-high border border-outline text-on-surface font-label text-label-md hover:border-primary transition-colors"
                     >
@@ -1531,6 +1600,7 @@ export function DesktopLandingStage({
                     <button
                       id="share-brief-btn"
                       type="button"
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={onShareBrief}
                       className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded bg-surface-container-high border border-outline text-on-surface font-label text-label-md hover:border-primary transition-colors"
                     >

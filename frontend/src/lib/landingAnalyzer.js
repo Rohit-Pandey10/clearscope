@@ -187,6 +187,75 @@ function templateQuestionForVague(term, kind, subject = 'this project') {
   };
 }
 
+function templateQuestionForMissing(key, subject = 'this project') {
+  switch (key) {
+    case 'scope':
+      return {
+        category: 'SCOPE',
+        word: 'Scope',
+        question: `Which specific pages or core features do you need included at launch for ${subject}?`,
+        chips: [{ label: 'Landing + contact form' }, { label: 'Multi-page + CMS' }],
+      };
+    case 'timeline':
+      return {
+        category: 'TIMELINE',
+        word: 'Timeline',
+        question: `What exact target date does ${subject} need to be live by?`,
+        chips: [{ label: 'Oct 15, 2026', icon: 'calendar_today' }, { label: 'In 4 weeks' }],
+      };
+    case 'content':
+      return {
+        category: 'CONTENT & ASSETS',
+        word: 'Content & assets',
+        question: `Who will write the copy and supply images, logo, and branding assets?`,
+        chips: [{ label: 'Client provides all' }, { label: 'Need copy & stock assets' }],
+      };
+    case 'acceptance':
+      return {
+        category: 'DEFINITION OF DONE',
+        word: 'Definition of done',
+        question: `How will we confirm ${subject} is finished and accepted (revisions & sign-off)?`,
+        chips: [{ label: '2 revision rounds + sign-off' }, { label: 'Milestone approval' }],
+      };
+    case 'budget':
+    default:
+      return {
+        category: 'BUDGET',
+        word: 'Budget',
+        question: `What budget range and technical constraints should we plan around?`,
+        chips: [{ label: '$1,500–$3,000' }, { label: '$3,000–$5,000' }],
+      };
+  }
+}
+
+function appendMissingBaselineQuestions({ questions, kept, selectedAnswers, apiQuestions = [], subject }) {
+  const coveredBaselines = new Set(
+    kept.filter((s) => s.kind === 'clear' || s.kind === 'vague').map((s) => s.baseline)
+  );
+  const existingMissingKeys = new Set(questions.map((q) => q.missingKey).filter(Boolean));
+  const baselineOrder = ['scope', 'timeline', 'content', 'acceptance', 'budget'];
+
+  for (const key of baselineOrder) {
+    if (coveredBaselines.has(key) || existingMissingKeys.has(key)) continue;
+    const id = `missing-${key}`;
+    const apiMatch = apiQuestions.find((q) => q.linkedTo?.type === 'missing' && q.linkedTo?.key === key);
+    const tpl = templateQuestionForMissing(key, subject);
+    questions.push({
+      id,
+      vagueId: null,
+      missingKey: key,
+      word: tpl.word,
+      category: tpl.category,
+      vagueKind: key,
+      baseline: key,
+      question: apiMatch?.text || tpl.question,
+      chips: tpl.chips,
+      defaultResolution: tpl.chips[0].label,
+      selectedAnswer: selectedAnswers[id] || null,
+    });
+  }
+}
+
 /**
  * Splits text into word/punctuation/whitespace tokens with word-level clear/vague spans.
  * Guarantees every word is wrapped in its own span so underline & SVG connectors bind tightly.
@@ -331,21 +400,13 @@ export function analyzeLandingLocally(rawText, selectedAnswers = {}) {
     };
   });
 
-  // Fallback question if user typed no vague words at all
-  if (questions.length === 0) {
-    questions.push({
-      id: 'vague-default',
-      vagueId: null,
-      word: primaryDeliverable,
-      category: 'CONTENT',
-      vagueKind: 'content',
-      baseline: 'content',
-      question: `Who will provide copy, images, and logo assets for ${subject}?`,
-      chips: [{ label: 'Client provides all' }, { label: 'Copywriting needed' }],
-      defaultResolution: 'Client provides assets',
-      selectedAnswer: selectedAnswers['vague-default'] || null,
-    });
-  }
+  // Also ask for any remaining missing baseline areas (Content & assets, Definition of done, Budget, etc.)
+  appendMissingBaselineQuestions({
+    questions,
+    kept,
+    selectedAnswers,
+    subject,
+  });
 
   return assembleLandingResult({
     text,
@@ -365,8 +426,15 @@ export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
   const items = Array.isArray(apiData?.items) ? apiData.items : [];
 
   let vagueCounter = 0;
-  const spans = items
-    .filter((i) => Number.isInteger(i.start) && Number.isInteger(i.end) && i.end > i.start)
+  // Ignore sentence-wide quotes (> 4 words) from LLM so word-level tracing stays granular
+  const apiSpans = items
+    .filter(
+      (i) =>
+        Number.isInteger(i.start) &&
+        Number.isInteger(i.end) &&
+        i.end > i.start &&
+        i.quote.trim().split(/\s+/).length <= 4
+    )
     .map((i) => {
       const isVague = i.status === 'unclear';
       const vagueKind = i.vague?.kind || (i.baseline === 'timeline' ? 'timeline' : 'style');
@@ -386,15 +454,61 @@ export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
       };
     });
 
-  // If backend returned no items at all (e.g., unusual short string), fall back cleanly
-  if (spans.length === 0) {
+  // Always supplement with local deterministic word spans so individual clear/vague words
+  // ("modern", "website", "quickly", etc.) are never missed even if LLM returned partial spans.
+  const localSpans = [];
+  for (const matcher of CLEAR_PATTERNS) {
+    for (const m of text.matchAll(matcher.re)) {
+      localSpans.push({
+        start: m.index,
+        end: m.index + m[0].length,
+        quote: m[0],
+        kind: 'clear',
+        category: matcher.category,
+        baseline: matcher.baseline,
+      });
+    }
+  }
+  for (const m of text.matchAll(VAGUE_RE)) {
+    const term = m[1];
+    const vagueKind = VAGUE_KIND_MAP.get(term.toLowerCase()) || 'style';
+    localSpans.push({
+      start: m.index,
+      end: m.index + term.length,
+      quote: term,
+      kind: 'vague',
+      vagueKind,
+      category: VAGUE_CATEGORY_LABEL[vagueKind] || 'AESTHETIC',
+      baseline: vagueKind === 'timeline' ? 'timeline' : vagueKind === 'size' ? 'scope' : 'none',
+      vagueId: `vague-${vagueCounter++}`,
+    });
+  }
+
+  const combined = [...apiSpans, ...localSpans];
+  if (combined.length === 0) {
     return analyzeLandingLocally(text, selectedAnswers);
+  }
+
+  // Deduplicate overlapping spans (API span takes precedence at same offset, longer wins)
+  combined.sort((a, b) => (b.end - b.start) - (a.end - a.start));
+  const spans = [];
+  for (const s of combined) {
+    if (!spans.some((k) => s.start < k.end && k.start < s.end)) {
+      spans.push(s);
+    }
+  }
+  spans.sort((a, b) => a.start - b.start);
+  // Re-index vagueIds cleanly in display order
+  let vIdx = 0;
+  for (const s of spans) {
+    if (s.kind === 'vague') s.vagueId = `vague-${vIdx++}`;
   }
 
   const tokens = buildTokensFromSpans(text, spans);
   const vagueItems = spans.filter((s) => s.kind === 'vague');
   const clearItems = spans.filter((s) => s.kind === 'clear');
   const primaryDeliverable = clearItems.find((i) => i.baseline === 'scope')?.quote || 'project';
+  const subject = `the ${primaryDeliverable.toLowerCase()}`;
 
   const orderedVague = [...vagueItems].sort((a, b) => {
     const score = (v) => (v.vagueKind === 'timeline' ? 0 : v.vagueKind === 'style' ? 1 : 2);
@@ -402,8 +516,10 @@ export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
   });
 
   const questions = orderedVague.map((v) => {
-    const apiQ = (apiData.questions || []).find((q) => q.linkedTo?.itemId === v.itemId);
-    const tpl = templateQuestionForVague(v.quote, v.vagueKind, `the ${primaryDeliverable.toLowerCase()}`);
+    const apiQ = v.itemId
+      ? (apiData.questions || []).find((q) => q.linkedTo?.itemId === v.itemId)
+      : null;
+    const tpl = templateQuestionForVague(v.quote, v.vagueKind, subject);
     return {
       id: v.vagueId,
       vagueId: v.vagueId,
@@ -418,21 +534,14 @@ export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
     };
   });
 
-  if (questions.length === 0) {
-    const firstMissingQ = (apiData.questions || [])[0];
-    questions.push({
-      id: 'vague-default',
-      vagueId: null,
-      word: primaryDeliverable,
-      category: 'BASELINE',
-      vagueKind: 'content',
-      baseline: firstMissingQ?.linkedTo?.key || 'content',
-      question: firstMissingQ?.text || `Who will provide copy and visual assets for the ${primaryDeliverable}?`,
-      chips: [{ label: 'Client provides all' }, { label: 'Copywriting needed' }],
-      defaultResolution: 'Client provides assets',
-      selectedAnswer: selectedAnswers['vague-default'] || null,
-    });
-  }
+  // Append all missing baseline questions (Content & assets, Definition of done, Budget, etc.)
+  appendMissingBaselineQuestions({
+    questions,
+    kept: spans,
+    selectedAnswers,
+    apiQuestions: apiData.questions || [],
+    subject,
+  });
 
   return assembleLandingResult({
     text,
@@ -499,13 +608,19 @@ function assembleLandingResult({ text, tokens, kept, questions, selectedAnswers,
     : 'Not specified';
 
   const openGaps = baseline.filter((b) => b.status === 'Missing').map((b) => b.label);
+  const answeredExtras = questions
+    .filter((q) => q.missingKey && q.selectedAnswer)
+    .map((q) => `${q.word}: ${q.selectedAnswer}`);
 
   const brief = {
     originalRequest: text,
-    scope: scopeLabel,
+    scope: selectedAnswers['missing-scope']
+      ? `${selectedAnswers['missing-scope']} (confirmed in Q&A)`
+      : scopeLabel,
     timeline: timelineValue,
     visualReferences: styleValue,
     openGaps,
+    answeredExtras,
   };
 
   const markdown = `# Project Brief
@@ -523,8 +638,8 @@ ${brief.timeline}
 
 ## 4. Visual References
 ${brief.visualReferences}
-
-## 5. Open Gaps (${brief.openGaps.length})
+${answeredExtras.length ? `\n## 5. Confirmed Baseline Decisions\n${answeredExtras.map((a) => `- ${a}`).join('\n')}\n` : ''}
+## ${answeredExtras.length ? '6' : '5'}. Open Gaps (${brief.openGaps.length})
 ${brief.openGaps.length ? brief.openGaps.map((g) => `- ${g}`).join('\n') : '- None — all 5 baseline areas confirmed.'}
 
 ---

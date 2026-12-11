@@ -455,14 +455,16 @@ export function MobileLandingView({
             </h2>
           </div>
           <div className="space-y-gutter-sm">
-            {analysis.questions.slice(0, 3).map((q) => (
+            {analysis.questions.map((q) => (
               <div
                 key={q.id}
                 data-mobile-question
-                className="bg-surface-container border border-outline rounded-md p-gutter-md"
+                className={`bg-surface-container border border-outline ${
+                  q.vagueId ? '' : 'border-l-2 border-l-primary'
+                } rounded-md p-gutter-md`}
               >
                 <span className="font-fragment text-mono-xs text-primary block mb-gutter-xs">
-                  FROM “{q.word.toUpperCase()}”
+                  {q.vagueId ? `FROM “${q.word.toUpperCase()}”` : `MISSING · ${q.category}`}
                 </span>
                 <p className="text-body-md text-on-surface mb-gutter-sm">{q.question}</p>
                 <div className="flex flex-wrap gap-gutter-xs font-fragment text-mono-xs">
@@ -472,6 +474,7 @@ export function MobileLandingView({
                       <button
                         key={chip.label}
                         type="button"
+                        onMouseDown={(e) => e.preventDefault()}
                         onClick={() => onToggleAnswer(q.id, chip.label)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
                           isSelected
