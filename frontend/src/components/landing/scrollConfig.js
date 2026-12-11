@@ -1,6 +1,6 @@
 /**
  * Central timing & step configuration for the ClearScope scroll-driven landing page.
- * Tweak STEP_SCROLL_PX or timeline segment offsets in DesktopLandingStage to adjust pacing.
+ * Tweak STEP_SCROLL_PX, AUTO_TOUR_STAGES, or timeline segment offsets to adjust pacing.
  */
 
 export const STEP_SCROLL_PX = 760; // Scroll distance (px) allocated to each story transition
@@ -26,13 +26,16 @@ export const STAGE_SNAP_PROGRESS = [
   5.85 / TOTAL_TIMELINE_UNITS,
 ];
 
-// Guided auto-scroll tour triggered by clicking Analyse (glides to each stage and stops briefly)
+// Ordered desktop slide timestamps for the "Next slide" button
+export const SLIDE_TIMES = [0, 1.55, 2.88, 3.88, 4.88, 5.85];
+
+// Guided auto-scroll tour triggered by clicking Analyse (slower glide + longer stage stops)
 export const AUTO_TOUR_STAGES = [
-  { time: 1.55, travelSec: 1.05, pauseMs: 1800, label: 'Tracing the words' },
-  { time: 2.88, travelSec: 1.25, pauseMs: 2000, label: 'Questions on the tile' },
-  { time: 3.88, travelSec: 1.0, pauseMs: 1800, label: 'Baseline check' },
-  { time: 4.88, travelSec: 1.0, pauseMs: 1800, label: 'Becoming the brief' },
-  { time: 5.85, travelSec: 0.9, pauseMs: 0, label: 'Project Brief' },
+  { time: 1.55, travelSec: 2.1, pauseMs: 2800, label: 'Tracing the words' },
+  { time: 2.88, travelSec: 2.3, pauseMs: 3000, label: 'Questions on the tile' },
+  { time: 3.88, travelSec: 2.0, pauseMs: 2800, label: 'Baseline check' },
+  { time: 4.88, travelSec: 2.0, pauseMs: 2800, label: 'Becoming the brief' },
+  { time: 5.85, travelSec: 1.9, pauseMs: 0, label: 'Project Brief' },
 ];
 
 export const TILE_BASE_WIDTH = 580; // Unscaled base width of the single traveling tile on desktop

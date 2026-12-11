@@ -71,6 +71,8 @@ export function MobileLandingView({
   const ringProgressRef = useRef(0);
   const scrolledPastHeroRef = useRef(false);
   const autoTourRef = useRef({ active: false, tween: null, timer: null });
+  const nextBtnRef = useRef(null);
+  const nextAnimTlRef = useRef(null);
 
   targetPctRef.current = analysis.clarityPct;
 
@@ -124,6 +126,7 @@ export function MobileLandingView({
     return () => {
       window.removeEventListener('wheel', onInterrupt);
       window.removeEventListener('touchstart', onInterrupt);
+      nextAnimTlRef.current?.kill();
       stopAutoScroll();
     };
   }, [stopAutoScroll]);
@@ -151,11 +154,11 @@ export function MobileLandingView({
     }
 
     const stages = [
-      { id: 'mobile-step-2', label: 'Tracing the words', travelSec: 0.9, pauseMs: 1700 },
-      { id: 'mobile-step-3', label: 'Questions on the tile', travelSec: 0.9, pauseMs: 1800 },
-      { id: 'mobile-step-4', label: 'Baseline check', travelSec: 0.9, pauseMs: 1700 },
-      { id: 'mobile-step-5', label: 'Becoming the brief', travelSec: 0.9, pauseMs: 1700 },
-      { id: 'mobile-final-cta', label: 'Project Brief', travelSec: 0.85, pauseMs: 0 },
+      { id: 'mobile-step-2', label: 'Tracing the words', travelSec: 1.9, pauseMs: 2600 },
+      { id: 'mobile-step-3', label: 'Questions on the tile', travelSec: 2.0, pauseMs: 2800 },
+      { id: 'mobile-step-4', label: 'Baseline check', travelSec: 1.9, pauseMs: 2600 },
+      { id: 'mobile-step-5', label: 'Becoming the brief', travelSec: 1.9, pauseMs: 2600 },
+      { id: 'mobile-final-cta', label: 'Project Brief', travelSec: 1.8, pauseMs: 0 },
     ];
 
     const tour = autoTourRef.current;
@@ -198,6 +201,54 @@ export function MobileLandingView({
 
     runStage(0);
   }, [onAnalyseTrigger, reducedMotion, stopAutoScroll]);
+
+  const handleMobileNextSlide = useCallback(() => {
+    stopAutoScroll();
+    const order = ['mobile-hero', 'mobile-step-2', 'mobile-step-3', 'mobile-step-4', 'mobile-step-5', 'mobile-final-cta'];
+    const curY = window.scrollY;
+    let nextId = null;
+    for (const id of order) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      const top = Math.max(0, el.getBoundingClientRect().top + curY - 112);
+      if (top > curY + 40) {
+        nextId = id;
+        break;
+      }
+    }
+    if (!nextId) return;
+
+    const targetEl = document.getElementById(nextId);
+    const targetY = Math.max(0, targetEl.getBoundingClientRect().top + curY - 112);
+    if (reducedMotion || !nextBtnRef.current) {
+      window.scrollTo({ top: targetY, behavior: reducedMotion ? 'auto' : 'smooth' });
+      return;
+    }
+
+    const btn = nextBtnRef.current;
+    const scrollProxy = { y: curY };
+    nextAnimTlRef.current?.kill();
+    const tlBtn = gsap.timeline({
+      onComplete: () => {
+        nextAnimTlRef.current = null;
+      },
+    });
+    nextAnimTlRef.current = tlBtn;
+
+    tlBtn.to(btn, { x: 80, scale: 0.92, duration: 0.26, ease: 'power2.out' });
+    tlBtn.to(
+      scrollProxy,
+      {
+        y: targetY,
+        duration: 1.15,
+        ease: 'power2.inOut',
+        onUpdate: () => window.scrollTo(0, scrollProxy.y),
+      },
+      0.2
+    );
+    tlBtn.to(btn, { rotation: '+=360', duration: 1.1, ease: 'power1.inOut' }, 0.22);
+    tlBtn.to(btn, { x: 0, scale: 1, duration: 0.4, ease: 'back.out(1.4)' }, 1.35);
+  }, [reducedMotion, stopAutoScroll]);
 
   // Mobile ScrollTrigger choreography (< 768px)
   useLayoutEffect(() => {
@@ -310,17 +361,34 @@ export function MobileLandingView({
     <div ref={rootRef} className="md:hidden relative overflow-x-clip">
       <div className="fixed inset-0 bg-dot-grid pointer-events-none z-0" aria-hidden="true" />
 
-      {autoScrolling && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40">
+      {activeStep < 5 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 pointer-events-none">
           <button
+            ref={nextBtnRef}
+            id="mobile-next-slide-btn"
             type="button"
-            onClick={stopAutoScroll}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container/95 border border-primary/50 text-on-surface shadow-[0_8px_24px_-6px_rgba(240,112,48,0.35)] backdrop-blur-md font-fragment text-mono-xs"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleMobileNextSlide}
+            style={{ willChange: 'transform' }}
+            className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container/95 border border-outline text-on-surface shadow-[0_8px_24px_-6px_rgba(0,0,0,0.75)] backdrop-blur-md font-fragment text-mono-xs"
           >
-            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
-            <span>{autoStageLabel || 'Auto-scrolling'}</span>
-            <span className="text-on-surface-variant">· Pause</span>
+            <span>Next slide</span>
+            <span className="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">
+              arrow_downward
+            </span>
           </button>
+
+          {autoScrolling && (
+            <button
+              type="button"
+              onClick={stopAutoScroll}
+              className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container/95 border border-primary/50 text-on-surface shadow-[0_8px_24px_-6px_rgba(240,112,48,0.35)] backdrop-blur-md font-fragment text-mono-xs"
+            >
+              <span className="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
+              <span>{autoStageLabel || 'Auto-scrolling'}</span>
+              <span className="text-on-surface-variant">· Pause</span>
+            </button>
+          )}
         </div>
       )}
 

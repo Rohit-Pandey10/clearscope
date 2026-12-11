@@ -5,6 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { TravelingTile } from './TravelingTile.jsx';
 import {
   AUTO_TOUR_STAGES,
+  SLIDE_TIMES,
   STAGE_SNAP_PROGRESS,
   STEP_ITEMS,
   STEP_SCROLL_PX,
@@ -75,12 +76,15 @@ export function DesktopLandingStage({
   const [step3Paths, setStep3Paths] = useState([]);
   const [autoScrolling, setAutoScrolling] = useState(false);
   const [autoStageLabel, setAutoStageLabel] = useState('');
+  const [isAtFinalSlide, setIsAtFinalSlide] = useState(false);
   const pendingFocusRef = useRef(false);
   const targetPctRef = useRef(analysis.clarityPct);
   const currentTimeRef = useRef(0);
   const maxProgressSeenRef = useRef(0);
   const autoTourRef = useRef({ active: false, tween: null, timer: null });
   const programmaticLockUntilRef = useRef(0);
+  const nextBtnRef = useRef(null);
+  const nextAnimTlRef = useRef(null);
 
   targetPctRef.current = analysis.clarityPct;
 
@@ -267,6 +271,7 @@ export function DesktopLandingStage({
       window.removeEventListener('wheel', onUserInterrupt);
       window.removeEventListener('touchstart', onUserInterrupt);
       window.removeEventListener('keydown', onKey);
+      nextAnimTlRef.current?.kill();
       stopAutoScroll();
     };
   }, [stopAutoScroll]);
@@ -347,6 +352,80 @@ export function DesktopLandingStage({
     onAnalyseTrigger?.();
     startAutoScrollTour();
   }, [onAnalyseTrigger, startAutoScrollTour]);
+
+  const handleNextSlideClick = useCallback(() => {
+    stopAutoScroll();
+    const curTime = currentTimeRef.current;
+    const nextTime = SLIDE_TIMES.find((t) => t > curTime + 0.15);
+    if (nextTime === undefined) return;
+
+    programmaticLockUntilRef.current = Date.now() + 2100;
+
+    if (reducedMotion) {
+      scrollToStepTime(nextTime, false);
+      return;
+    }
+
+    const st = masterTlRef.current?.scrollTrigger;
+    const btn = nextBtnRef.current;
+    if (!st || !btn) {
+      scrollToStepTime(nextTime, false);
+      return;
+    }
+
+    const targetY =
+      st.start + (nextTime / TOTAL_TIMELINE_UNITS) * (st.end - st.start);
+    const scrollProxy = { y: window.scrollY };
+
+    nextAnimTlRef.current?.kill();
+    const tlBtn = gsap.timeline({
+      onComplete: () => {
+        nextAnimTlRef.current = null;
+      },
+    });
+    nextAnimTlRef.current = tlBtn;
+
+    // 1. Glide button to the side
+    tlBtn.to(btn, {
+      x: 220,
+      scale: 0.92,
+      duration: 0.28,
+      ease: 'power2.out',
+    });
+
+    // 2. Spin while scrolling smoothly and next stage appears
+    tlBtn.to(
+      scrollProxy,
+      {
+        y: targetY,
+        duration: 1.25,
+        ease: 'power2.inOut',
+        onUpdate: () => window.scrollTo(0, scrollProxy.y),
+      },
+      0.22
+    );
+    tlBtn.to(
+      btn,
+      {
+        rotation: '+=360',
+        duration: 1.2,
+        ease: 'power1.inOut',
+      },
+      0.24
+    );
+
+    // 3. Return to its resting position on the next slide
+    tlBtn.to(
+      btn,
+      {
+        x: 0,
+        scale: 1,
+        duration: 0.42,
+        ease: 'back.out(1.4)',
+      },
+      1.48
+    );
+  }, [reducedMotion, scrollToStepTime, stopAutoScroll]);
 
   const handleReturnToHero = useCallback(
     (e) => {
@@ -641,6 +720,10 @@ export function DesktopLandingStage({
 
             setIsHeroEditable((prev) => {
               const next = p <= 0.025;
+              return prev === next ? prev : next;
+            });
+            setIsAtFinalSlide((prev) => {
+              const next = time >= 5.55;
               return prev === next ? prev : next;
             });
 
@@ -953,18 +1036,35 @@ export function DesktopLandingStage({
         })}
       </aside>
 
-      {/* Subtle Auto-Scroll Status Pill (only visible during Analyse guided tour) */}
-      {autoScrolling && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40">
+      {/* Bottom Slide Controls: Next Slide button + optional Auto-scroll Pause pill */}
+      {!isAtFinalSlide && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 pointer-events-none">
           <button
+            ref={nextBtnRef}
+            id="next-slide-btn"
             type="button"
-            onClick={stopAutoScroll}
-            className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-surface-container/95 border border-primary/50 text-on-surface shadow-[0_8px_28px_-6px_rgba(240,112,48,0.35)] backdrop-blur-md font-fragment text-mono-xs hover:border-primary transition-colors"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleNextSlideClick}
+            style={{ willChange: 'transform' }}
+            className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container/95 border border-outline text-on-surface shadow-[0_8px_28px_-6px_rgba(0,0,0,0.75)] backdrop-blur-md font-fragment text-mono-xs hover:border-primary hover:text-primary transition-colors"
           >
-            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
-            <span>{autoStageLabel || 'Auto-scrolling'}</span>
-            <span className="text-on-surface-variant">· Pause</span>
+            <span>Next slide</span>
+            <span className="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">
+              arrow_downward
+            </span>
           </button>
+
+          {autoScrolling && (
+            <button
+              type="button"
+              onClick={stopAutoScroll}
+              className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container/95 border border-primary/50 text-on-surface shadow-[0_8px_28px_-6px_rgba(240,112,48,0.35)] backdrop-blur-md font-fragment text-mono-xs hover:border-primary transition-colors"
+            >
+              <span className="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
+              <span>{autoStageLabel || 'Auto-scrolling'}</span>
+              <span className="text-on-surface-variant">· Pause</span>
+            </button>
+          )}
         </div>
       )}
 
