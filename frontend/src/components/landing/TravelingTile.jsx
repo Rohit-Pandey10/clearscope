@@ -70,9 +70,7 @@ export const TravelingTile = forwardRef(function TravelingTile(
             : `prompt-tile-glass border ${
                 activeStep >= 4 ? 'border-primary/40' : 'border-outline'
               }`
-        } rounded-tile px-6 pt-5 ${
-          isHeroEditable ? 'pb-6' : 'pb-4'
-        } text-left transition-colors duration-150`}
+        } rounded-tile px-6 pt-5 pb-6 text-left transition-colors duration-150`}
       >
         <header className="flex items-center justify-between gap-gutter-sm mb-3">
           <span
@@ -84,7 +82,11 @@ export const TravelingTile = forwardRef(function TravelingTile(
           </span>
         </header>
 
-        <div className="relative flex items-center justify-between gap-4">
+        <div
+          className={`relative flex items-center justify-between ${
+            isHeroEditable ? 'gap-4' : 'gap-0'
+          }`}
+        >
           <div className="flex-1 min-w-0 grid">
             {/* Editable Hero Input (visible at Step 0) */}
             <div
@@ -125,7 +127,9 @@ export const TravelingTile = forwardRef(function TravelingTile(
             <p
               data-tile-quote-text
               aria-hidden={isHeroEditable}
-              className={`col-start-1 row-start-1 font-crimson-italic text-[25px] leading-[34px] tracking-[-0.2px] text-on-surface break-words transition-opacity duration-150 ${
+              className={`col-start-1 row-start-1 font-crimson-italic text-[25px] ${
+                isHeroEditable ? 'leading-[34px]' : 'leading-[52px]'
+              } tracking-[-0.2px] text-on-surface break-words transition-opacity duration-150 ${
                 isHeroEditable ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'
               }`}
             >
@@ -141,7 +145,7 @@ export const TravelingTile = forwardRef(function TravelingTile(
                       data-word-kind="vague"
                       data-span-id={tok.spanId || undefined}
                       data-vague-id={tok.vagueId || undefined}
-                      className="tile-word relative inline-block"
+                      className="tile-word relative inline-block leading-[1.16] align-baseline"
                     >
                       <span className="tile-word-label transition-colors duration-150">
                         {tok.text}
@@ -170,7 +174,7 @@ export const TravelingTile = forwardRef(function TravelingTile(
                       key={tok.id}
                       data-word-kind="clear"
                       data-span-id={tok.spanId || undefined}
-                      className="tile-word relative inline-block"
+                      className="tile-word relative inline-block leading-[1.16] align-baseline"
                     >
                       <span>{tok.text}</span>
                       <span
@@ -182,7 +186,11 @@ export const TravelingTile = forwardRef(function TravelingTile(
                   );
                 }
                 return (
-                  <span key={tok.id} data-word-kind="plain" className="tile-word inline-block">
+                  <span
+                    key={tok.id}
+                    data-word-kind="plain"
+                    className="tile-word inline-block leading-[1.16] align-baseline"
+                  >
                     {tok.text}
                   </span>
                 );
@@ -219,7 +227,7 @@ export const TravelingTile = forwardRef(function TravelingTile(
 
         {/* In-tile bottom-right Next slide / Back to top button (hidden on Hero, visible from Trace to end) */}
         {!isHeroEditable && (onNextSlide || onBackToTop) && (
-          <div className="mt-11 flex items-center justify-end">
+          <div className="mt-14 flex items-center justify-end">
             <button
               ref={nextBtnRef}
               id={isStaticFallback ? undefined : 'next-slide-btn'}
@@ -233,12 +241,33 @@ export const TravelingTile = forwardRef(function TravelingTile(
                 opacity: nextBtnHidden ? 0 : 1,
                 pointerEvents: nextBtnHidden || isBubbleAnimating ? 'none' : 'auto',
               }}
-              className="relative z-20 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-primary text-on-primary font-label text-[14px] leading-none font-semibold tracking-wide transition-opacity duration-150 hover:opacity-90 disabled:opacity-70 whitespace-nowrap shadow-[0_6px_18px_-4px_rgba(240,112,48,0.5)]"
+              className="relative z-20 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-primary text-on-primary font-label text-[13.5px] leading-none font-semibold tracking-wide transition-opacity duration-150 hover:opacity-90 disabled:opacity-70 whitespace-nowrap shadow-[0_6px_18px_-4px_rgba(240,112,48,0.5)]"
             >
               <span>{isAtFinalSlide ? 'Back to top' : 'Next slide'}</span>
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                {isAtFinalSlide ? 'arrow_upward' : 'arrow_downward'}
-              </span>
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                aria-hidden="true"
+                className="w-3.5 h-3.5 shrink-0"
+              >
+                {isAtFinalSlide ? (
+                  <path
+                    d="M10 15.5V4.5M10 4.5L5.5 9M10 4.5L14.5 9"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ) : (
+                  <path
+                    d="M10 4.5V15.5M10 15.5L5.5 11M10 15.5L14.5 11"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
+              </svg>
             </button>
           </div>
         )}

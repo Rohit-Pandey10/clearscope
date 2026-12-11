@@ -3,13 +3,15 @@
  * and its corresponding card in Trace or Questions.
  *
  * Geometry rules:
- * 1. Start at (x1, y1) — bottom-center of the word's underline.
- * 2. Drop straight DOWN vertically (zero sideways movement, zero wave) to dropY,
- *    using staggered parallel depths strictly below the quote text, underlines, and Next slide button.
- * 3. Curve softly along the horizontal lane past tileExitX (strictly outside the tile).
- * 4. Outside the tile only (x >= tileExitX -> x2, y2):
- *    - Vague words: smooth multi-oscillation S-curves (cubic Beziers) swooping into (x2, y2).
- *    - Clear words: calm, nearly straight S-curve into (x2, y2).
+ * 1. Start at (x1, y1) — bottom-center of the word's underline in SVG coordinates.
+ * 2. Drop straight DOWN vertically first (zero sideways shift or squiggle) to dropY,
+ *    using staggered depths per word so lines never cross near their starts or overlap
+ *    quote text, underlines, or the Next slide button.
+ * 3. Turn cleanly right with a rounded corner and exit horizontally past tileExitX
+ *    (strictly outside the tile).
+ * 4. Strictly outside the tile (x >= tileExitX -> x2, y2):
+ *    - Vague words: C1-smooth multi-wave S-curve / squiggle with horizontal entry & exit tangents.
+ *    - Clear words: C1-smooth gentle S-curve into (x2, y2).
  */
 export function buildConnectorPath({
   x1,
@@ -20,18 +22,20 @@ export function buildConnectorPath({
   tileExitX,
   isVague,
   waveSeed = 0,
+  cornerRadius = 10,
 }) {
-  const safeDropY = Math.max(y1 + 22, dropY);
-  const cornerR = Math.min(10, Math.max(5, (safeDropY - y1) * 0.25));
-  const safeExitX = Math.max(x1 + cornerR + 10, Math.min(tileExitX, x2 - 36));
+  const safeDropY = Math.max(y1 + 2, dropY);
+  const verticalSpan = safeDropY - y1;
+  const cornerR = Math.min(cornerRadius, Math.max(1.5, verticalSpan * 0.45));
+  const safeExitX = Math.max(x1 + cornerR + 8, Math.min(tileExitX, x2 - 24));
 
-  // 1. Straight vertical drop down -> 2. Smooth 90° turn -> horizontal exit below tile
+  // 1. Straight vertical drop -> 2. Smooth 90° turn -> straight horizontal exit past tile edge
   let d = `M ${x1.toFixed(1)} ${y1.toFixed(1)}`;
   d += ` L ${x1.toFixed(1)} ${(safeDropY - cornerR).toFixed(1)}`;
   d += ` Q ${x1.toFixed(1)} ${safeDropY.toFixed(1)}, ${(x1 + cornerR).toFixed(1)} ${safeDropY.toFixed(1)}`;
   d += ` L ${safeExitX.toFixed(1)} ${safeDropY.toFixed(1)}`;
 
-  // 3. Outside the tile: smooth S-curves / squiggles leading into the card left edge (x2, y2)
+  // 3. Outside the tile only: smooth S-curve / squiggle into left edge of target card (x2, y2)
   const dx = x2 - safeExitX;
   const dy = y2 - safeDropY;
 
@@ -41,36 +45,53 @@ export function buildConnectorPath({
   }
 
   if (!isVague) {
-    const c1x = safeExitX + dx * 0.45;
-    const c2x = safeExitX + dx * 0.65;
+    const c1x = safeExitX + dx * 0.48;
+    const c2x = safeExitX + dx * 0.52;
     d += ` C ${c1x.toFixed(1)} ${safeDropY.toFixed(1)}, ${c2x.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
     return d;
   }
 
-  // Flowing multi-wave S-curves outside the tile (amplitude ~12–15px) into target card
-  const segments = dx >= 100 ? 6 : 4;
-  const stepX = dx / segments;
-  const stepY = dy / segments;
-  const ctrlAmp = 16.5 + (waveSeed % 3) * 1.4;
-  const handleFrac = 0.34;
+  // Smooth C1-continuous Hermite-to-Bezier squiggle:
+  // y(t) = dropY + dy * smoothstep(t) + amp * sin(k * pi * t) * sin(pi * t)
+  // Both y'(0) = 0 and y'(1) = 0, so transitions from the horizontal lane and into the card are kink-free.
+  const k = dx >= 110 ? 5 : 3;
+  const phaseSign = waveSeed % 2 === 0 ? 1 : -1;
+  const amp = phaseSign * (14.5 + (waveSeed % 3) * 1.8);
+  const steps = k * 2;
+  const dt = 1 / steps;
 
-  for (let i = 0; i < segments; i++) {
-    const t0 = i / segments;
-    const t1 = (i + 1) / segments;
+  const evalY = (t) => {
+    const smooth = t * t * (3 - 2 * t);
+    const wave = amp * Math.sin(k * Math.PI * t) * Math.sin(Math.PI * t);
+    return safeDropY + dy * smooth + wave;
+  };
+
+  const evalDY = (t) => {
+    const dSmooth = 6 * t * (1 - t);
+    const kPi = k * Math.PI;
+    const pi = Math.PI;
+    const dWave =
+      amp *
+      (kPi * Math.cos(kPi * t) * Math.sin(pi * t) +
+        pi * Math.sin(kPi * t) * Math.cos(pi * t));
+    return dy * dSmooth + dWave;
+  };
+
+  for (let i = 0; i < steps; i++) {
+    const t0 = i * dt;
+    const t1 = (i + 1) * dt;
     const sx = safeExitX + dx * t0;
-    const sy = safeDropY + dy * t0;
+    const sy = evalY(t0);
     const ex = safeExitX + dx * t1;
-    const ey = safeDropY + dy * t1;
+    const ey = evalY(t1);
 
-    // Alternating crests & troughs with smooth C1 tangents
-    const sign = i % 2 === 0 ? 1 : -1;
-    const ampStart = i === 0 ? ctrlAmp * 0.65 : ctrlAmp;
-    const ampEnd = i === segments - 1 ? ctrlAmp * 0.55 : ctrlAmp;
+    const vy0 = evalDY(t0);
+    const vy1 = evalDY(t1);
 
-    const c1x = sx + stepX * handleFrac;
-    const c1y = sy + stepY * handleFrac + sign * ampStart;
-    const c2x = ex - stepX * handleFrac;
-    const c2y = ey - stepY * handleFrac + sign * ampEnd;
+    const c1x = sx + (dx * dt) / 3;
+    const c1y = sy + (vy0 * dt) / 3;
+    const c2x = ex - (dx * dt) / 3;
+    const c2y = ey - (vy1 * dt) / 3;
 
     d += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}`;
   }

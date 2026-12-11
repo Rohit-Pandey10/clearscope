@@ -291,9 +291,9 @@ export function MobileLandingView({
       const mainSideCenterY = sideY + bubbleRadius;
 
       const siblingSpecs = [
-        { radius: 9, burstX: -24, burstY: -18, orbitX: -28, orbitY: -28, bobAmp: -10, delay: 0.03 },
-        { radius: 7, burstX: 22, burstY: -14, orbitX: 28, orbitY: -20, bobAmp: 11, delay: 0.06 },
-        { radius: 5, burstX: 14, burstY: 22, orbitX: -18, orbitY: 34, bobAmp: -12, delay: 0.09 },
+        { radius: 10, burstX: -26, burstY: -20, orbitX: -32, orbitY: -28, bobAmp: -10, delay: 0.03 },
+        { radius: 7.5, burstX: 24, burstY: -16, orbitX: 30, orbitY: -20, bobAmp: 10, delay: 0.06 },
+        { radius: 5.5, burstX: 16, burstY: 24, orbitX: -20, orbitY: 36, bobAmp: -11, delay: 0.09 },
       ];
       const siblings = siblingSpecs
         .map((spec, i) => ({ spec, el: siblingRefs.current[i] }))
@@ -353,13 +353,16 @@ export function MobileLandingView({
       if (shadow) tlBtn.to(shadow, { scale: 0.9, y: 8, opacity: 0.5, duration: 0.4 }, 0.14);
 
       siblings.forEach(({ spec, el }) => {
+        const sibBobStart = 0.58 + spec.delay;
+        const sibConvergeStart = arrivalTime - 0.04 + spec.delay * 0.4;
+        const sibBobDur = Math.max(0.28, (sibConvergeStart - sibBobStart - 0.04) / 4);
         tlBtn.to(
           el,
           {
             x: btnCenterX + spec.burstX - spec.radius,
             y: btnCenterY + spec.burstY - spec.radius,
-            scale: 1.12,
-            opacity: 0.95,
+            scale: 1.15,
+            opacity: 1,
             duration: 0.22,
             ease: 'back.out(2.4)',
           },
@@ -380,12 +383,12 @@ export function MobileLandingView({
           el,
           {
             y: mainSideCenterY + spec.orbitY + spec.bobAmp - spec.radius,
-            duration: bobDuration * 0.95,
+            duration: sibBobDur,
             ease: 'sine.inOut',
             yoyo: true,
             repeat: 3,
           },
-          0.58 + spec.delay
+          sibBobStart
         );
         tlBtn.to(
           el,
@@ -400,12 +403,13 @@ export function MobileLandingView({
               const r = targetBtn?.getBoundingClientRect();
               return r ? r.top + r.height / 2 - spec.radius : mainSideCenterY;
             },
-            scale: 0.35,
+            scale: 0.3,
             opacity: 0,
             duration: 0.34,
             ease: 'power3.inOut',
+            overwrite: 'auto',
           },
-          arrivalTime - 0.04 + spec.delay * 0.5
+          sibConvergeStart
         );
       });
 
@@ -639,7 +643,13 @@ export function MobileLandingView({
       {!reducedMotion && (
         <>
           {[0, 1, 2].map((i) => {
-            const sz = i === 0 ? 'w-[18px] h-[18px]' : i === 1 ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5';
+            const sz = i === 0 ? 'w-5 h-5' : i === 1 ? 'w-[15px] h-[15px]' : 'w-[11px] h-[11px]';
+            const gl =
+              i === 0
+                ? 'top-[2px] left-[3px] w-2 h-1.5'
+                : i === 1
+                  ? 'top-[2px] left-[2.5px] w-1.5 h-1'
+                  : 'top-[1.5px] left-[2px] w-1 h-1';
             return (
               <div
                 key={`msib-${i}`}
@@ -648,8 +658,12 @@ export function MobileLandingView({
                 }}
                 aria-hidden="true"
                 style={{ willChange: 'transform, opacity' }}
-                className={`fixed top-0 left-0 ${sz} rounded-full bubble-sibling-3d pointer-events-none opacity-0 z-[44]`}
-              />
+                className={`fixed top-0 left-0 ${sz} rounded-full bubble-sibling-3d overflow-hidden pointer-events-none opacity-0 z-[44]`}
+              >
+                <span
+                  className={`pointer-events-none absolute ${gl} rounded-full -rotate-[30deg] bubble-sphere-gloss`}
+                />
+              </div>
             );
           })}
           <div
@@ -669,15 +683,22 @@ export function MobileLandingView({
               style={{ willChange: 'transform' }}
               className="relative w-12 h-12 rounded-full bubble-sphere-3d flex items-center justify-center overflow-hidden"
             >
-              <span className="pointer-events-none absolute top-1 left-2 w-4 h-2.5 rounded-full -rotate-[32deg] bubble-sphere-gloss" />
+              <span className="pointer-events-none absolute top-1 left-2 w-5 h-3 rounded-full -rotate-[32deg] bubble-sphere-gloss" />
+              <span className="pointer-events-none absolute bottom-1 right-1.5 w-3.5 h-2 rounded-full -rotate-[24deg] bubble-sphere-rim" />
               <span
                 ref={bubbleInnerRef}
                 style={{ willChange: 'transform' }}
-                className="relative z-10 text-on-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] flex items-center justify-center"
+                className="relative z-10 text-[#0A0A0A] drop-shadow-[0_1px_1px_rgba(255,255,255,0.45)] flex items-center justify-center"
               >
-                <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                  arrow_downward
-                </span>
+                <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5" aria-hidden="true">
+                  <path
+                    d="M12 5V19M12 19L6.5 13.5M12 19L17.5 13.5"
+                    stroke="currentColor"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </span>
             </div>
           </div>
@@ -766,9 +787,30 @@ export function MobileLandingView({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-on-primary font-label text-mono-xs font-semibold hover:opacity-90 disabled:opacity-70 whitespace-nowrap shadow-[0_4px_14px_-4px_rgba(240,112,48,0.45)]"
                 >
                   <span>{activeStep >= 5 ? 'Back to top' : 'Next slide'}</span>
-                  <span className="material-symbols-outlined text-body-xs" aria-hidden="true">
-                    {activeStep >= 5 ? 'arrow_upward' : 'arrow_downward'}
-                  </span>
+                  <svg
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 shrink-0"
+                  >
+                    {activeStep >= 5 ? (
+                      <path
+                        d="M10 15.5V4.5M10 4.5L5.5 9M10 4.5L14.5 9"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    ) : (
+                      <path
+                        d="M10 4.5V15.5M10 15.5L5.5 11M10 15.5L14.5 11"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    )}
+                  </svg>
                 </button>
               </div>
             </div>
