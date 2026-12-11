@@ -16,4 +16,23 @@ export const STEP_ITEMS = [
 
 export const TOTAL_TIMELINE_UNITS = 6; // 0..6 (Hero -> Lift/Trace -> Absorb/Questions -> Baseline -> Brief -> Final CTA)
 
+// Exact timeline progress positions where manual scroll snaps and stops
+export const STAGE_SNAP_PROGRESS = [
+  0,
+  1.55 / TOTAL_TIMELINE_UNITS,
+  2.88 / TOTAL_TIMELINE_UNITS,
+  3.88 / TOTAL_TIMELINE_UNITS,
+  4.88 / TOTAL_TIMELINE_UNITS,
+  5.85 / TOTAL_TIMELINE_UNITS,
+];
+
+// Guided auto-scroll tour triggered by clicking Analyse (glides to each stage and stops briefly)
+export const AUTO_TOUR_STAGES = [
+  { time: 1.55, travelSec: 1.05, pauseMs: 1800, label: 'Tracing the words' },
+  { time: 2.88, travelSec: 1.25, pauseMs: 2000, label: 'Questions on the tile' },
+  { time: 3.88, travelSec: 1.0, pauseMs: 1800, label: 'Baseline check' },
+  { time: 4.88, travelSec: 1.0, pauseMs: 1800, label: 'Becoming the brief' },
+  { time: 5.85, travelSec: 0.9, pauseMs: 0, label: 'Project Brief' },
+];
+
 export const TILE_BASE_WIDTH = 580; // Unscaled base width of the single traveling tile on desktop

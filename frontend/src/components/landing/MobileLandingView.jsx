@@ -65,9 +65,12 @@ export function MobileLandingView({
   const [barExpanded, setBarExpanded] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [autoScrolling, setAutoScrolling] = useState(false);
+  const [autoStageLabel, setAutoStageLabel] = useState('');
   const targetPctRef = useRef(analysis.clarityPct);
   const ringProgressRef = useRef(0);
   const scrolledPastHeroRef = useRef(false);
+  const autoTourRef = useRef({ active: false, tween: null, timer: null });
 
   targetPctRef.current = analysis.clarityPct;
 
@@ -100,9 +103,35 @@ export function MobileLandingView({
     el.style.height = `${Math.max(32, Math.min(el.scrollHeight, 120))}px`;
   }, [text]);
 
+  const stopAutoScroll = useCallback(() => {
+    const tour = autoTourRef.current;
+    if (!tour.active && !tour.tween && !tour.timer) return;
+    tour.active = false;
+    clearTimeout(tour.timer);
+    tour.timer = null;
+    tour.tween?.kill();
+    tour.tween = null;
+    setAutoScrolling(false);
+    setAutoStageLabel('');
+  }, []);
+
+  useEffect(() => {
+    const onInterrupt = () => {
+      if (autoTourRef.current.active) stopAutoScroll();
+    };
+    window.addEventListener('wheel', onInterrupt, { passive: true });
+    window.addEventListener('touchstart', onInterrupt, { passive: true });
+    return () => {
+      window.removeEventListener('wheel', onInterrupt);
+      window.removeEventListener('touchstart', onInterrupt);
+      stopAutoScroll();
+    };
+  }, [stopAutoScroll]);
+
   const scrollToHeroAndFocus = useCallback(
     (e) => {
       e?.preventDefault();
+      stopAutoScroll();
       setBarExpanded(false);
       onResetHeroCopy?.();
       window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
@@ -110,16 +139,65 @@ export function MobileLandingView({
         inputRef.current?.focus();
       }, reducedMotion ? 20 : 420);
     },
-    [reducedMotion, onResetHeroCopy]
+    [reducedMotion, onResetHeroCopy, stopAutoScroll]
   );
 
   const handleMobileAnalyse = useCallback(() => {
     onAnalyseTrigger?.();
-    const s2 = document.getElementById('mobile-step-2');
-    if (s2) {
-      s2.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+    stopAutoScroll();
+    if (reducedMotion) {
+      document.getElementById('mobile-step-2')?.scrollIntoView({ behavior: 'auto' });
+      return;
     }
-  }, [onAnalyseTrigger, reducedMotion]);
+
+    const stages = [
+      { id: 'mobile-step-2', label: 'Tracing the words', travelSec: 0.9, pauseMs: 1700 },
+      { id: 'mobile-step-3', label: 'Questions on the tile', travelSec: 0.9, pauseMs: 1800 },
+      { id: 'mobile-step-4', label: 'Baseline check', travelSec: 0.9, pauseMs: 1700 },
+      { id: 'mobile-step-5', label: 'Becoming the brief', travelSec: 0.9, pauseMs: 1700 },
+      { id: 'mobile-final-cta', label: 'Project Brief', travelSec: 0.85, pauseMs: 0 },
+    ];
+
+    const tour = autoTourRef.current;
+    tour.active = true;
+    setAutoScrolling(true);
+
+    const runStage = (idx) => {
+      if (!tour.active || idx >= stages.length) {
+        stopAutoScroll();
+        return;
+      }
+      const stg = stages[idx];
+      const el = document.getElementById(stg.id);
+      if (!el) {
+        stopAutoScroll();
+        return;
+      }
+      setAutoStageLabel(stg.label);
+      const topOffset = 112; // Clear sticky header + compact pinned bar
+      const targetY = Math.max(0, el.getBoundingClientRect().top + window.scrollY - topOffset);
+      const scrollProxy = { y: window.scrollY };
+      tour.tween = gsap.to(scrollProxy, {
+        y: targetY,
+        duration: stg.travelSec,
+        ease: 'power2.inOut',
+        onUpdate: () => {
+          if (tour.active) window.scrollTo(0, scrollProxy.y);
+        },
+        onComplete: () => {
+          tour.tween = null;
+          if (!tour.active) return;
+          if (stg.pauseMs > 0 && idx + 1 < stages.length) {
+            tour.timer = setTimeout(() => runStage(idx + 1), stg.pauseMs);
+          } else {
+            stopAutoScroll();
+          }
+        },
+      });
+    };
+
+    runStage(0);
+  }, [onAnalyseTrigger, reducedMotion, stopAutoScroll]);
 
   // Mobile ScrollTrigger choreography (< 768px)
   useLayoutEffect(() => {
@@ -231,6 +309,20 @@ export function MobileLandingView({
   return (
     <div ref={rootRef} className="md:hidden relative overflow-x-clip">
       <div className="fixed inset-0 bg-dot-grid pointer-events-none z-0" aria-hidden="true" />
+
+      {autoScrolling && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40">
+          <button
+            type="button"
+            onClick={stopAutoScroll}
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container/95 border border-primary/50 text-on-surface shadow-[0_8px_24px_-6px_rgba(240,112,48,0.35)] backdrop-blur-md font-fragment text-mono-xs"
+          >
+            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
+            <span>{autoStageLabel || 'Auto-scrolling'}</span>
+            <span className="text-on-surface-variant">· Pause</span>
+          </button>
+        </div>
+      )}
 
       {/* Mobile Header + Compact Sticky Pinned Tile Bar */}
       <header className="sticky top-0 z-40 border-b border-outline-variant bg-surface/90 backdrop-blur-md">
@@ -462,7 +554,10 @@ export function MobileLandingView({
                           key={chip.label}
                           type="button"
                           onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => onToggleAnswer(q.id, chip.label)}
+                          onClick={() => {
+                            stopAutoScroll();
+                            onToggleAnswer(q.id, chip.label);
+                          }}
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
                             isSelected
                               ? 'bg-primary/15 border-primary text-primary'

@@ -4,6 +4,8 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { TravelingTile } from './TravelingTile.jsx';
 import {
+  AUTO_TOUR_STAGES,
+  STAGE_SNAP_PROGRESS,
   STEP_ITEMS,
   STEP_SCROLL_PX,
   TILE_BASE_WIDTH,
@@ -71,10 +73,14 @@ export function DesktopLandingStage({
   const [reducedMotion, setReducedMotion] = useState(false);
   const [step2Paths, setStep2Paths] = useState([]);
   const [step3Paths, setStep3Paths] = useState([]);
+  const [autoScrolling, setAutoScrolling] = useState(false);
+  const [autoStageLabel, setAutoStageLabel] = useState('');
   const pendingFocusRef = useRef(false);
   const targetPctRef = useRef(analysis.clarityPct);
   const currentTimeRef = useRef(0);
   const maxProgressSeenRef = useRef(0);
+  const autoTourRef = useRef({ active: false, tween: null, timer: null });
+  const programmaticLockUntilRef = useRef(0);
 
   targetPctRef.current = analysis.clarityPct;
 
@@ -230,8 +236,45 @@ export function DesktopLandingStage({
     }
   }, [isHeroEditable]);
 
+  const stopAutoScroll = useCallback(() => {
+    const tour = autoTourRef.current;
+    if (!tour.active && !tour.tween && !tour.timer) return;
+    tour.active = false;
+    clearTimeout(tour.timer);
+    tour.timer = null;
+    tour.tween?.kill();
+    tour.tween = null;
+    setAutoScrolling(false);
+    setAutoStageLabel('');
+  }, []);
+
+  // Cancel auto-scroll immediately if the user manually scrolls or uses navigation keys
+  useEffect(() => {
+    const onUserInterrupt = () => {
+      if (autoTourRef.current.active) {
+        stopAutoScroll();
+      }
+    };
+    window.addEventListener('wheel', onUserInterrupt, { passive: true });
+    window.addEventListener('touchstart', onUserInterrupt, { passive: true });
+    const onKey = (e) => {
+      if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Space', 'Home', 'End'].includes(e.code)) {
+        onUserInterrupt();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('wheel', onUserInterrupt);
+      window.removeEventListener('touchstart', onUserInterrupt);
+      window.removeEventListener('keydown', onKey);
+      stopAutoScroll();
+    };
+  }, [stopAutoScroll]);
+
   const scrollToStepTime = useCallback(
     (targetTime, focusHero = false) => {
+      stopAutoScroll();
+      programmaticLockUntilRef.current = Date.now() + 1400;
       if (focusHero) {
         pendingFocusRef.current = true;
         onResetHeroCopy?.();
@@ -252,13 +295,58 @@ export function DesktopLandingStage({
         st.start + (targetTime / TOTAL_TIMELINE_UNITS) * (st.end - st.start);
       window.scrollTo({ top: targetY, behavior: 'smooth' });
     },
-    [reducedMotion, onResetHeroCopy]
+    [reducedMotion, onResetHeroCopy, stopAutoScroll]
   );
+
+  const startAutoScrollTour = useCallback(() => {
+    stopAutoScroll();
+    if (reducedMotion) {
+      document.getElementById('step-2')?.scrollIntoView({ behavior: 'auto' });
+      return;
+    }
+    const st = masterTlRef.current?.scrollTrigger;
+    if (!st) return;
+
+    const tour = autoTourRef.current;
+    tour.active = true;
+    setAutoScrolling(true);
+
+    const runStage = (idx) => {
+      if (!tour.active || idx >= AUTO_TOUR_STAGES.length) {
+        stopAutoScroll();
+        return;
+      }
+      const stage = AUTO_TOUR_STAGES[idx];
+      setAutoStageLabel(stage.label);
+      const targetY =
+        st.start + (stage.time / TOTAL_TIMELINE_UNITS) * (st.end - st.start);
+      const scrollProxy = { y: window.scrollY };
+      tour.tween = gsap.to(scrollProxy, {
+        y: targetY,
+        duration: stage.travelSec,
+        ease: 'power2.inOut',
+        onUpdate: () => {
+          if (tour.active) window.scrollTo(0, scrollProxy.y);
+        },
+        onComplete: () => {
+          tour.tween = null;
+          if (!tour.active) return;
+          if (stage.pauseMs > 0 && idx + 1 < AUTO_TOUR_STAGES.length) {
+            tour.timer = setTimeout(() => runStage(idx + 1), stage.pauseMs);
+          } else {
+            stopAutoScroll();
+          }
+        },
+      });
+    };
+
+    runStage(0);
+  }, [reducedMotion, stopAutoScroll]);
 
   const handleAnalyseClick = useCallback(() => {
     onAnalyseTrigger?.();
-    scrollToStepTime(1.55, false);
-  }, [onAnalyseTrigger, scrollToStepTime]);
+    startAutoScrollTour();
+  }, [onAnalyseTrigger, startAutoScrollTour]);
 
   const handleReturnToHero = useCallback(
     (e) => {
@@ -513,6 +601,28 @@ export function DesktopLandingStage({
           pin: stage,
           anticipatePin: 1,
           invalidateOnRefresh: true,
+          snap: {
+            snapTo: (value) => {
+              // Skip snap while guided auto-scroll tour or programmatic rail jump is active
+              if (autoTourRef.current.active || Date.now() < programmaticLockUntilRef.current) {
+                return value;
+              }
+              let closest = STAGE_SNAP_PROGRESS[0];
+              let bestDist = Math.abs(value - closest);
+              for (const target of STAGE_SNAP_PROGRESS) {
+                const d = Math.abs(value - target);
+                if (d < bestDist) {
+                  bestDist = d;
+                  closest = target;
+                }
+              }
+              return closest;
+            },
+            duration: { min: 0.25, max: 0.55 },
+            delay: 0.16,
+            ease: 'power2.inOut',
+            inertia: false,
+          },
           onRefresh: () => {
             measureConnectors();
             syncDynamicEffects(currentTimeRef.current);
@@ -843,6 +953,21 @@ export function DesktopLandingStage({
         })}
       </aside>
 
+      {/* Subtle Auto-Scroll Status Pill (only visible during Analyse guided tour) */}
+      {autoScrolling && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40">
+          <button
+            type="button"
+            onClick={stopAutoScroll}
+            className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-surface-container/95 border border-primary/50 text-on-surface shadow-[0_8px_28px_-6px_rgba(240,112,48,0.35)] backdrop-blur-md font-fragment text-mono-xs hover:border-primary transition-colors"
+          >
+            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
+            <span>{autoStageLabel || 'Auto-scrolling'}</span>
+            <span className="text-on-surface-variant">· Pause</span>
+          </button>
+        </div>
+      )}
+
       {/* ONE Real Traveling Prompt Tile (position: fixed, GPU transform only) */}
       {!reducedMotion && (
         <TravelingTile
@@ -1166,7 +1291,10 @@ export function DesktopLandingStage({
                                   key={chip.label}
                                   type="button"
                                   onMouseDown={(e) => e.preventDefault()}
-                                  onClick={() => onToggleAnswer(q.id, chip.label)}
+                                  onClick={() => {
+                                    stopAutoScroll();
+                                    onToggleAnswer(q.id, chip.label);
+                                  }}
                                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border font-fragment text-mono-xs transition-colors ${
                                     isSelected
                                       ? 'bg-primary/15 border-primary text-primary'
