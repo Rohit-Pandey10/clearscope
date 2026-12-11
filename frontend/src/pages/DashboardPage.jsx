@@ -71,22 +71,22 @@ export default function DashboardPage() {
 
       {/* Active Request & Next Steps */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2 min-w-0">
           <CardHeader>
             <CardTitle>Active Request</CardTitle>
-            <Link to="/intake" className="text-xs font-medium text-[#6EC4B4] hover:underline">
+            <Link to="/intake" className="shrink-0 text-xs font-medium text-[#6EC4B4] hover:underline">
               Open in analyser →
             </Link>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div>
-              <div className="text-sm font-semibold text-[#F2F4F7]">{requestTitle}</div>
-              <p className="mt-1.5 text-sm text-[#9AA4B2] leading-relaxed">{brief}</p>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-[#F2F4F7] break-words">{requestTitle}</div>
+              <p className="mt-1.5 text-sm text-[#9AA4B2] leading-relaxed break-words">{brief}</p>
             </div>
             <div className="border-t border-[#222831] pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               {gaps.map((g) => (
-                <div key={g.id} className="flex items-center justify-between rounded-[8px] border border-[#222831] bg-[#181D24]/60 px-3 py-2">
-                  <span className="truncate text-[#F2F4F7] pr-2">{g.title}</span>
+                <div key={g.id} className="min-w-0 flex items-center justify-between gap-2 rounded-[8px] border border-[#222831] bg-[#181D24]/60 px-3 py-2">
+                  <span className="min-w-0 truncate text-[#F2F4F7]">{g.title}</span>
                   <span className="shrink-0 text-[#9AA4B2]">
                     {g.status === 'resolved' ? 'Covered' : g.baselineStatus === 'unclear' ? 'Unclear' : 'Missing'}
                   </span>

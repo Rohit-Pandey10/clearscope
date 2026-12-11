@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, CheckCircle2, Copy } from 'lucide-react';
+import { AutoTextarea } from '../components/ui/AutoTextarea.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
@@ -41,11 +42,11 @@ export default function QuestionsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
             Questions to Clarify
           </h1>
-          <p className="mt-1 text-sm text-[#9AA4B2]">
+          <p className="mt-1 text-sm text-[#9AA4B2] break-words">
             Customize and copy follow-up questions for <span className="text-[#F2F4F7]">{requestTitle}</span>.
           </p>
         </div>
@@ -106,7 +107,7 @@ export default function QuestionsPage() {
               return (
                 <div key={q.id} className="p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-sm font-semibold text-[#F2F4F7]">{q.title}</div>
+                    <div className="min-w-0 text-sm font-semibold text-[#F2F4F7] break-words">{q.title}</div>
                     <div className="flex items-center gap-3">
                       <span
                         className={cn(
@@ -132,19 +133,18 @@ export default function QuestionsPage() {
                     <label htmlFor={`page-q-prompt-${q.id}`} className="block text-[11px] text-[#6B7584] mb-1">
                       Question wording (editable)
                     </label>
-                    <input
+                    <AutoTextarea
                       id={`page-q-prompt-${q.id}`}
-                      type="text"
                       value={q.prompt}
                       onChange={(e) => updateQuestionPrompt(q.id, e.target.value)}
-                      className="w-full rounded-[8px] border border-[#222831] bg-[#181D24]/70 px-3 py-2 text-sm text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+                      className="rounded-[8px] border border-[#222831] bg-[#181D24]/70 px-3 py-2 text-sm leading-relaxed text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
                     />
                   </div>
 
                   {resolved ? (
                     <div className="flex items-start gap-2 rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7]">
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34D399] mt-0.5" />
-                      <span>{q.answer}</span>
+                      <span className="min-w-0 flex-1 break-words">{q.answer}</span>
                     </div>
                   ) : (
                     <div className="space-y-2.5">

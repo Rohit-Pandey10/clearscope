@@ -144,7 +144,7 @@ export default function AppLayout() {
                 }}
                 className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm transition-colors hover:bg-[#181D24]"
               >
-                <span className="truncate text-[#F2F4F7]">{item.title}</span>
+                <span className="min-w-0 truncate text-[#F2F4F7]">{item.title}</span>
                 <span className="shrink-0 text-xs text-[#6B7584]">{item.kind}</span>
               </button>
             ))
@@ -162,7 +162,7 @@ export default function AppLayout() {
       >
         <div className="p-5 space-y-4">
           <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4 max-h-64 overflow-y-auto">
-            <pre className="whitespace-pre-wrap text-xs leading-relaxed text-[#9AA4B2] font-sans">
+            <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[#9AA4B2] font-sans">
               {markdownSpec}
             </pre>
           </div>
@@ -203,7 +203,7 @@ export default function AppLayout() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 rounded-[10px] border border-[#2A313C] bg-[#181D24] px-4 py-2.5 text-xs font-medium text-[#F2F4F7] shadow-lg"
+          className="fixed bottom-5 right-5 z-50 max-w-[calc(100vw-2.5rem)] rounded-[10px] border border-[#2A313C] bg-[#181D24] px-4 py-2.5 text-xs font-medium text-[#F2F4F7] shadow-lg break-words"
         >
           {toast}
         </div>

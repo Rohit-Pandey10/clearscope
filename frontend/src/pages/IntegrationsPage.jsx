@@ -29,7 +29,7 @@ export default function IntegrationsPage() {
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
           Export &amp; Sharing
         </h1>
-        <p className="mt-1 text-sm text-[#9AA4B2]">
+        <p className="mt-1 text-sm text-[#9AA4B2] break-words">
           Real export and draft-sharing options currently available for{' '}
           <span className="text-[#F2F4F7]">{requestTitle}</span>.
         </p>
@@ -55,12 +55,12 @@ export default function IntegrationsPage() {
         </CardHeader>
         <div className="divide-y divide-[#222831]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2.5">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="text-sm font-semibold text-[#F2F4F7]">Clipboard &amp; Markdown Download</span>
                 <span className="text-xs font-medium text-[#34D399]">Available</span>
               </div>
-              <p className="text-xs text-[#9AA4B2]">
+              <p className="text-xs text-[#9AA4B2] break-words">
                 Copy your edited brief and questions directly or download as a Markdown file.
               </p>
             </div>
@@ -77,14 +77,14 @@ export default function IntegrationsPage() {
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2.5">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="text-sm font-semibold text-[#F2F4F7]">Shareable Draft Links</span>
                 <span className="text-xs font-medium text-[#9AA4B2]">
                   {serverHealth.drafts ? 'Enabled' : 'Disabled'}
                 </span>
               </div>
-              <p className="text-xs text-[#9AA4B2]">
+              <p className="text-xs text-[#9AA4B2] break-words">
                 {serverHealth.drafts
                   ? 'Save a 30-day link via /api/drafts so teammates or clients can view the same draft.'
                   : 'MongoDB draft storage is not configured on the server; drafts are saved in your browser.'}

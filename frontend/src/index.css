@@ -28,6 +28,7 @@
 @layer base {
   html {
     color-scheme: dark;
+    scroll-padding-top: 5rem;
   }
   body {
     background-color: var(--bg-canvas);
@@ -62,7 +63,7 @@
 @layer components {
   /* Semantic inline quote highlights inside client messages */
   .mark {
-    @apply cursor-pointer rounded-[5px] px-1.5 py-0.5 text-inherit transition-colors duration-150 inline;
+    @apply cursor-pointer rounded-[5px] px-1.5 py-0.5 text-inherit transition-colors duration-150 inline break-words;
     font: inherit;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;

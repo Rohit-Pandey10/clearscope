@@ -130,7 +130,7 @@ export default function GapRadarPage() {
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
           Baseline Coverage
         </h1>
-        <p className="mt-1 text-sm text-[#9AA4B2]">
+        <p className="mt-1 text-sm text-[#9AA4B2] break-words">
           Every request is checked against the same 5 baseline areas for <span className="text-[#F2F4F7]">{requestTitle}</span>.
         </p>
       </div>
@@ -195,7 +195,7 @@ export default function GapRadarPage() {
                   return (
                     <div key={gap.id} className="p-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-sm font-semibold text-[#F2F4F7]">{gap.title}</div>
+                        <div className="min-w-0 text-sm font-semibold text-[#F2F4F7] break-words">{gap.title}</div>
                         <span
                           className={cn(
                             'text-xs font-medium shrink-0',
@@ -205,12 +205,12 @@ export default function GapRadarPage() {
                           {isUnclear ? 'Unclear' : 'Missing'}
                         </span>
                       </div>
-                      <p className="text-sm leading-relaxed text-[#9AA4B2]">{gap.description}</p>
+                      <p className="text-sm leading-relaxed text-[#9AA4B2] break-words">{gap.description}</p>
                       <div>
                         <Button
                           variant="secondary"
                           size="sm"
-                          className="whitespace-normal text-left"
+                          className="h-auto whitespace-normal break-words text-left"
                           onClick={() => resolveGap(gap.id)}
                         >
                           {gap.actionLabel || 'Mark as covered'}
@@ -229,8 +229,8 @@ export default function GapRadarPage() {
                   <div className="flex items-start gap-2.5 min-w-0">
                     <CheckCircle2 className="h-4 w-4 text-[#34D399] shrink-0 mt-0.5" />
                     <div className="min-w-0">
-                      <div className="text-sm font-medium text-[#9AA4B2]">{gap.title}</div>
-                      <div className="mt-0.5 text-xs text-[#6B7584]">
+                      <div className="text-sm font-medium text-[#9AA4B2] break-words">{gap.title}</div>
+                      <div className="mt-0.5 text-xs text-[#6B7584] break-words">
                         {gap.resolvedText || gap.description}
                       </div>
                     </div>
@@ -267,7 +267,7 @@ export default function GapRadarPage() {
                   >
                     <span
                       className={cn(
-                        'text-[#9AA4B2]',
+                        'min-w-0 break-words text-[#9AA4B2]',
                         rec.applied && 'line-through text-[#6B7584]'
                       )}
                     >

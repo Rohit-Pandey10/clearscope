@@ -268,7 +268,7 @@ export default function LandingPage() {
             aria-label="ClearScope Interactive Request Workspace Preview"
             className="mt-9 w-full rounded-[16px] border border-[#222831] bg-[#12161B] shadow-[0_28px_80px_-24px_rgba(0,0,0,0.9)] overflow-hidden"
           >
-            <div className="grid grid-cols-1 lg:grid-cols-[190px_275px_1fr] min-h-[430px]">
+            <div className="grid grid-cols-1 lg:grid-cols-[190px_275px_minmax(0,1fr)] min-h-[430px]">
               {/* Left Rail */}
               <div className="hidden lg:flex flex-col justify-between border-r border-[#222831] bg-[#0F1317] p-4">
                 <div className="space-y-4">
@@ -310,7 +310,7 @@ export default function LandingPage() {
               </div>
 
               {/* Middle Column: Real Sample Requests */}
-              <div className="border-b lg:border-b-0 lg:border-r border-[#222831] bg-[#12161B] flex flex-col">
+              <div className="min-w-0 border-b lg:border-b-0 lg:border-r border-[#222831] bg-[#12161B] flex flex-col">
                 <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#222831]">
                   <span className="text-sm font-semibold text-[#F2F4F7]">Sample Requests</span>
                 </div>
@@ -331,14 +331,16 @@ export default function LandingPage() {
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <span className="text-xs font-medium text-[#F2F4F7] leading-snug">
+                          <span className="min-w-0 text-xs font-medium text-[#F2F4F7] leading-snug break-words">
                             {req.title}
                           </span>
                           <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9AA4B2] shrink-0 pt-0.5">
                             <StatusDot color={req.statusColor} />
                           </span>
                         </div>
-                        <div className="mt-1 truncate text-[11px] text-[#6B7584]">{req.snippet}</div>
+                        <div className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#6B7584] break-words">
+                          {req.fullText}
+                        </div>
                       </button>
                     );
                   })}
@@ -349,10 +351,10 @@ export default function LandingPage() {
               <div className="bg-[#14191F] p-5 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-base sm:text-lg font-semibold text-[#F2F4F7]">
+                    <h2 className="min-w-0 text-base sm:text-lg font-semibold text-[#F2F4F7] break-words">
                       {selected.title}
                     </h2>
-                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9AA4B2]">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#9AA4B2]">
                       <StatusDot color={selected.statusColor} />
                       {selected.status}
                     </span>
@@ -364,14 +366,14 @@ export default function LandingPage() {
                       <FileText className="h-3.5 w-3.5 text-[#6B7584]" />
                       <span>Original client message</span>
                     </div>
-                    <p className="text-sm sm:text-[15px] leading-relaxed text-[#F2F4F7]">
+                    <p className="text-sm sm:text-[15px] leading-[1.8] text-[#F2F4F7] break-words">
                       {selected.segments.map((seg, idx) =>
                         seg.kind ? (
                           <span
                             key={idx}
                             title={seg.hint}
                             className={cn(
-                              'rounded-[5px] px-1.5 py-0.5 mx-0.5 inline-block leading-snug',
+                              'rounded-[5px] px-1.5 py-0.5 mx-0.5 inline [box-decoration-break:clone] [-webkit-box-decoration-break:clone]',
                               seg.kind === 'confirmed'
                                 ? 'bg-[#34D399]/18 text-[#D1FAE5] border border-[#34D399]/30'
                                 : 'bg-[#F59E0B]/18 text-[#FEF3C7] border border-[#F59E0B]/30'
@@ -391,50 +393,50 @@ export default function LandingPage() {
                     <div className="text-xs font-medium text-[#9AA4B2]">Findings</div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
-                        <div>
+                      <div className="min-w-0 rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
+                        <div className="min-w-0">
                           <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#34D399]">
                             <StatusDot color="emerald" />
                             <span>CONFIRMED</span>
                             <span className="font-normal text-[#6B7584]">{selected.confirmedCount}</span>
                           </div>
-                          <div className="mt-2 text-sm font-medium text-[#F2F4F7]">
+                          <div className="mt-2 text-sm font-medium text-[#F2F4F7] break-words">
                             {selected.confirmedValue}
                           </div>
                         </div>
-                        <div className="text-[11px] text-[#6B7584] leading-snug">
+                        <div className="text-[11px] text-[#6B7584] leading-snug break-words">
                           {selected.confirmedSource}
                         </div>
                       </div>
 
-                      <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
-                        <div>
+                      <div className="min-w-0 rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
+                        <div className="min-w-0">
                           <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#F59E0B]">
                             <StatusDot color="amber" />
                             <span>UNCLEAR</span>
                             <span className="font-normal text-[#6B7584]">{selected.unclearCount}</span>
                           </div>
-                          <div className="mt-2 text-sm font-medium text-[#F2F4F7]">
+                          <div className="mt-2 text-sm font-medium text-[#F2F4F7] break-words">
                             {selected.unclearValue}
                           </div>
                         </div>
-                        <div className="text-[11px] text-[#6B7584] leading-snug">
+                        <div className="text-[11px] text-[#6B7584] leading-snug break-words">
                           {selected.unclearSource}
                         </div>
                       </div>
 
-                      <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
-                        <div>
+                      <div className="min-w-0 rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
+                        <div className="min-w-0">
                           <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#F87171]">
                             <span className="h-1.5 w-1.5 rounded-full bg-[#F87171]" aria-hidden="true" />
                             <span>MISSING</span>
                             <span className="font-normal text-[#6B7584]">{selected.missingCount}</span>
                           </div>
-                          <div className="mt-2 text-sm font-medium text-[#F2F4F7]">
+                          <div className="mt-2 text-sm font-medium text-[#F2F4F7] break-words">
                             {selected.missingValue}
                           </div>
                         </div>
-                        <div className="text-[11px] text-[#6B7584] leading-snug">
+                        <div className="text-[11px] text-[#6B7584] leading-snug break-words">
                           {selected.missingSource}
                         </div>
                       </div>
@@ -444,16 +446,16 @@ export default function LandingPage() {
 
                 {/* Questions to Clarify */}
                 <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/60 p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                  <div className="space-y-2">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex items-center gap-1.5 text-xs font-medium text-[#F2F4F7]">
-                      <HelpCircle className="h-3.5 w-3.5 text-[#6EC4B4]" />
+                      <HelpCircle className="h-3.5 w-3.5 text-[#6EC4B4] shrink-0" />
                       <span>Questions to clarify</span>
                     </div>
-                    <ul className="space-y-1 text-xs text-[#9AA4B2]">
+                    <ul className="space-y-1.5 text-xs text-[#9AA4B2]">
                       {selected.questions.map((q) => (
-                        <li key={q} className="flex items-center gap-2">
-                          <ArrowRight className="h-3 w-3 text-[#6B7584] shrink-0" />
-                          <span>{q}</span>
+                        <li key={q} className="flex items-start gap-2">
+                          <ArrowRight className="h-3 w-3 text-[#6B7584] shrink-0 mt-1" />
+                          <span className="min-w-0 break-words">{q}</span>
                         </li>
                       ))}
                     </ul>

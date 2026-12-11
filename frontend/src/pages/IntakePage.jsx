@@ -13,6 +13,7 @@ import {
   Loader2,
   RotateCcw,
 } from 'lucide-react';
+import { AutoTextarea } from '../components/ui/AutoTextarea.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { Progress } from '../components/ui/Progress.jsx';
@@ -97,7 +98,7 @@ export default function IntakePage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7] break-words">
             {requestTitle}
           </h1>
           <p className="mt-1 text-sm text-[#9AA4B2]">
@@ -168,7 +169,7 @@ export default function IntakePage() {
                 <div className="space-y-3">
                   <p
                     data-testid="source-text"
-                    className="whitespace-pre-wrap rounded-[10px] border border-[#222831] bg-[#181D24] p-4 text-[15px] leading-[1.7] text-[#F2F4F7]"
+                    className="whitespace-pre-wrap break-words rounded-[10px] border border-[#222831] bg-[#181D24] p-4 text-[15px] leading-[1.7] text-[#F2F4F7]"
                   >
                     {segments.map((s, i) =>
                       s.item ? (
@@ -253,8 +254,8 @@ export default function IntakePage() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               {/* Confirmed */}
-              <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-4 flex flex-col justify-between gap-3">
-                <div>
+              <div className="min-w-0 rounded-[12px] border border-[#222831] bg-[#12161B] p-4 flex flex-col justify-between gap-3">
+                <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#34D399]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" />
                     <span>Confirmed</span>
@@ -274,7 +275,7 @@ export default function IntakePage() {
                               setShowHighlights(true);
                               setActiveHighlightId(item.id);
                             }}
-                            className="text-left text-sm font-medium text-[#F2F4F7] hover:text-[#6EC4B4] transition-colors"
+                            className="w-full text-left text-sm font-medium text-[#F2F4F7] hover:text-[#6EC4B4] transition-colors break-words"
                           >
                             {item.label}
                           </button>
@@ -283,7 +284,7 @@ export default function IntakePage() {
                     )}
                   </ul>
                 </div>
-                <div className="text-[11px] text-[#6B7584] leading-snug border-t border-[#222831] pt-2.5 truncate">
+                <div className="text-[11px] text-[#6B7584] leading-snug border-t border-[#222831] pt-2.5 break-words">
                   {confirmedItems[0]?.quote
                     ? `Source: “${confirmedItems[0].quote}”`
                     : 'No confirmed quotes yet'}
@@ -291,8 +292,8 @@ export default function IntakePage() {
               </div>
 
               {/* Unclear */}
-              <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-4 flex flex-col justify-between gap-3">
-                <div>
+              <div className="min-w-0 rounded-[12px] border border-[#222831] bg-[#12161B] p-4 flex flex-col justify-between gap-3">
+                <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#F59E0B]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#F59E0B]" />
                     <span>Unclear</span>
@@ -312,7 +313,7 @@ export default function IntakePage() {
                               setShowHighlights(true);
                               setActiveHighlightId(item.id);
                             }}
-                            className="text-left text-sm font-medium text-[#F2F4F7] hover:text-[#F59E0B] transition-colors"
+                            className="w-full text-left text-sm font-medium text-[#F2F4F7] hover:text-[#F59E0B] transition-colors break-words"
                           >
                             “{item.quote}”
                           </button>
@@ -321,14 +322,14 @@ export default function IntakePage() {
                     )}
                   </ul>
                 </div>
-                <div className="text-[11px] text-[#6B7584] leading-snug border-t border-[#222831] pt-2.5 truncate">
+                <div className="text-[11px] text-[#6B7584] leading-snug border-t border-[#222831] pt-2.5 break-words">
                   {unclearItems[0]?.reason || 'No ambiguous phrases found'}
                 </div>
               </div>
 
               {/* Missing */}
-              <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-4 flex flex-col justify-between gap-3">
-                <div>
+              <div className="min-w-0 rounded-[12px] border border-[#222831] bg-[#12161B] p-4 flex flex-col justify-between gap-3">
+                <div className="min-w-0">
                   <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#F87171]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#F87171]" />
                     <span>Missing</span>
@@ -341,14 +342,14 @@ export default function IntakePage() {
                       <li className="text-xs text-[#6B7584]">All 5 baseline areas addressed.</li>
                     ) : (
                       missingItems.map((item) => (
-                        <li key={item.id} className="text-sm font-medium text-[#F2F4F7]">
+                        <li key={item.id} className="text-sm font-medium text-[#F2F4F7] break-words">
                           {item.title}
                         </li>
                       ))
                     )}
                   </ul>
                 </div>
-                <div className="text-[11px] text-[#6B7584] leading-snug border-t border-[#222831] pt-2.5">
+                <div className="text-[11px] text-[#6B7584] leading-snug border-t border-[#222831] pt-2.5 break-words">
                   {missingItems.length > 0 ? 'Not mentioned in message' : 'All baseline areas covered'}
                 </div>
               </div>
@@ -392,7 +393,7 @@ export default function IntakePage() {
                   return (
                     <div key={q.id} className="p-5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="text-sm font-semibold text-[#F2F4F7]">{q.title}</div>
+                        <div className="min-w-0 text-sm font-semibold text-[#F2F4F7] break-words">{q.title}</div>
                         <div className="flex items-center gap-3 shrink-0">
                           <span
                             className={cn(
@@ -419,19 +420,18 @@ export default function IntakePage() {
                         <label htmlFor={`q-prompt-${q.id}`} className="block text-[11px] text-[#6B7584] mb-1">
                           Question wording (editable before copying)
                         </label>
-                        <input
+                        <AutoTextarea
                           id={`q-prompt-${q.id}`}
-                          type="text"
                           value={q.prompt}
                           onChange={(e) => updateQuestionPrompt(q.id, e.target.value)}
-                          className="w-full rounded-[8px] border border-[#222831] bg-[#181D24]/70 px-3 py-2 text-sm text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+                          className="rounded-[8px] border border-[#222831] bg-[#181D24]/70 px-3 py-2 text-sm leading-relaxed text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
                         />
                       </div>
 
                       {isResolved ? (
                         <div className="flex items-start gap-2 rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7]">
                           <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34D399] mt-0.5" />
-                          <span>{q.answer}</span>
+                          <span className="min-w-0 flex-1 break-words">{q.answer}</span>
                         </div>
                       ) : (
                         <div className="space-y-2.5 pt-1">
@@ -505,11 +505,11 @@ export default function IntakePage() {
             <CardContent className="space-y-3">
               {briefSections.map((sec) => (
                 <div key={sec.key} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <label htmlFor={`brief-${sec.key}`} className="font-medium text-[#9AA4B2]">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <label htmlFor={`brief-${sec.key}`} className="min-w-0 font-medium text-[#9AA4B2] break-words">
                       {sec.label}
                     </label>
-                    <span className="text-[11px] text-[#6B7584]">
+                    <span className="shrink-0 text-[11px] text-[#6B7584]">
                       {sec.status === 'covered'
                         ? 'Confirmed'
                         : sec.status === 'unclear'
@@ -517,12 +517,11 @@ export default function IntakePage() {
                           : 'Missing'}
                     </span>
                   </div>
-                  <input
+                  <AutoTextarea
                     id={`brief-${sec.key}`}
-                    type="text"
                     value={briefValues[sec.key] ?? sec.value ?? ''}
                     onChange={(e) => updateBriefValue(sec.key, e.target.value)}
-                    className="w-full rounded-[8px] border border-[#222831] bg-[#181D24] px-3 py-2 text-xs text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+                    className="rounded-[8px] border border-[#222831] bg-[#181D24] px-3 py-2 text-xs leading-relaxed text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
                   />
                 </div>
               ))}

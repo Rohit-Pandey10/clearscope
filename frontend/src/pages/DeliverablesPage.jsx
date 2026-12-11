@@ -9,6 +9,7 @@ import {
   Share2,
   Square,
 } from 'lucide-react';
+import { AutoTextarea } from '../components/ui/AutoTextarea.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
@@ -81,7 +82,7 @@ export default function DeliverablesPage() {
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
           Project Brief
         </h1>
-        <p className="mt-1 text-sm text-[#9AA4B2]">
+        <p className="mt-1 text-sm text-[#9AA4B2] break-words">
           Review, edit, and export the brief for <span className="text-[#F2F4F7]">{requestTitle}</span>.
         </p>
       </div>
@@ -234,11 +235,11 @@ export default function DeliverablesPage() {
                   </div>
                   {briefSections.map((sec) => (
                     <div key={sec.key} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <label htmlFor={`deliv-brief-${sec.key}`} className="font-medium text-[#9AA4B2]">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <label htmlFor={`deliv-brief-${sec.key}`} className="min-w-0 font-medium text-[#9AA4B2] break-words">
                           {sec.label}
                         </label>
-                        <span className="text-[11px] text-[#6B7584]">
+                        <span className="shrink-0 text-[11px] text-[#6B7584]">
                           {sec.status === 'covered'
                             ? 'Confirmed'
                             : sec.status === 'unclear'
@@ -246,12 +247,11 @@ export default function DeliverablesPage() {
                               : 'Missing'}
                         </span>
                       </div>
-                      <input
+                      <AutoTextarea
                         id={`deliv-brief-${sec.key}`}
-                        type="text"
                         value={briefValues[sec.key] ?? sec.value ?? ''}
                         onChange={(e) => updateBriefValue(sec.key, e.target.value)}
-                        className="w-full rounded-[8px] border border-[#222831] bg-[#12161B] px-3 py-2 text-sm text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+                        className="rounded-[8px] border border-[#222831] bg-[#12161B] px-3 py-2 text-sm leading-relaxed text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
                       />
                     </div>
                   ))}
@@ -265,15 +265,15 @@ export default function DeliverablesPage() {
                       key={t.id}
                       type="button"
                       onClick={() => toggleChecklistItem(t.id)}
-                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs transition-colors hover:bg-[#181D24]"
+                      className="flex w-full items-start justify-between gap-3 px-4 py-3 text-left text-xs transition-colors hover:bg-[#181D24]"
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="flex items-start gap-2.5 min-w-0 flex-1">
                         {t.done ? (
-                          <CheckSquare className="h-4 w-4 shrink-0 text-[#6EC4B4]" />
+                          <CheckSquare className="h-4 w-4 shrink-0 text-[#6EC4B4] mt-0.5" />
                         ) : (
-                          <Square className="h-4 w-4 shrink-0 text-[#6B7584]" />
+                          <Square className="h-4 w-4 shrink-0 text-[#6B7584] mt-0.5" />
                         )}
-                        <span className={cn(t.done ? 'line-through text-[#6B7584]' : 'text-[#F2F4F7]')}>
+                        <span className={cn('min-w-0 break-words leading-relaxed', t.done ? 'line-through text-[#6B7584]' : 'text-[#F2F4F7]')}>
                           {t.title}
                         </span>
                       </span>

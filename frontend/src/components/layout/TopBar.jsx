@@ -26,7 +26,7 @@ export default function TopBar({ onOpenMobileNav }) {
           onClick={() => setCommandOpen(true)}
           className="flex w-full max-w-md min-w-0 items-center justify-between gap-2 rounded-[8px] border border-[#222831] bg-[#12161B] px-3 py-2 text-left text-xs sm:text-sm text-[#6B7584] transition-colors hover:border-[#303844] hover:text-[#9AA4B2]"
         >
-          <span className="flex items-center gap-2 truncate">
+          <span className="flex min-w-0 items-center gap-2">
             <Search className="h-3.5 w-3.5 shrink-0 text-[#6B7584]" />
             <span className="truncate sm:hidden">Search...</span>
             <span className="hidden sm:inline truncate">
