@@ -1,5 +1,5 @@
-import { CheckCircle2 } from 'lucide-react';
-import { Button } from '../components/ui/Button.jsx';
+import { Link } from 'react-router-dom';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 import { cn } from '../lib/utils.js';
@@ -118,7 +118,7 @@ function ScopeRadarChart({ radar }) {
 }
 
 export default function GapRadarPage() {
-  const { requestTitle, gaps, recommendations, metrics, resolveGap, applyRecommendations } = useScope();
+  const { requestTitle, gaps, recommendations, metrics } = useScope();
 
   const openGaps = gaps.filter((g) => g.status !== 'resolved');
   const resolvedGaps = gaps.filter((g) => g.status === 'resolved');
@@ -202,14 +202,13 @@ export default function GapRadarPage() {
                       </div>
                       <p className="text-sm leading-relaxed text-[#A39E96] break-words">{gap.description}</p>
                       <div>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          className="h-auto whitespace-normal break-words text-left"
-                          onClick={() => resolveGap(gap.id)}
+                        <Link
+                          to="/questions"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FF6A1A] hover:underline"
                         >
-                          {gap.actionLabel || 'Mark as covered'}
-                        </Button>
+                          <span>Answer in Questions</span>
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
                       </div>
                     </div>
                   );
@@ -230,7 +229,7 @@ export default function GapRadarPage() {
                       </div>
                     </div>
                   </div>
-                  <span className="text-xs font-medium text-[#F3EFE8] shrink-0">Clear</span>
+                  <span className="text-xs font-medium text-[#F3EFE8] shrink-0">Covered</span>
                 </div>
               ))}
             </div>
@@ -280,17 +279,10 @@ export default function GapRadarPage() {
                 ))
               )}
             </div>
-            <div className="border-t border-[#2B2B2B] p-4">
-              <Button
-                variant="primary"
-                className="w-full"
-                disabled={pendingRecsCount === 0}
-                onClick={applyRecommendations}
-              >
-                {pendingRecsCount === 0
-                  ? 'All Baseline Items Covered'
-                  : `Mark all ${pendingRecsCount} open items covered`}
-              </Button>
+            <div className="border-t border-[#2B2B2B] px-5 py-3 text-xs text-[#757068]">
+              {pendingRecsCount === 0
+                ? 'All 5 baseline areas are covered from the message and your answers.'
+                : 'Coverage updates automatically as you answer the open questions.'}
             </div>
           </Card>
         </aside>

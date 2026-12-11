@@ -1,6 +1,18 @@
 export const EXAMPLES = [
-  { name: 'One-liner', text: 'Build a modern website quickly.' },
-  { name: 'Landing page', text: 'Looking to create a professional landing page for real estate business (2 sub-brands) that contains my logo, links to social media and google reviews, some call-to-action button to contact me... quick turnaround.' },
-  { name: 'Hinglish', text: 'Bhai mujhe ek simple sa website chahiye cafe ke liye, menu aur contact form ke saath. Budget Rs 15000 hai, jaldi chahiye.' },
-  { name: 'Mostly clear', text: 'We need an online store with checkout and a contact form, live by 20 December. Budget is $500 and we include 2 revision rounds. We will send the product photos and logo.' },
+  {
+    name: 'One-liner',
+    text: 'We need a fast, modern website for our dental clinic with an appointment booking form, ideally live next month.',
+  },
+  {
+    name: 'Landing page',
+    text: 'Looking to create a professional landing page for my real estate business (2 sub-brands) with our logo, Google reviews, social media links, and a contact CTA — quick turnaround needed.',
+  },
+  {
+    name: 'Hinglish',
+    text: 'Bhai mujhe apne cafe ke liye ek simple si website chahiye — menu, location map aur WhatsApp order button ke saath. Budget Rs 15,000 hai, next Friday tak live chahiye.',
+  },
+  {
+    name: 'Mostly clear',
+    text: 'We need a 5-page online store with product catalog, checkout, and a contact form, live by 20 December. Budget is $800, includes 2 revision rounds, and we will provide all product photos, copy, and logo.',
+  },
 ];

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, CheckCircle2, Copy } from 'lucide-react';
+import { AlertCircle, ArrowRight, Check, CheckCircle2, Copy } from 'lucide-react';
 import { AutoTextarea } from '../components/ui/AutoTextarea.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
@@ -69,9 +69,18 @@ export default function QuestionsPage() {
       {/* Filter Tabs */}
       <div className="flex flex-wrap items-center gap-6 border-b border-[#2B2B2B]">
         {[
-          { id: 'all', label: `All (${questions.length})` },
-          { id: 'pending', label: `Open (${questions.filter((q) => q.status !== 'resolved').length})` },
-          { id: 'resolved', label: `Answered (${questions.filter((q) => q.status === 'resolved').length})` },
+          {
+            id: 'all',
+            label: `All (${questions.length})`,
+          },
+          {
+            id: 'pending',
+            label: `Open / Flagged (${questions.filter((q) => q.status !== 'resolved').length})`,
+          },
+          {
+            id: 'resolved',
+            label: `Confirmed (${questions.filter((q) => q.status === 'resolved').length})`,
+          },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -104,6 +113,14 @@ export default function QuestionsPage() {
             {visible.map((q, idx) => {
               const val = inputs[q.id] ?? q.draftAnswer ?? q.answer ?? '';
               const resolved = q.status === 'resolved';
+              const isFlagged = q.status === 'partial' || q.status === 'unresolved';
+              const statusText = resolved
+                ? 'Confirmed'
+                : q.status === 'partial'
+                  ? 'Partial'
+                  : q.status === 'unresolved'
+                    ? 'Unresolved'
+                    : 'Open';
               return (
                 <div key={q.id} className="p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -118,7 +135,7 @@ export default function QuestionsPage() {
                           resolved ? 'text-[#F3EFE8]' : 'text-[#FF6A1A]'
                         )}
                       >
-                        {resolved ? 'Answered' : 'Open'}
+                        {statusText}
                       </span>
                       {resolved && (
                         <button
@@ -151,10 +168,32 @@ export default function QuestionsPage() {
                     </div>
                   ) : (
                     <div className="space-y-2.5">
+                      {isFlagged && q.verification?.reason && (
+                        <div
+                          role="status"
+                          className="flex items-start gap-2 rounded-[8px] border border-[#2B2B2B] border-l-2 border-l-[#FF6A1A] bg-[#1C1C1C] px-3.5 py-2.5 text-xs text-[#F3EFE8]"
+                        >
+                          <AlertCircle className="h-4 w-4 shrink-0 text-[#FF6A1A] mt-0.5" />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="font-semibold text-[#FF6A1A]">
+                              {q.status === 'partial' ? 'Partial answer — still missing details' : 'Unresolved — not marked confirmed'}
+                            </div>
+                            <p className="text-[#A39E96] break-words">{q.verification.reason}</p>
+                          </div>
+                        </div>
+                      )}
                       <textarea
                         rows={2}
                         value={val}
                         onChange={(e) => setInputs((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
+                            e.preventDefault();
+                            if (val.trim()) {
+                              answerQuestion(q.id, val);
+                            }
+                          }
+                        }}
                         placeholder="Record the client's answer..."
                         className="w-full resize-none rounded-[8px] border border-[#2B2B2B] focus:border-[#FF6A1A] bg-[#1C1C1C] p-3 text-sm text-[#F3EFE8] placeholder:text-[#757068] focus:outline-none"
                       />
@@ -164,7 +203,7 @@ export default function QuestionsPage() {
                         disabled={!val.trim()}
                         onClick={() => answerQuestion(q.id, val)}
                       >
-                        Save answer
+                        {isFlagged ? 'Re-check answer' : 'Save answer'}
                       </Button>
                     </div>
                   )}

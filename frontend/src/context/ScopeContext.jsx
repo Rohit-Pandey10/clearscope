@@ -1,7 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { analyze as apiAnalyze, health as apiHealth, loadDraft, saveDraft } from '../api.js';
+import { verifyAnswer } from '../lib/answerCheck.js';
+import { buildFollowUpMessage } from '../lib/export.js';
 import {
   buildMarkdownSpec,
+  computeReadiness,
   deriveTitleFromBrief,
   INITIAL_ANALYSIS_RESULT,
   INITIAL_BRIEF,
@@ -14,7 +17,7 @@ import {
   mapAnalysisToWorkspace,
 } from '../data/defaultScope.js';
 
-const STORAGE_KEY = 'clearscope_workspace_v2';
+const STORAGE_KEY = 'clearscope_workspace_v3';
 
 const ScopeContext = createContext(null);
 
@@ -31,18 +34,14 @@ function loadPersistedState() {
 export function ScopeProvider({ children }) {
   const saved = useMemo(() => loadPersistedState(), []);
 
-  const [requestTitle, setRequestTitle] = useState(saved?.requestTitle ?? INITIAL_TITLE);
-  const [brief, setBrief] = useState(saved?.brief ?? INITIAL_BRIEF);
-  const [analysisResult, setAnalysisResult] = useState(
-    saved?.analysisResult ?? INITIAL_ANALYSIS_RESULT
-  );
-  const [questions, setQuestions] = useState(saved?.questions ?? INITIAL_QUESTIONS);
-  const [gaps, setGaps] = useState(saved?.gaps ?? INITIAL_GAPS);
-  const [recommendations, setRecommendations] = useState(
-    saved?.recommendations ?? INITIAL_RECOMMENDATIONS
-  );
-  const [checklist, setChecklist] = useState(saved?.checklist ?? INITIAL_CHECKLIST);
-  const [briefValues, setBriefValues] = useState(saved?.briefValues ?? INITIAL_BRIEF_VALUES);
+  const [requestTitle, setRequestTitle] = useState(saved?.requestTitle ?? 'New request');
+  const [brief, setBrief] = useState(saved?.brief ?? '');
+  const [analysisResult, setAnalysisResult] = useState(saved?.analysisResult ?? null);
+  const [questions, setQuestions] = useState(saved?.questions ?? []);
+  const [gaps, setGaps] = useState(saved?.gaps ?? []);
+  const [recommendations, setRecommendations] = useState(saved?.recommendations ?? []);
+  const [checklist, setChecklist] = useState(saved?.checklist ?? []);
+  const [briefValues, setBriefValues] = useState(saved?.briefValues ?? {});
 
   const [analyzing, setAnalyzing] = useState(false);
   const [slowAnalyze, setSlowAnalyze] = useState(false);
@@ -119,32 +118,38 @@ export function ScopeProvider({ children }) {
   const metrics = useMemo(() => {
     const totalBaseline = gaps.length || 5;
     const coveredCount = gaps.filter((g) => g.status === 'resolved').length;
+    const partialCount = gaps.filter(
+      (g) => g.status !== 'resolved' && g.baselineStatus === 'partial'
+    ).length;
     const unclearCount = gaps.filter(
       (g) => g.status !== 'resolved' && g.baselineStatus === 'unclear'
     ).length;
     const missingCount = gaps.filter(
-      (g) => g.status !== 'resolved' && g.baselineStatus !== 'unclear'
+      (g) => g.status !== 'resolved' && g.baselineStatus !== 'unclear' && g.baselineStatus !== 'partial'
     ).length;
 
     const clarityPct = Math.round((coveredCount / Math.max(1, totalBaseline)) * 100);
     const qTotal = questions.length;
     const qResolved = questions.filter((q) => q.status === 'resolved').length;
+    const readiness = computeReadiness(gaps);
 
     const axisValue = (key) => {
       const gap = gaps.find((g) => g.key === key);
       if (!gap) return 0;
       if (gap.status === 'resolved' || gap.baselineStatus === 'covered') return 100;
-      if (gap.baselineStatus === 'unclear') return 50;
+      if (gap.baselineStatus === 'unclear' || gap.baselineStatus === 'partial') return 50;
       return 0;
     };
 
     return {
       totalBaseline,
       coveredCount,
+      partialCount,
       unclearCount,
       missingCount,
-      openGapsCount: unclearCount + missingCount,
+      openGapsCount: partialCount + unclearCount + missingCount,
       clarityPct,
+      readiness,
       totalQuestions: qTotal,
       resolvedQuestions: qResolved,
       pendingQuestions: Math.max(0, qTotal - qResolved),
@@ -170,6 +175,11 @@ export function ScopeProvider({ children }) {
         checklist,
       }),
     [requestTitle, brief, questions, gaps, analysisResult, briefValues, checklist]
+  );
+
+  const followUpMessage = useMemo(
+    () => buildFollowUpMessage({ title: requestTitle, questions }),
+    [requestTitle, questions]
   );
 
   const runLiveAnalysis = useCallback(
@@ -223,30 +233,76 @@ export function ScopeProvider({ children }) {
     (questionId, answerText) => {
       const cleaned = answerText.trim();
       if (!cleaned) return;
-      let linkedKey = null;
+      const targetQuestion = questions.find((q) => q.id === questionId);
+      const linkedKey = targetQuestion?.baselineKey ?? null;
+      const verification = verifyAnswer({ answerText: cleaned, baselineKey: linkedKey });
+
       setQuestions((prev) =>
-        prev.map((q) => {
-          if (q.id === questionId) {
-            linkedKey = q.baselineKey;
-            return { ...q, status: 'resolved', answer: cleaned, draftAnswer: cleaned };
-          }
-          return q;
-        })
+        prev.map((q) =>
+          q.id === questionId
+            ? { ...q, status: verification.status, answer: cleaned, draftAnswer: cleaned, verification }
+            : q
+        )
       );
+
       if (linkedKey) {
-        setBriefValues((prev) => ({ ...prev, [linkedKey]: cleaned }));
-        setGaps((prev) =>
-          prev.map((g) =>
-            g.key === linkedKey ? { ...g, status: 'resolved', baselineStatus: 'covered' } : g
-          )
-        );
-        setRecommendations((prev) =>
-          prev.map((r) => (r.gapId === `gap-${linkedKey}` ? { ...r, applied: true } : r))
-        );
+        if (verification.status === 'resolved') {
+          setBriefValues((prev) => ({ ...prev, [linkedKey]: cleaned }));
+          setGaps((prev) =>
+            prev.map((g) =>
+              g.key === linkedKey ? { ...g, status: 'resolved', baselineStatus: 'covered' } : g
+            )
+          );
+          setRecommendations((prev) =>
+            prev.map((r) => (r.gapId === `gap-${linkedKey}` ? { ...r, applied: true } : r))
+          );
+          setChecklist((prev) =>
+            prev.map((t) =>
+              t.id === `c-${linkedKey}` ? { ...t, done: true, kind: 'Confirmed' } : t
+            )
+          );
+        } else if (verification.status === 'partial') {
+          setBriefValues((prev) => ({ ...prev, [linkedKey]: cleaned }));
+          setGaps((prev) =>
+            prev.map((g) =>
+              g.key === linkedKey ? { ...g, status: 'open', baselineStatus: 'partial' } : g
+            )
+          );
+          setRecommendations((prev) =>
+            prev.map((r) => (r.gapId === `gap-${linkedKey}` ? { ...r, applied: false } : r))
+          );
+          setChecklist((prev) =>
+            prev.map((t) =>
+              t.id === `c-${linkedKey}` ? { ...t, done: false, kind: 'Partial' } : t
+            )
+          );
+        } else {
+          // Unresolved / non-answer: refuse to mark covered or overwrite brief with junk
+          setGaps((prev) =>
+            prev.map((g) =>
+              g.key === linkedKey ? { ...g, status: 'open', baselineStatus: 'unclear' } : g
+            )
+          );
+          setRecommendations((prev) =>
+            prev.map((r) => (r.gapId === `gap-${linkedKey}` ? { ...r, applied: false } : r))
+          );
+          setChecklist((prev) =>
+            prev.map((t) =>
+              t.id === `c-${linkedKey}` ? { ...t, done: false, kind: 'Unresolved' } : t
+            )
+          );
+        }
       }
-      notify('Answer saved to brief');
+
+      if (verification.status === 'resolved') {
+        notify('Answer verified & saved to brief');
+      } else if (verification.status === 'partial') {
+        notify('Saved as Partial — missing details still flagged');
+      } else {
+        notify('Flagged as Unresolved — non-answer or vague wording detected');
+      }
     },
-    [notify]
+    [questions, notify]
   );
 
   const reopenQuestion = useCallback((questionId) => {
@@ -370,6 +426,7 @@ export function ScopeProvider({ children }) {
     serverHealth,
     metrics,
     markdownSpec,
+    followUpMessage,
     toast,
     notify,
     commandOpen,

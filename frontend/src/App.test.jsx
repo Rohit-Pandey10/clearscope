@@ -55,12 +55,21 @@ describe('ClearScope Round 2 workspace', () => {
       </MemoryRouter>
     );
 
-    // 1 of 5 covered = 20%
-    expect(screen.getByText(/1 of 5 \(20%\)/i)).toBeTruthy();
+    // On first visit, text box is blank and all questions & findings are hidden
+    expect(screen.getByLabelText('Project Brief').value).toBe('');
+    expect(screen.queryByText(/questions to clarify/i)).toBeNull();
+    expect(screen.queryByText(/baseline coverage/i, { selector: 'h3, div' })).toBeNull();
 
-    // Load sample and run live /api/analyze
+    // Select a sample placeholder (does not prefill text) and press Tab to fill it
     await user.click(screen.getByRole('button', { name: 'Landing page' }));
+    const briefBox = screen.getByLabelText('Project Brief');
+    expect(briefBox.value).toBe('');
+    await user.tab();
+    expect(briefBox.value).toMatch(/real estate business/i);
     await user.click(screen.getByRole('button', { name: /analyse request/i }));
+
+    // Coverage & questions appear after analysis
+    expect(await screen.findByText(/2 of 5 \(40%\)/i)).toBeTruthy();
 
     const src = await screen.findByTestId('source-text');
     expect(src.textContent).toBe(fixture.source);
@@ -86,22 +95,68 @@ describe('ClearScope Round 2 workspace', () => {
     await user.type(budgetInput, '$3,000 fixed');
     expect(budgetInput.value).toBe('$3,000 fixed');
 
+    // Pressing Enter in an answer textarea saves the answer without clicking Save answer
+    const answerInputs = screen.getAllByPlaceholderText(/record the client's answer here/i);
+    await user.type(answerInputs[0], 'Launch by May 15{Enter}');
+    expect((await screen.findAllByText('Launch by May 15')).length).toBeGreaterThanOrEqual(1);
+
     // Navigate to Baseline Coverage via sidebar
     const sidebar = screen.getByRole('navigation', { name: /workspace navigation/i });
     await user.click(within(sidebar).getByRole('link', { name: /baseline coverage/i }));
     expect(await screen.findByRole('heading', { name: /baseline coverage/i })).toBeTruthy();
     expect(document.title).toBe('Baseline Coverage — ClearScope');
     expect(screen.getByRole('img', { name: /scope completeness radar/i })).toBeTruthy();
-
-    // Mark all open items covered
-    const applyBtn = screen.getByRole('button', { name: /mark all .* open items covered/i });
-    await user.click(applyBtn);
+    expect(screen.getByText(/coverage updates automatically as you answer/i)).toBeTruthy();
 
     // Navigate to Project Brief via sidebar
     await user.click(within(sidebar).getByRole('link', { name: /^brief$/i }));
     expect(await screen.findByRole('heading', { name: /project brief/i })).toBeTruthy();
     expect(document.title).toBe('Project Brief — ClearScope');
     expect(screen.getByText(/clearscope_project_brief\.md/i)).toBeTruthy();
+
+    // Verify Brief syncs answered questions, avoids contradictory Confirmed/To be confirmed, and has no undefined checklist items
+    const briefContent = document.body.textContent;
+    expect(briefContent).toContain('Launch by May 15');
+    expect(briefContent).toContain('SCOPE STATUS: NOT READY');
+    expect(briefContent).toContain('Source: Q1');
+    expect(briefContent).not.toMatch(/\(Confirmed\):\s*To be confirmed/i);
+    expect(briefContent).not.toMatch(/\[[ x]\]\s*undefined/);
+
+    // Verify Follow-Up Message tab renders and copies only open items
+    await user.click(screen.getByRole('button', { name: /^follow-up message$/i }));
+    expect(document.body.textContent).toMatch(/quick follow-up/i);
+    await user.click(screen.getAllByRole('button', { name: /^copy follow-up message$/i })[0]);
+    expect(writeSpy).toHaveBeenCalledWith(expect.stringContaining('Quick follow-up'));
+  });
+
+  it('refuses to confirm non-answers ("idk all that") and flags partial answers ("images and all i will provide")', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/intake']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Landing page' }));
+    await user.tab();
+    await user.click(screen.getByRole('button', { name: /analyse request/i }));
+    await screen.findByText(/2 of 5 \(40%\)/i);
+
+    // Navigate to Questions page
+    const sidebar = screen.getByRole('navigation', { name: /workspace navigation/i });
+    await user.click(within(sidebar).getByRole('link', { name: /questions/i }));
+
+    const inputs = await screen.findAllByPlaceholderText(/record the client's answer/i);
+    // Q2 in real-estate fixture is Content & assets, Q3 is Definition of done
+    await user.type(inputs[1], 'images and all i will provide{Enter}');
+    expect(await screen.findByText(/partial answer — still missing details/i)).toBeTruthy();
+
+    await user.type(inputs[2], 'idk all that{Enter}');
+    expect(await screen.findByText(/unresolved — not marked confirmed/i)).toBeTruthy();
+
+    // Coverage must remain at 2 of 5 (40%) — neither Partial nor Unresolved was falsely confirmed
+    await user.click(within(sidebar).getByRole('link', { name: /^brief$/i }));
+    expect(document.body.textContent).toContain('SCOPE STATUS: NOT READY (2/5 Confirmed · 1 Partial · 2 Unresolved)');
   });
 
   it('shows a clear alert and keeps brief text when backend is unreachable', async () => {

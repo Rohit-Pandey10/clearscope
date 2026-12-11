@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -51,9 +51,11 @@ export default function IntakePage() {
   } = useScope();
 
   const [draftInputs, setDraftInputs] = useState({});
+  const [selectedSample, setSelectedSample] = useState(EXAMPLES[0]);
   const [showHighlights, setShowHighlights] = useState(false);
   const [copiedQuestions, setCopiedQuestions] = useState(false);
   const [copiedBrief, setCopiedBrief] = useState(false);
+  const briefInputRef = useRef(null);
 
   const segments =
     analysisResult?.source && analysisResult?.items
@@ -115,7 +117,7 @@ export default function IntakePage() {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button variant="outline" size="sm" onClick={resetDemoState}>
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset sample
+            {analysisResult ? 'Reset sample' : 'Load sample'}
           </Button>
           <Button
             variant="primary"
@@ -148,11 +150,17 @@ export default function IntakePage() {
                     key={ex.name}
                     type="button"
                     onClick={() => {
-                      setBrief(ex.text);
-                      setRequestTitle(ex.name === 'One-liner' ? INITIAL_TITLE : ex.name);
+                      setSelectedSample(ex);
+                      setBrief('');
                       setShowHighlights(false);
+                      briefInputRef.current?.focus();
                     }}
-                    className="rounded-[6px] px-2 py-0.5 hover:bg-[#1C1C1C] hover:text-[#F3EFE8] transition-colors"
+                    className={cn(
+                      'rounded-[6px] px-2 py-0.5 transition-colors',
+                      selectedSample.name === ex.name
+                        ? 'bg-[#1C1C1C] text-[#F3EFE8]'
+                        : 'hover:bg-[#1C1C1C] hover:text-[#F3EFE8]'
+                    )}
                   >
                     {ex.name}
                   </button>
@@ -215,16 +223,31 @@ export default function IntakePage() {
                     Project Brief
                   </label>
                   <textarea
+                    ref={briefInputRef}
                     id="intake-brief"
                     value={brief}
                     onChange={(e) => setBrief(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Tab' && !e.shiftKey && !brief.trim()) {
+                        e.preventDefault();
+                        setBrief(selectedSample.text);
+                        setRequestTitle(
+                          selectedSample.name === 'One-liner' ? INITIAL_TITLE : selectedSample.name
+                        );
+                      }
+                    }}
                     rows={4}
                     maxLength={5000}
-                    placeholder="Paste a client email, chat message, or rough project note..."
+                    placeholder={selectedSample.text}
                     className="w-full resize-none rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] p-4 font-serif text-[16px] leading-[1.75] text-[#F3EFE8] placeholder:text-[#757068] focus:border-[#FF6A1A] focus:outline-none"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#757068]">
-                    <span>English and Hinglish both work.</span>
+                    <span>
+                      English and Hinglish both work.
+                      {!brief.trim() && (
+                        <span className="text-[#A39E96]"> · Press Tab to fill sample</span>
+                      )}
+                    </span>
                     <span>{brief.length} / 5,000 characters</span>
                   </div>
                 </>
@@ -248,8 +271,11 @@ export default function IntakePage() {
             </CardContent>
           </Card>
 
-          {/* 3-Column Findings */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {/* 3-Column Findings & Questions (hidden until a request is analysed) */}
+          {analysisResult && (
+            <>
+              {/* 3-Column Findings */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             {/* Stated clearly */}
             <div className="min-w-0 rounded-[12px] border border-[#2B2B2B] bg-[#131313] p-4 flex flex-col justify-between gap-3">
               <div className="min-w-0">
@@ -382,6 +408,14 @@ export default function IntakePage() {
                 {questions.map((q, idx) => {
                   const value = draftInputs[q.id] ?? q.draftAnswer ?? q.answer ?? '';
                   const isResolved = q.status === 'resolved';
+                  const isFlagged = q.status === 'partial' || q.status === 'unresolved';
+                  const statusText = isResolved
+                    ? 'Confirmed'
+                    : q.status === 'partial'
+                      ? 'Partial'
+                      : q.status === 'unresolved'
+                        ? 'Unresolved'
+                        : 'Open';
 
                   return (
                     <div key={q.id} className="p-5 space-y-3">
@@ -401,7 +435,7 @@ export default function IntakePage() {
                               isResolved ? 'text-[#F3EFE8]' : 'text-[#FF6A1A]'
                             )}
                           >
-                            {isResolved ? 'Answered' : 'Open'}
+                            {statusText}
                           </span>
                           {isResolved && (
                             <button
@@ -435,12 +469,36 @@ export default function IntakePage() {
                         </div>
                       ) : (
                         <div className="space-y-2.5 pt-1">
+                          {isFlagged && q.verification?.reason && (
+                            <div
+                              role="status"
+                              className="flex items-start gap-2 rounded-[8px] border border-[#2B2B2B] border-l-2 border-l-[#FF6A1A] bg-[#1C1C1C] px-3.5 py-2.5 text-xs text-[#F3EFE8]"
+                            >
+                              <AlertTriangle className="h-4 w-4 shrink-0 text-[#FF6A1A] mt-0.5" />
+                              <div className="min-w-0 flex-1 space-y-0.5">
+                                <div className="font-semibold text-[#FF6A1A]">
+                                  {q.status === 'partial'
+                                    ? 'Partial answer — still missing details'
+                                    : 'Unresolved — not marked confirmed'}
+                                </div>
+                                <p className="text-[#A39E96] break-words">{q.verification.reason}</p>
+                              </div>
+                            </div>
+                          )}
                           <textarea
                             rows={2}
                             value={value}
                             onChange={(e) =>
                               setDraftInputs((prev) => ({ ...prev, [q.id]: e.target.value }))
                             }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
+                                e.preventDefault();
+                                if (value.trim()) {
+                                  answerQuestion(q.id, value);
+                                }
+                              }
+                            }}
                             placeholder="Record the client's answer here..."
                             className="w-full resize-none rounded-[8px] border border-[#2B2B2B] focus:border-[#FF6A1A] bg-[#1C1C1C] p-3 text-sm text-[#F3EFE8] placeholder:text-[#757068] focus:outline-none"
                           />
@@ -450,7 +508,7 @@ export default function IntakePage() {
                             disabled={!value.trim()}
                             onClick={() => answerQuestion(q.id, value)}
                           >
-                            Save answer
+                            {isFlagged ? 'Re-check answer' : 'Save answer'}
                           </Button>
                         </div>
                       )}
@@ -460,9 +518,12 @@ export default function IntakePage() {
               </div>
             )}
           </Card>
+            </>
+          )}
         </section>
 
         {/* Right Column: Quiet Baseline Coverage & Editable Brief */}
+        {analysisResult && (
         <aside className="w-full xl:flex-[1.1] flex flex-col gap-5 min-w-0">
           <Card>
             <CardHeader>
@@ -531,6 +592,7 @@ export default function IntakePage() {
             </CardContent>
           </Card>
         </aside>
+        )}
       </div>
     </div>
   );

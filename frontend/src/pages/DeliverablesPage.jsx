@@ -22,6 +22,8 @@ export default function DeliverablesPage() {
     requestTitle,
     setRequestTitle,
     markdownSpec,
+    followUpMessage,
+    metrics,
     analysisResult,
     briefValues,
     updateBriefValue,
@@ -34,6 +36,7 @@ export default function DeliverablesPage() {
   const [activeTab, setActiveTab] = useState('prd');
   const [activeSection, setActiveSection] = useState('sec-1');
   const [copied, setCopied] = useState(false);
+  const [copiedFollowUp, setCopiedFollowUp] = useState(false);
 
   const wordCount = markdownSpec.trim().split(/\s+/).filter(Boolean).length;
   const completedTasks = checklist.filter((t) => t.done).length;
@@ -67,6 +70,17 @@ export default function DeliverablesPage() {
     notify(ok ? 'Checklist copied' : 'Could not copy checklist');
   };
 
+  const copyFollowUp = async () => {
+    const ok = await copyText(followUpMessage);
+    if (ok) {
+      setCopiedFollowUp(true);
+      notify('Follow-up message copied');
+      setTimeout(() => setCopiedFollowUp(false), 1800);
+    } else {
+      notify('Could not copy follow-up message');
+    }
+  };
+
   const handleSectionSelect = (secId) => {
     setActiveSection(secId);
     setActiveTab('prd');
@@ -78,19 +92,45 @@ export default function DeliverablesPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3EFE8]">
-          Project Brief
-        </h1>
-        <p className="mt-1 text-sm text-[#A39E96] break-words">
-          Review, edit, and export the brief for <span className="text-[#F3EFE8]">{requestTitle}</span>.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3EFE8]">
+            Project Brief
+          </h1>
+          <p className="mt-1 text-sm text-[#A39E96] break-words">
+            Review, edit, and export the brief for <span className="text-[#F3EFE8]">{requestTitle}</span>.
+          </p>
+        </div>
+        <Button variant="secondary" size="sm" onClick={copyFollowUp}>
+          {copiedFollowUp ? <Check className="h-3.5 w-3.5 text-[#FF6A1A]" /> : <Copy className="h-3.5 w-3.5" />}
+          <span>{copiedFollowUp ? 'Follow-up copied' : 'Copy follow-up message'}</span>
+        </Button>
+      </div>
+
+      {/* Readiness Gate */}
+      <div
+        className={cn(
+          'rounded-[10px] border px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2',
+          metrics.readiness?.ready
+            ? 'border-[#2B2B2B] bg-[#131313] text-[#F3EFE8]'
+            : 'border-[#2B2B2B] border-l-2 border-l-[#FF6A1A] bg-[#131313] text-[#F3EFE8]'
+        )}
+      >
+        <span className="font-semibold tracking-wide">
+          {metrics.readiness?.banner}
+        </span>
+        <span className="text-xs text-[#A39E96]">
+          {metrics.readiness?.ready
+            ? 'All 5 baseline areas verified from client statements.'
+            : 'Do not assume unconfirmed items — send the follow-up message first.'}
+        </span>
       </div>
 
       {/* Tabs */}
       <div className="flex items-center gap-6 border-b border-[#2B2B2B] overflow-x-auto">
         {[
           { id: 'prd', label: 'Brief Document' },
+          { id: 'followup', label: 'Follow-Up Message' },
           { id: 'edit', label: 'Edit Fields' },
           { id: 'tasks', label: 'Checklist' },
         ].map((tab) => {
@@ -170,9 +210,11 @@ export default function DeliverablesPage() {
               <span className="min-w-0 truncate text-xs font-medium text-[#A39E96]">
                 {activeTab === 'prd'
                   ? 'clearscope_project_brief.md'
-                  : activeTab === 'edit'
-                    ? 'Edit Brief Fields'
-                    : 'Checklist'}
+                  : activeTab === 'followup'
+                    ? 'Client Follow-Up Message (WhatsApp / Email / Slack)'
+                    : activeTab === 'edit'
+                      ? 'Edit Brief Fields'
+                      : 'Checklist'}
               </span>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
@@ -216,6 +258,21 @@ export default function DeliverablesPage() {
                       </pre>
                     );
                   })}
+                </div>
+              )}
+
+              {activeTab === 'followup' && (
+                <div className="space-y-4">
+                  <p className="text-xs text-[#A39E96]">
+                    Pulls only unresolved, partial, or still-open items so you can paste directly to your client without inventing scope.
+                  </p>
+                  <pre className="whitespace-pre-wrap break-words rounded-[10px] border border-[#2B2B2B] bg-[#131313] p-4 font-sans text-xs sm:text-sm leading-relaxed text-[#F3EFE8]">
+                    {followUpMessage}
+                  </pre>
+                  <Button variant="primary" size="sm" onClick={copyFollowUp}>
+                    {copiedFollowUp ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    <span>{copiedFollowUp ? 'Copied follow-up' : 'Copy follow-up message'}</span>
+                  </Button>
                 </div>
               )}
 

@@ -226,63 +226,148 @@ export function mapAnalysisToWorkspace(result) {
 
 export const SPEC_SECTIONS = [
   { id: 'sec-1', title: 'Section 1', label: 'Original Request' },
-  { id: 'sec-2', title: 'Section 2', label: 'Project Brief (5 Baseline Areas)' },
-  { id: 'sec-3', title: 'Section 3', label: 'Unclear Wording' },
-  { id: 'sec-4', title: 'Section 4', label: 'Checklist' },
-  { id: 'sec-5', title: 'Section 5', label: 'Questions for the Client' },
+  { id: 'sec-2', title: 'Section 2', label: 'Confirmed Scope (Client-Stated Only)' },
+  { id: 'sec-3', title: 'Section 3', label: 'Open Blockers (Do Not Assume)' },
+  { id: 'sec-4', title: 'Section 4', label: 'Unclear Wording' },
+  { id: 'sec-5', title: 'Section 5', label: 'Checklist' },
 ];
+
+export function computeReadiness(gaps = []) {
+  const total = gaps.length || 5;
+  const confirmed = gaps.filter((g) => g.status === 'resolved').length;
+  const partial = gaps.filter((g) => g.status !== 'resolved' && g.baselineStatus === 'partial').length;
+  const unresolved = Math.max(0, total - confirmed - partial);
+  const ready = confirmed === total && total > 0;
+  const statusLabel = ready ? 'READY TO BUILD' : 'NOT READY';
+  const banner = ready
+    ? `SCOPE STATUS: READY TO BUILD (${confirmed}/${total} Confirmed)`
+    : `SCOPE STATUS: NOT READY (${confirmed}/${total} Confirmed · ${partial} Partial · ${unresolved} Unresolved)`;
+  return { total, confirmed, partial, unresolved, ready, statusLabel, banner };
+}
 
 export function buildMarkdownSpec({
   title = INITIAL_TITLE,
   brief,
-  questions,
-  gaps,
+  questions = [],
+  gaps = [],
   analysisResult,
   briefValues = {},
   checklist = [],
 }) {
   const sections = analysisResult?.brief?.sections || INITIAL_ANALYSIS_RESULT.brief.sections;
-  const statusMap = { covered: 'Confirmed', unclear: 'Unclear', missing: 'Missing' };
+  const items = analysisResult?.items || [];
+  const readiness = computeReadiness(gaps);
 
-  const briefLines = sections.map((s) => {
+  const confirmedLines = [];
+  const blockerLines = [];
+
+  for (const s of sections) {
     const gapMatch = gaps.find((g) => g.key === s.key);
-    const effectiveStatus = gapMatch?.status === 'resolved' ? 'covered' : s.status;
-    const val = (briefValues[s.key] ?? s.value ?? '').trim() || 'To be confirmed';
-    return `- **${s.label}** (${statusMap[effectiveStatus] || 'Open'}): ${val}`;
-  });
+    const val = (briefValues[s.key] ?? s.value ?? '').trim();
+    const hasConcreteVal = Boolean(val) && val.toLowerCase() !== 'to be confirmed';
+    const linkedQuestion = questions.find((q) => q.baselineKey === s.key);
 
-  const unclearItems = (analysisResult?.items || []).filter((i) => i.status === 'unclear');
+    const isConfirmed =
+      gapMatch?.status === 'resolved' ||
+      (s.status === 'covered' && hasConcreteVal) ||
+      (hasConcreteVal && linkedQuestion?.status === 'resolved');
+
+    if (isConfirmed && hasConcreteVal) {
+      let sourceNote = '';
+      if (linkedQuestion?.status === 'resolved' && linkedQuestion.answer) {
+        const qIdx = questions.indexOf(linkedQuestion) + 1;
+        sourceNote = ` *(Source: Q${qIdx} — "${linkedQuestion.answer}")*`;
+      } else if (s.itemIds?.length) {
+        const quotes = s.itemIds
+          .map((id) => items.find((i) => i.id === id)?.quote)
+          .filter(Boolean);
+        if (quotes.length) {
+          sourceNote = ` *(Source: Original Request — "${quotes.join('", "')}")*`;
+        }
+      } else if (val !== s.value) {
+        sourceNote = ' *(Source: Confirmed in Brief)*';
+      }
+      confirmedLines.push(`- **${s.label}:** ${val}${sourceNote}`);
+    } else if (linkedQuestion?.status === 'partial') {
+      const reason = linkedQuestion.verification?.reason || 'Partially answered — missing required details.';
+      blockerLines.push(
+        `- **${s.label}:** Partial — ${reason} *(Client responded: "${linkedQuestion.answer}")*`
+      );
+    } else if (linkedQuestion?.status === 'unresolved') {
+      const reason = linkedQuestion.verification?.reason || 'Client response did not establish concrete criteria.';
+      blockerLines.push(
+        `- **${s.label}:** Unresolved — ${reason} *(Client responded: "${linkedQuestion.answer}")*`
+      );
+    } else if (s.status === 'unclear') {
+      const uncQuotes = items
+        .filter((i) => i.baseline === s.key && i.status === 'unclear')
+        .map((i) => `"${i.quote}"`)
+        .join(', ');
+      blockerLines.push(
+        `- **${s.label}:** Unclear${uncQuotes ? ` *(Client wrote: ${uncQuotes} — needs concrete definition)*` : ' *(Needs concrete definition)*'}`
+      );
+    } else {
+      blockerLines.push(`- **${s.label}:** Not Stated by Client`);
+    }
+  }
+
+  for (const extra of analysisResult?.brief?.otherConfirmed || []) {
+    if (extra?.text) {
+      confirmedLines.push(`- **Additional requirement:** ${extra.text} *(Source: Original Request — "${extra.text}")*`);
+    }
+  }
+
+  // Surface non-baseline questions (e.g. style/audience) that were answered or flagged
+  for (const q of questions) {
+    if (q.baselineKey) continue;
+    const qIdx = questions.indexOf(q) + 1;
+    if (q.status === 'resolved' && q.answer) {
+      confirmedLines.push(`- **${q.title}:** ${q.answer} *(Source: Q${qIdx} — "${q.answer}")*`);
+    } else if (q.status === 'unresolved' && q.answer) {
+      blockerLines.push(
+        `- **${q.title}:** Unresolved — ${q.verification?.reason || 'Subjective response.'} *(Client responded: "${q.answer}")*`
+      );
+    } else if (q.status === 'partial' && q.answer) {
+      blockerLines.push(
+        `- **${q.title}:** Partial — ${q.verification?.reason || 'Missing details.'} *(Client responded: "${q.answer}")*`
+      );
+    }
+  }
+
+  const confirmedBlock = confirmedLines.length
+    ? confirmedLines.join('\n')
+    : '- None confirmed yet — do not assume requirements.';
+  const blockerBlock = blockerLines.length
+    ? blockerLines.join('\n')
+    : '- None — all 5 baseline areas confirmed.';
+
+  const unclearItems = items.filter((i) => i.status === 'unclear');
   const unclearLines = unclearItems.length
     ? unclearItems.map((i) => `- “${i.quote}”: ${i.reason ?? 'Needs a concrete definition'}`)
     : ['- None'];
 
   const checklistLines = checklist.length
-    ? checklist.map((c) => `- [${c.done ? 'x' : ' '}] ${c.text}`)
+    ? checklist.map((c) => `- [${c.done ? 'x' : ' '}] ${c.title ?? c.text}`)
     : ['- [ ] No checklist items yet'];
 
-  const questionLines = questions.length
-    ? questions.map((q, idx) => {
-        const ans = q.status === 'resolved' && q.answer ? `\n  - Answer: ${q.answer}` : '';
-        return `${idx + 1}. **${q.title}:** ${q.prompt}${ans}`;
-      })
-    : ['No open questions.'];
-
   return `# Project Brief: ${title}
+
+**${readiness.banner}**
 
 ## 1. Original Request
 ${brief}
 
-## 2. Project Brief (5 Baseline Areas)
-${briefLines.join('\n')}
+## 2. Confirmed Scope (Client-Stated Only)
+${confirmedBlock}
 
-## 3. Unclear Wording
+## 3. Open Blockers (Not Yet Confirmed — Do Not Assume)
+${blockerBlock}
+
+## 4. Unclear Wording
 ${unclearLines.join('\n')}
 
-## 4. Checklist
+## 5. Checklist
 ${checklistLines.join('\n')}
-
-## 5. Questions for the Client
-${questionLines.join('\n')}
 `;
 }
 
