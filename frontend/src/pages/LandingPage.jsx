@@ -65,7 +65,6 @@ export default function LandingPage() {
       setText(nextVal);
       setSelectedAnswers({});
       setRawApiData(null);
-      setHeroCopyHidden(true);
 
       clearTimeout(debounceTimerRef.current);
       if (serverHealth?.ok && nextVal.trim()) {
