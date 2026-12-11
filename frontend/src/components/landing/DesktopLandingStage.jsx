@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { TravelingTile } from './TravelingTile.jsx';
+import { buildConnectorPath } from './connectorPath.js';
 import {
+  AUTO_SCROLL_DURATION,
+  AUTO_SCROLL_EASE,
   AUTO_TOUR_STAGES,
   SLIDE_TIMES,
   STAGE_SNAP_PROGRESS,
@@ -48,10 +51,12 @@ export function DesktopLandingStage({
 
   const frameRefs = useRef({});
   const dockRefs = useRef({});
-  const step2CanvasRef = useRef(null);
-  const step2SvgRef = useRef(null);
-  const step3CanvasRef = useRef(null);
-  const step3SvgRef = useRef(null);
+  const traceCanvasRef = useRef(null);
+  const traceSvgWrapRef = useRef(null);
+  const traceSvgRef = useRef(null);
+  const questionsCanvasRef = useRef(null);
+  const questionsSvgWrapRef = useRef(null);
+  const questionsSvgRef = useRef(null);
   const ringCircleRef = useRef(null);
   const ringPctRef = useRef(null);
 
@@ -65,25 +70,28 @@ export function DesktopLandingStage({
     final: { x: 522, y: 252, scale: 0.68 },
   });
 
-  // Vectors for Step 2 Absorb (box -> exact word in tile) and Step 3 Form (word -> bubble)
+  // Vectors for Step 1 Absorb (box -> exact word in tile)
   const traceAbsorbVectorsRef = useRef([]);
-  const questionSpawnVectorsRef = useRef([]);
 
   const [activeStep, setActiveStep] = useState(0);
   const [isHeroEditable, setIsHeroEditable] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [step2Paths, setStep2Paths] = useState([]);
-  const [step3Paths, setStep3Paths] = useState([]);
+  const [tracePaths, setTracePaths] = useState([]);
+  const [questionsPaths, setQuestionsPaths] = useState([]);
   const [autoScrolling, setAutoScrolling] = useState(false);
   const [autoStageLabel, setAutoStageLabel] = useState('');
   const [isAtFinalSlide, setIsAtFinalSlide] = useState(false);
+  const [isBubbleAnimating, setIsBubbleAnimating] = useState(false);
+  const [nextBtnHidden, setNextBtnHidden] = useState(false);
   const pendingFocusRef = useRef(false);
   const targetPctRef = useRef(analysis.clarityPct);
   const currentTimeRef = useRef(0);
   const maxProgressSeenRef = useRef(0);
   const autoTourRef = useRef({ active: false, tween: null, timer: null });
   const programmaticLockUntilRef = useRef(0);
+  const isBubbleAnimatingRef = useRef(false);
   const nextBtnRef = useRef(null);
+  const bubbleRef = useRef(null);
   const nextAnimTlRef = useRef(null);
 
   targetPctRef.current = analysis.clarityPct;
@@ -98,7 +106,7 @@ export function DesktopLandingStage({
       return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
     };
 
-    // 1. Word underlines inside the ONE traveling tile (start during Step 1->2 arrival, stay through Step 6)
+    // 1. Word underlines inside the ONE traveling tile
     if (tile) {
       const solidLines = tile.querySelectorAll('.tile-solid-line');
       solidLines.forEach((el, idx) => {
@@ -122,9 +130,21 @@ export function DesktopLandingStage({
       });
     }
 
-    // 2. Step 2 Boxes & SVG Connectors: Draw in (1.15 -> 1.55), then Absorb into tile (1.90 -> 2.45)
-    const traceCards = Array.from(frameRefs.current[2]?.querySelectorAll('[data-trace-card]') || []);
-    const s2Paths = Array.from(step2SvgRef.current?.querySelectorAll('path[data-draw-path]') || []);
+    // Fade fixed SVG connector overlays cleanly with their steps
+    if (traceSvgWrapRef.current) {
+      const enterOp = clamp01((time - 0.96) / 0.16);
+      const exitOp = 1 - clamp01((time - 2.38) / 0.08);
+      traceSvgWrapRef.current.style.opacity = (enterOp * exitOp).toFixed(3);
+    }
+    if (questionsSvgWrapRef.current) {
+      const enterOp = clamp01((time - 2.42) / 0.14);
+      const exitOp = 1 - clamp01((time - 3.04) / 0.16);
+      questionsSvgWrapRef.current.style.opacity = (enterOp * exitOp).toFixed(3);
+    }
+
+    // 2. Step 1 (Trace) Boxes & SVG Connectors: Appear (1.06 -> 1.55), then Absorb into tile (1.90 -> 2.45)
+    const traceCards = Array.from(frameRefs.current[1]?.querySelectorAll('[data-trace-card]') || []);
+    const s1Paths = Array.from(traceSvgRef.current?.querySelectorAll('path[data-draw-path]') || []);
     const boxCount = Math.max(1, traceCards.length);
     const totalAbsorbWindow = 0.55; // Fixed total absorb duration (1.90 -> 2.45) regardless of 1..6 boxes
     const singleDur = boxCount === 1 ? 0.45 : 0.28;
@@ -140,7 +160,7 @@ export function DesktopLandingStage({
       const absorbProg = clamp01((time - absorbStart) / singleDur);
 
       if (absorbProg <= 0) {
-        // Phase A: Appearing / resting on right
+        // Phase A: Appearing / resting on right with smooth slide-in + fade
         const tx = (1 - easeOutBack(appearProg)) * 22;
         card.style.opacity = appearProg.toFixed(3);
         card.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0) scale(${(0.92 + 0.08 * appearProg).toFixed(3)})`;
@@ -155,7 +175,6 @@ export function DesktopLandingStage({
         card.style.opacity = op.toFixed(3);
         card.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
 
-        // Tile pulse as each box lands (0.72 -> 1.0 of absorbProg)
         if (absorbProg > 0.7 && absorbProg < 1.0) {
           const hit = (absorbProg - 0.7) / 0.3;
           pulseBump = Math.max(pulseBump, Math.sin(hit * Math.PI) * 0.045);
@@ -163,8 +182,8 @@ export function DesktopLandingStage({
       }
     });
 
-    // Sync Step 2 SVG connectors (draw in completely before t=1.50, retract as each box is absorbed)
-    s2Paths.forEach((pEl, idx) => {
+    // Sync Trace SVG connectors (draw in completely before t=1.50, retract cleanly during absorb)
+    s1Paths.forEach((pEl, idx) => {
       const len = pEl.getTotalLength ? pEl.getTotalLength() : 220;
       const drawStart = 1.04 + (idx / boxCount) * 0.18;
       const drawProg = clamp01((time - drawStart) / 0.22);
@@ -183,32 +202,31 @@ export function DesktopLandingStage({
       pulseEl.style.transform = pulseBump > 0 ? `scale(${(1 + pulseBump).toFixed(4)})` : 'scale(1)';
     }
 
-    // 3. Step 3 Form Phase (2.48 -> 2.95): Connector lines draw out, then question cards grow out of tile
-    const s3Paths = Array.from(step3SvgRef.current?.querySelectorAll('path[data-draw-path]') || []);
-    const qCount = Math.max(1, s3Paths.length);
-    s3Paths.forEach((pEl, idx) => {
-      const len = pEl.getTotalLength ? pEl.getTotalLength() : 220;
-      const start = 2.46 + (idx / qCount) * 0.14;
-      const prog = clamp01((time - start) / 0.24);
-      pEl.style.strokeDasharray = `${len}`;
-      pEl.style.strokeDashoffset = `${(len * (1 - prog)).toFixed(2)}`;
-    });
-
-    const qBubbles = Array.from(frameRefs.current[3]?.querySelectorAll('[data-question-bubble]') || []);
+    // 3. Step 2 (Questions) Form Phase (2.46 -> 2.88):
+    // Mirrors Step 1 (Trace) exactly: squiggly SVG lines draw from vague word underlines,
+    // and question cards appear one by one with identical stagger, fade, and slide-in.
+    const qBubbles = Array.from(frameRefs.current[2]?.querySelectorAll('[data-question-bubble]') || []);
     const bCount = Math.max(1, qBubbles.length);
-    qBubbles.forEach((bubble, idx) => {
-      const start = 2.52 + (idx / bCount) * 0.18;
-      const prog = clamp01((time - start) / 0.26);
-      const e = easeOutBack(prog);
-      const spawn = questionSpawnVectorsRef.current[idx] || { dx: -120, dy: 0 };
-      const tx = spawn.dx * (1 - e);
-      const ty = spawn.dy * (1 - e);
-      const sc = 0.38 + 0.62 * e;
-      bubble.style.opacity = clamp01(prog * 1.4).toFixed(3);
-      bubble.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(3)})`;
+    const s2Paths = Array.from(questionsSvgRef.current?.querySelectorAll('path[data-draw-path]') || []);
+    const qPathCount = Math.max(1, s2Paths.length);
+
+    s2Paths.forEach((pEl, idx) => {
+      const len = pEl.getTotalLength ? pEl.getTotalLength() : 220;
+      const drawStart = 2.46 + (idx / qPathCount) * 0.18;
+      const drawProg = clamp01((time - drawStart) / 0.22);
+      pEl.style.strokeDasharray = `${len}`;
+      pEl.style.strokeDashoffset = `${(len * (1 - drawProg)).toFixed(2)}`;
     });
 
-    // 4. Step 4 Baseline Progress Ring (3.38 -> 3.83)
+    qBubbles.forEach((bubble, idx) => {
+      const appearStart = 2.48 + (idx / bCount) * 0.18;
+      const appearProg = clamp01((time - appearStart) / 0.22);
+      const tx = (1 - easeOutBack(appearProg)) * 22;
+      bubble.style.opacity = appearProg.toFixed(3);
+      bubble.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0) scale(${(0.92 + 0.08 * appearProg).toFixed(3)})`;
+    });
+
+    // 4. Step 3 (Baseline) Progress Ring (3.38 -> 3.83)
     const ringProg = clamp01((time - 3.38) / 0.45);
     const targetPct = targetPctRef.current;
     const curPct = Math.round(ringProg * targetPct);
@@ -286,7 +304,7 @@ export function DesktopLandingStage({
       }
       if (reducedMotion) {
         const idx = Math.round(targetTime);
-        const id = idx === 0 ? 'hero' : idx >= 6 ? 'final-cta' : `step-${idx}`;
+        const id = idx === 0 ? 'hero' : idx >= 5 ? 'final-cta' : `step-${idx}`;
         document.getElementById(id)?.scrollIntoView({ behavior: 'auto' });
         if (focusHero) setTimeout(() => textareaRef.current?.focus(), 60);
         return;
@@ -306,7 +324,7 @@ export function DesktopLandingStage({
   const startAutoScrollTour = useCallback(() => {
     stopAutoScroll();
     if (reducedMotion) {
-      document.getElementById('step-2')?.scrollIntoView({ behavior: 'auto' });
+      document.getElementById('step-1')?.scrollIntoView({ behavior: 'auto' });
       return;
     }
     const st = masterTlRef.current?.scrollTrigger;
@@ -328,8 +346,8 @@ export function DesktopLandingStage({
       const scrollProxy = { y: window.scrollY };
       tour.tween = gsap.to(scrollProxy, {
         y: targetY,
-        duration: stage.travelSec,
-        ease: 'power2.inOut',
+        duration: AUTO_SCROLL_DURATION,
+        ease: AUTO_SCROLL_EASE,
         onUpdate: () => {
           if (tour.active) window.scrollTo(0, scrollProxy.y);
         },
@@ -354,78 +372,214 @@ export function DesktopLandingStage({
   }, [onAnalyseTrigger, startAutoScrollTour]);
 
   const handleNextSlideClick = useCallback(() => {
+    // Prevent double-clicking mid-animation
+    if (isBubbleAnimatingRef.current) return;
     stopAutoScroll();
+
     const curTime = currentTimeRef.current;
     const nextTime = SLIDE_TIMES.find((t) => t > curTime + 0.15);
     if (nextTime === undefined) return;
 
-    programmaticLockUntilRef.current = Date.now() + 2100;
+    const btn = nextBtnRef.current;
+    const bubble = bubbleRef.current;
 
     if (reducedMotion) {
+      isBubbleAnimatingRef.current = true;
+      setIsBubbleAnimating(true);
+      if (btn) {
+        gsap.fromTo(btn, { opacity: 0.4 }, { opacity: 1, duration: 0.25 });
+      }
       scrollToStepTime(nextTime, false);
+      setTimeout(() => {
+        isBubbleAnimatingRef.current = false;
+        setIsBubbleAnimating(false);
+      }, 280);
       return;
     }
 
     const st = masterTlRef.current?.scrollTrigger;
-    const btn = nextBtnRef.current;
-    if (!st || !btn) {
+    if (!st || !btn || !bubble) {
       scrollToStepTime(nextTime, false);
       return;
     }
+
+    isBubbleAnimatingRef.current = true;
+    setIsBubbleAnimating(true);
+
+    const scrollDur = AUTO_SCROLL_DURATION;
+    programmaticLockUntilRef.current = Date.now() + scrollDur * 1000 + 1000;
 
     const targetY =
       st.start + (nextTime / TOTAL_TIMELINE_UNITS) * (st.end - st.start);
     const scrollProxy = { y: window.scrollY };
 
+    const startRect = btn.getBoundingClientRect();
+    const bubbleRadius = 28; // 56x56 bubble
+    const startX = startRect.left + startRect.width / 2 - bubbleRadius;
+    const startY = startRect.top + startRect.height / 2 - bubbleRadius;
+
+    // Right edge, vertically centered (clean open gutter clear of the right-edge xl progress rail)
+    const sideX =
+      window.innerWidth >= 1280
+        ? window.innerWidth - 232
+        : Math.max(window.innerWidth - 110, window.innerWidth * 0.85);
+    const sideY = window.innerHeight / 2 - bubbleRadius;
+
     nextAnimTlRef.current?.kill();
+    setNextBtnHidden(true);
+    gsap.set(bubble, {
+      x: startX,
+      y: startY,
+      scale: 0.72,
+      scaleX: 1,
+      scaleY: 1,
+      opacity: 1,
+    });
+
     const tlBtn = gsap.timeline({
       onComplete: () => {
         nextAnimTlRef.current = null;
+        isBubbleAnimatingRef.current = false;
+        setIsBubbleAnimating(false);
+        setNextBtnHidden(false);
       },
     });
     nextAnimTlRef.current = tlBtn;
 
-    // 1. Glide button to the side
-    tlBtn.to(btn, {
-      x: 220,
-      scale: 0.92,
-      duration: 0.28,
-      ease: 'power2.out',
-    });
+    // 1. Detach & pop out like a bubble with slight overshoot (~1.15)
+    tlBtn.to(
+      bubble,
+      {
+        scale: 1.15,
+        duration: 0.2,
+        ease: 'back.out(2.2)',
+      },
+      0
+    );
 
-    // 2. Spin while scrolling smoothly and next stage appears
+    // 2. Float to right edge, vertically centered
+    tlBtn.to(
+      bubble,
+      {
+        x: sideX,
+        y: sideY,
+        scale: 1,
+        duration: 0.4,
+        ease: 'power3.out',
+      },
+      0.14
+    );
+
+    // 2b. Gentle idle bob while next slide scrolls in with exact AUTO_SCROLL_DURATION & ease
+    const scrollStart = 0.2;
+    const arrivalTime = scrollStart + scrollDur;
+    const bobDuration = Math.max(0.35, (scrollDur - 0.36) / 4);
+
     tlBtn.to(
       scrollProxy,
       {
         y: targetY,
-        duration: 1.25,
-        ease: 'power2.inOut',
+        duration: scrollDur,
+        ease: AUTO_SCROLL_EASE,
         onUpdate: () => window.scrollTo(0, scrollProxy.y),
       },
-      0.22
-    );
-    tlBtn.to(
-      btn,
-      {
-        rotation: '+=360',
-        duration: 1.2,
-        ease: 'power1.inOut',
-      },
-      0.24
+      scrollStart
     );
 
-    // 3. Return to its resting position on the next slide
     tlBtn.to(
-      btn,
+      bubble,
       {
-        x: 0,
-        scale: 1,
-        duration: 0.42,
-        ease: 'back.out(1.4)',
+        y: sideY - 12,
+        duration: bobDuration,
+        ease: 'sine.inOut',
+        yoyo: true,
+        repeat: 3,
       },
-      1.48
+      0.56
+    );
+
+    // 3. Fly back into the Next slide button inside the tile on the new slide, squash & settle
+    tlBtn.to(
+      bubble,
+      {
+        x: () => {
+          const r = nextBtnRef.current?.getBoundingClientRect();
+          return r ? r.left + r.width / 2 - bubbleRadius : sideX;
+        },
+        y: () => {
+          const r = nextBtnRef.current?.getBoundingClientRect();
+          return r ? r.top + r.height / 2 - bubbleRadius : sideY;
+        },
+        scale: 0.92,
+        duration: 0.32,
+        ease: 'power3.inOut',
+      },
+      arrivalTime
+    );
+
+    // Quick squash & settle into the in-tile button
+    tlBtn.to(
+      bubble,
+      {
+        scaleX: 1.18,
+        scaleY: 0.84,
+        duration: 0.09,
+        ease: 'power2.out',
+      },
+      arrivalTime + 0.32
+    );
+    tlBtn.to(
+      bubble,
+      {
+        scaleX: 1,
+        scaleY: 1,
+        opacity: 0,
+        duration: 0.14,
+        ease: 'power2.inOut',
+        onStart: () => {
+          setNextBtnHidden(false);
+          if (nextBtnRef.current) {
+            gsap.fromTo(
+              nextBtnRef.current,
+              { scale: 0.84, opacity: 0 },
+              { scale: 1, opacity: 1, duration: 0.24, ease: 'back.out(1.6)' }
+            );
+          }
+        },
+      },
+      arrivalTime + 0.41
     );
   }, [reducedMotion, scrollToStepTime, stopAutoScroll]);
+
+  const handleBackToTopClick = useCallback(
+    (e) => {
+      e?.preventDefault();
+      if (isBubbleAnimatingRef.current) return;
+      stopAutoScroll();
+      if (reducedMotion) {
+        scrollToStepTime(0, true);
+        return;
+      }
+      isBubbleAnimatingRef.current = true;
+      setIsBubbleAnimating(true);
+      programmaticLockUntilRef.current = Date.now() + AUTO_SCROLL_DURATION * 1000 + 400;
+      pendingFocusRef.current = true;
+      onResetHeroCopy?.();
+      const scrollProxy = { y: window.scrollY };
+      gsap.to(scrollProxy, {
+        y: 0,
+        duration: AUTO_SCROLL_DURATION,
+        ease: AUTO_SCROLL_EASE,
+        onUpdate: () => window.scrollTo(0, scrollProxy.y),
+        onComplete: () => {
+          isBubbleAnimatingRef.current = false;
+          setIsBubbleAnimating(false);
+          setTimeout(() => textareaRef.current?.focus(), 60);
+        },
+      });
+    },
+    [reducedMotion, onResetHeroCopy, scrollToStepTime, stopAutoScroll]
+  );
 
   const handleReturnToHero = useCallback(
     (e) => {
@@ -466,7 +620,7 @@ export function DesktopLandingStage({
     }
   }, [reducedMotion]);
 
-  // Compute SVG connector Bezier paths & absorb/spawn vectors from live word spans in tile
+  // Compute SVG connector Bezier paths & absorb vectors from live word underlines inside tile
   const measureConnectors = useCallback(() => {
     const tileEl = tileRef.current;
     const quoteEl = tileEl?.querySelector('[data-tile-quote-text]');
@@ -477,30 +631,34 @@ export function DesktopLandingStage({
     const currentScale =
       typeof currentTransform === 'number' && currentTransform > 0 ? currentTransform : 1;
 
-    // Collect unscaled coordinates for every spanId inside tileEl
+    // Collect unscaled word underline coordinates inside tileEl
     const spanOffsets = {};
     const spanEls = quoteEl.querySelectorAll('[data-span-id]');
     spanEls.forEach((el) => {
       const id = el.getAttribute('data-span-id');
       if (!id || spanOffsets[id]) return;
       const r = el.getBoundingClientRect();
+      const uEl = el.querySelector('[data-underline]');
+      const uRect = uEl ? uEl.getBoundingClientRect() : null;
       spanOffsets[id] = {
-        relRight: (r.right - tileRect.left) / currentScale,
         relCenterX: (r.left + r.width / 2 - tileRect.left) / currentScale,
         relCenterY: (r.top + r.height / 2 - tileRect.top) / currentScale,
+        relUnderlineBottom: ((uRect ? uRect.bottom : r.bottom + 3) - tileRect.top) / currentScale,
       };
     });
 
-    // Step 2 paths + absorb vectors (read resting layout cleanly without transform drift)
-    const s2Canvas = step2CanvasRef.current;
-    const s2Dock = dockRefs.current.trace;
-    if (s2Canvas && s2Dock) {
-      const cRect = s2Canvas.getBoundingClientRect();
-      const dRect = s2Dock.getBoundingClientRect();
+    // Step 1 (Trace) paths + absorb vectors
+    const s1Canvas = traceCanvasRef.current;
+    const s1Dock = dockRefs.current.trace;
+    if (s1Canvas && s1Dock) {
+      const cRect = s1Canvas.getBoundingClientRect();
+      const ox = reducedMotion ? cRect.left : 0;
+      const oy = reducedMotion ? cRect.top : 0;
+      const dRect = s1Dock.getBoundingClientRect();
       const dScale = (dRect.width || TILE_BASE_WIDTH * 0.6) / TILE_BASE_WIDTH;
-      const cards = Array.from(s2Canvas.querySelectorAll('[data-trace-card]'));
+      const cards = Array.from(s1Canvas.querySelectorAll('[data-trace-card]'));
 
-      // Temporarily read resting layout rect before computing absorb vector
+      // Temporarily read resting layout rect before computing vectors & endpoints
       const prevTransforms = cards.map((c) => c.style.transform);
       cards.forEach((c) => {
         c.style.transform = 'none';
@@ -512,31 +670,30 @@ export function DesktopLandingStage({
         const spanId = card.getAttribute('data-span-target');
         const isVague = Boolean(card.getAttribute('data-vague-target'));
         const cardRect = card.getBoundingClientRect();
-        const x2 = cardRect.left - cRect.left;
-        const y2 = cardRect.top + cardRect.height / 2 - cRect.top;
-        const cardCenterX = cardRect.left + cardRect.width / 2 - cRect.left;
+        const x2 = cardRect.left - ox;
+        const y2 = cardRect.top + cardRect.height / 2 - oy;
+        const cardCenterX = cardRect.left + cardRect.width / 2 - ox;
         const cardCenterY = y2;
 
         const src = spanId ? spanOffsets[spanId] : null;
         const x1 = src
-          ? dRect.left - cRect.left + src.relRight * dScale + 4
-          : dRect.right - cRect.left;
+          ? dRect.left - ox + src.relCenterX * dScale
+          : dRect.right - ox;
         const y1 = src
-          ? dRect.top - cRect.top + src.relCenterY * dScale
-          : dRect.top + dRect.height / 2 - cRect.top;
-        const wordTargetX = src
-          ? dRect.left - cRect.left + src.relCenterX * dScale
-          : x1;
+          ? dRect.top - oy + src.relUnderlineBottom * dScale
+          : dRect.top + dRect.height * 0.72 - oy;
+        const wordTargetY = src
+          ? dRect.top - oy + src.relCenterY * dScale
+          : y1;
 
-        const mx = x1 + (x2 - x1) * 0.5;
         paths.push({
-          id: `s2-${idx}`,
-          d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${mx.toFixed(1)} ${y1.toFixed(1)}, ${mx.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`,
+          id: `s1-${idx}`,
+          d: buildConnectorPath(x1, y1, x2, y2, isVague, idx),
           isVague,
         });
         vectors.push({
-          dx: wordTargetX - cardCenterX,
-          dy: y1 - cardCenterY,
+          dx: x1 - cardCenterX,
+          dy: wordTargetY - cardCenterY,
         });
       });
 
@@ -545,7 +702,7 @@ export function DesktopLandingStage({
       });
 
       traceAbsorbVectorsRef.current = vectors;
-      setStep2Paths((prev) =>
+      setTracePaths((prev) =>
         prev.length === paths.length &&
         prev.every((p, i) => p.d === paths[i].d && p.isVague === paths[i].isVague)
           ? prev
@@ -553,14 +710,16 @@ export function DesktopLandingStage({
       );
     }
 
-    // Step 3 paths + spawn vectors
-    const s3Canvas = step3CanvasRef.current;
-    const s3Dock = dockRefs.current.questions;
-    if (s3Canvas && s3Dock) {
-      const cRect = s3Canvas.getBoundingClientRect();
-      const dRect = s3Dock.getBoundingClientRect();
+    // Step 2 (Questions) paths: same word-underline squiggly style from vague words -> question cards
+    const s2Canvas = questionsCanvasRef.current;
+    const s2Dock = dockRefs.current.questions;
+    if (s2Canvas && s2Dock) {
+      const cRect = s2Canvas.getBoundingClientRect();
+      const ox = reducedMotion ? cRect.left : 0;
+      const oy = reducedMotion ? cRect.top : 0;
+      const dRect = s2Dock.getBoundingClientRect();
       const dScale = (dRect.width || TILE_BASE_WIDTH * 0.6) / TILE_BASE_WIDTH;
-      const bubbles = Array.from(s3Canvas.querySelectorAll('[data-question-bubble]')).filter((el) =>
+      const bubbles = Array.from(s2Canvas.querySelectorAll('[data-question-bubble]')).filter((el) =>
         Boolean(el.getAttribute('data-span-target'))
       );
 
@@ -570,29 +729,23 @@ export function DesktopLandingStage({
       });
 
       const paths = [];
-      const spawns = [];
       bubbles.forEach((bubble, idx) => {
         const spanId = bubble.getAttribute('data-span-target');
         const bRect = bubble.getBoundingClientRect();
-        const x2 = bRect.left - cRect.left;
-        const y2 = bRect.top + Math.min(34, bRect.height / 2) - cRect.top;
-        const bubbleCenterX = bRect.left + bRect.width * 0.25 - cRect.left;
+        const x2 = bRect.left - ox;
+        const y2 = bRect.top + bRect.height / 2 - oy;
 
         const src = spanId ? spanOffsets[spanId] : null;
         const x1 = src
-          ? dRect.left - cRect.left + src.relRight * dScale + 4
-          : dRect.right - cRect.left;
+          ? dRect.left - ox + src.relCenterX * dScale
+          : dRect.right - ox;
         const y1 = src
-          ? dRect.top - cRect.top + src.relCenterY * dScale
-          : dRect.top + dRect.height / 2 - cRect.top;
-        const mx = x1 + (x2 - x1) * 0.52;
+          ? dRect.top - oy + src.relUnderlineBottom * dScale
+          : dRect.top + dRect.height * 0.72 - oy;
+
         paths.push({
-          id: `s3-${idx}`,
-          d: `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${mx.toFixed(1)} ${y1.toFixed(1)}, ${mx.toFixed(1)} ${y2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`,
-        });
-        spawns.push({
-          dx: x1 - bubbleCenterX,
-          dy: y1 - y2,
+          id: `s2-${idx}`,
+          d: buildConnectorPath(x1, y1, x2, y2, true, idx),
         });
       });
 
@@ -600,12 +753,11 @@ export function DesktopLandingStage({
         b.style.transform = prevTransforms[i];
       });
 
-      questionSpawnVectorsRef.current = spawns;
-      setStep3Paths((prev) =>
+      setQuestionsPaths((prev) =>
         prev.length === paths.length && prev.every((p, i) => p.d === paths[i].d) ? prev : paths
       );
     }
-  }, []);
+  }, [reducedMotion]);
 
   // Recompute docks on text/mode change, then refresh ScrollTrigger so paths & coordinates stay accurate
   useLayoutEffect(() => {
@@ -657,13 +809,13 @@ export function DesktopLandingStage({
 
       const frames = frameRefs.current;
       gsap.set(frames[0], { autoAlpha: 1, y: 0 });
-      [2, 3, 4, 5, 6].forEach((i) => {
+      [1, 2, 3, 4, 5].forEach((i) => {
         if (frames[i]) gsap.set(frames[i], { autoAlpha: 0 });
       });
 
-      const step4FanPaths = frameRefs.current[4]?.querySelectorAll('path[data-draw-path]');
-      if (step4FanPaths) {
-        step4FanPaths.forEach((p) => {
+      const step3FanPaths = frameRefs.current[3]?.querySelectorAll('path[data-draw-path]');
+      if (step3FanPaths) {
+        step3FanPaths.forEach((p) => {
           const len = p.getTotalLength ? p.getTotalLength() : 220;
           gsap.set(p, { strokeDasharray: len, strokeDashoffset: len });
         });
@@ -682,7 +834,7 @@ export function DesktopLandingStage({
           invalidateOnRefresh: true,
           snap: {
             snapTo: (value) => {
-              // Skip snap while guided auto-scroll tour or programmatic rail jump is active
+              // Skip snap while guided auto-scroll tour or programmatic rail/bubble jump is active
               if (autoTourRef.current.active || Date.now() < programmaticLockUntilRef.current) {
                 return value;
               }
@@ -727,13 +879,12 @@ export function DesktopLandingStage({
               return prev === next ? prev : next;
             });
 
-            // Sync right-edge step rail (00 HERO -> 01 LIFT OFF -> 02 TRACE -> 03 QUESTIONS -> 04 BASELINE -> 05 BRIEF)
+            // Sync 5-item right-edge step rail (00 HERO -> 01 TRACE -> 02 QUESTIONS -> 03 BASELINE -> 04 BRIEF)
             let step = 0;
-            if (time >= 4.45) step = 5;
-            else if (time >= 3.45) step = 4;
-            else if (time >= 2.42) step = 3;
-            else if (time >= 1.1) step = 2;
-            else if (time >= 0.28) step = 1;
+            if (time >= 4.45) step = 4;
+            else if (time >= 3.45) step = 3;
+            else if (time >= 2.42) step = 2;
+            else if (time >= 0.45) step = 1;
             setActiveStep((prev) => (prev === step ? prev : step));
 
             syncDynamicEffects(time);
@@ -757,7 +908,7 @@ export function DesktopLandingStage({
       masterTlRef.current = tl;
 
       // ---------------------------------------------------------
-      // STEP 0 -> STEP 2: DIAGONAL LIFT OFF WHILE COMPRESSING (t: 0.0 -> 1.3)
+      // STEP 0 -> STEP 1 (TRACE): DIAGONAL LIFT OFF WHILE COMPRESSING (t: 0.0 -> 1.3)
       // ---------------------------------------------------------
       const heroCopy = frames[0]?.querySelectorAll('[data-hero-fade]');
       if (heroCopy?.length) {
@@ -765,7 +916,7 @@ export function DesktopLandingStage({
       }
       tl.to(frames[0], { autoAlpha: 0, duration: 0.25 }, 0.35);
 
-      // Continuous diagonal move up-left while scaling down directly into Step 2 dock
+      // Continuous diagonal move up-left while scaling down directly into Step 1 dock
       tl.to(
         tile,
         {
@@ -787,19 +938,19 @@ export function DesktopLandingStage({
         0.89
       );
 
-      // Step 2 container expands gently behind the arriving tile
+      // Step 1 (Trace) container fades in cleanly behind the arriving tile (unscaled for invariant connectors)
       tl.fromTo(
-        frames[2],
-        { autoAlpha: 0, scale: 0.95 },
-        { autoAlpha: 1, scale: 1, duration: 0.48, ease: 'power3.out' },
-        0.62
+        frames[1],
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.42, ease: 'power3.out' },
+        0.66
       );
 
       // ---------------------------------------------------------
-      // STEP 2 -> STEP 3: ABSORB (1.90->2.45) THEN QUESTIONS FORM (2.45->3.0)
+      // STEP 1 -> STEP 2: ABSORB (1.90->2.45) THEN QUESTIONS FORM (2.45->3.0)
       // ---------------------------------------------------------
-      tl.to(frames[2], { autoAlpha: 0, duration: 0.18 }, 2.4);
-      tl.to(frames[3], { autoAlpha: 1, duration: 0.22 }, 2.44);
+      tl.to(frames[1], { autoAlpha: 0, duration: 0.18 }, 2.4);
+      tl.to(frames[2], { autoAlpha: 1, duration: 0.22 }, 2.44);
       tl.to(
         tile,
         {
@@ -813,10 +964,10 @@ export function DesktopLandingStage({
       );
 
       // ---------------------------------------------------------
-      // STEP 3 -> STEP 4: BASELINE CHECK (t: 3.05 -> 4.0)
+      // STEP 2 -> STEP 3: BASELINE CHECK (t: 3.05 -> 4.0)
       // ---------------------------------------------------------
-      tl.to(frames[3], { autoAlpha: 0, duration: 0.22 }, 3.05);
-      tl.to(frames[4], { autoAlpha: 1, duration: 0.25 }, 3.12);
+      tl.to(frames[2], { autoAlpha: 0, duration: 0.22 }, 3.05);
+      tl.to(frames[3], { autoAlpha: 1, duration: 0.25 }, 3.12);
       tl.to(
         tile,
         {
@@ -829,14 +980,14 @@ export function DesktopLandingStage({
         3.05
       );
 
-      if (step4FanPaths?.length) {
+      if (step3FanPaths?.length) {
         tl.to(
-          step4FanPaths,
+          step3FanPaths,
           { strokeDashoffset: 0, stagger: 0.04, duration: 0.28, ease: 'power2.out' },
           3.28
         );
       }
-      const statusCards = frames[4]?.querySelectorAll('[data-baseline-card]');
+      const statusCards = frames[3]?.querySelectorAll('[data-baseline-card]');
       if (statusCards?.length) {
         tl.fromTo(
           statusCards,
@@ -847,10 +998,10 @@ export function DesktopLandingStage({
       }
 
       // ---------------------------------------------------------
-      // STEP 4 -> STEP 5: BECOMING THE BRIEF (t: 4.0 -> 5.0)
+      // STEP 3 -> STEP 4: BECOMING THE BRIEF (t: 4.0 -> 5.0)
       // ---------------------------------------------------------
-      tl.to(frames[4], { autoAlpha: 0, duration: 0.22 }, 4.0);
-      tl.to(frames[5], { autoAlpha: 1, duration: 0.26 }, 4.08);
+      tl.to(frames[3], { autoAlpha: 0, duration: 0.22 }, 4.0);
+      tl.to(frames[4], { autoAlpha: 1, duration: 0.26 }, 4.08);
       tl.to(
         tile,
         {
@@ -863,7 +1014,7 @@ export function DesktopLandingStage({
         4.0
       );
 
-      const briefParts = frames[5]?.querySelectorAll('[data-brief-part]');
+      const briefParts = frames[4]?.querySelectorAll('[data-brief-part]');
       if (briefParts?.length) {
         tl.fromTo(
           briefParts,
@@ -874,10 +1025,10 @@ export function DesktopLandingStage({
       }
 
       // ---------------------------------------------------------
-      // STEP 5 -> STEP 6: FINAL CTA (t: 5.0 -> 6.0)
+      // STEP 4 -> STEP 5: FINAL CTA (t: 5.0 -> 6.0)
       // ---------------------------------------------------------
-      tl.to(frames[5], { autoAlpha: 0, duration: 0.22 }, 5.0);
-      tl.to(frames[6], { autoAlpha: 1, duration: 0.28 }, 5.1);
+      tl.to(frames[4], { autoAlpha: 0, duration: 0.22 }, 5.0);
+      tl.to(frames[5], { autoAlpha: 1, duration: 0.28 }, 5.1);
       tl.to(
         tile,
         {
@@ -889,7 +1040,7 @@ export function DesktopLandingStage({
         },
         5.02
       );
-      const finalFade = frames[6]?.querySelectorAll('[data-final-fade]');
+      const finalFade = frames[5]?.querySelectorAll('[data-final-fade]');
       if (finalFade?.length) {
         tl.fromTo(
           finalFade,
@@ -898,7 +1049,7 @@ export function DesktopLandingStage({
           5.2
         );
       }
-      const finalParts = frames[6]?.querySelectorAll('[data-final-part]');
+      const finalParts = frames[5]?.querySelectorAll('[data-final-part]');
       if (finalParts?.length) {
         tl.fromTo(
           finalParts,
@@ -960,7 +1111,7 @@ export function DesktopLandingStage({
           </div>
           <nav aria-label="Primary" className="flex items-center gap-gutter-lg">
             <a
-              href="#step-2"
+              href="#step-1"
               onClick={(e) => {
                 e.preventDefault();
                 scrollToStepTime(1.55, false);
@@ -970,7 +1121,7 @@ export function DesktopLandingStage({
               Workflow
             </a>
             <a
-              href="#step-5"
+              href="#step-4"
               onClick={(e) => {
                 e.preventDefault();
                 scrollToStepTime(4.88, false);
@@ -996,7 +1147,7 @@ export function DesktopLandingStage({
         </div>
       </header>
 
-      {/* Right-Edge 6-Step Vertical Progress Rail */}
+      {/* Right-Edge 5-Step Vertical Progress Rail (00 HERO -> 04 BRIEF) */}
       <aside
         aria-label="Scroll progress"
         className="fixed right-6 top-1/2 -translate-y-1/2 z-40 hidden xl:flex flex-col items-end gap-gutter-md"
@@ -1036,36 +1187,80 @@ export function DesktopLandingStage({
         })}
       </aside>
 
-      {/* Bottom Slide Controls: Next Slide button + optional Auto-scroll Pause pill */}
-      {!isAtFinalSlide && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 flex items-center gap-3 pointer-events-none">
+      {/* Optional Auto-scroll Status / Pause pill (only shown during Analyse auto-tour) */}
+      {autoScrolling && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
           <button
-            ref={nextBtnRef}
-            id="next-slide-btn"
             type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={handleNextSlideClick}
-            style={{ willChange: 'transform' }}
-            className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container/95 border border-outline text-on-surface shadow-[0_8px_28px_-6px_rgba(0,0,0,0.75)] backdrop-blur-md font-fragment text-mono-xs hover:border-primary hover:text-primary transition-colors"
+            onClick={stopAutoScroll}
+            className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container/95 border border-primary/50 text-on-surface shadow-[0_8px_28px_-6px_rgba(240,112,48,0.35)] backdrop-blur-md font-fragment text-mono-xs hover:border-primary transition-colors"
           >
-            <span>Next slide</span>
-            <span className="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">
-              arrow_downward
-            </span>
+            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
+            <span>{autoStageLabel || 'Auto-scrolling'}</span>
+            <span className="text-on-surface-variant">· Pause</span>
           </button>
-
-          {autoScrolling && (
-            <button
-              type="button"
-              onClick={stopAutoScroll}
-              className="pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container/95 border border-primary/50 text-on-surface shadow-[0_8px_28px_-6px_rgba(240,112,48,0.35)] backdrop-blur-md font-fragment text-mono-xs hover:border-primary transition-colors"
-            >
-              <span className="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
-              <span>{autoStageLabel || 'Auto-scrolling'}</span>
-              <span className="text-on-surface-variant">· Pause</span>
-            </button>
-          )}
         </div>
+      )}
+
+      {/* Floating Next Slide Bubble Overlay (detaches from tile, floats to right side, returns on arrival) */}
+      {!reducedMotion && (
+        <div
+          id="next-slide-bubble"
+          ref={bubbleRef}
+          aria-hidden="true"
+          style={{ willChange: 'transform, opacity' }}
+          className="fixed top-0 left-0 w-14 h-14 rounded-full bg-primary text-on-primary shadow-[0_0_32px_rgba(240,112,48,0.75)] ring-4 ring-primary/30 flex items-center justify-center pointer-events-none opacity-0 z-[45]"
+        >
+          <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+            arrow_downward
+          </span>
+        </div>
+      )}
+
+      {/* Viewport SVG Connector Overlays (above tile z-30 so lines start visibly from word underlines) */}
+      {!reducedMotion && (
+        <>
+          <div
+            ref={traceSvgWrapRef}
+            aria-hidden="true"
+            className="fixed inset-0 pointer-events-none z-[31] opacity-0"
+          >
+            <svg ref={traceSvgRef} className="w-full h-full">
+              {tracePaths.map((p) => (
+                <path
+                  key={p.id}
+                  data-draw-path
+                  d={p.d}
+                  fill="none"
+                  stroke={p.isVague ? '#F07030' : '#F5F5F5'}
+                  strokeWidth={p.isVague ? '1.75' : '1.15'}
+                  strokeLinecap="round"
+                  opacity={p.isVague ? '0.95' : '0.5'}
+                />
+              ))}
+            </svg>
+          </div>
+          <div
+            ref={questionsSvgWrapRef}
+            aria-hidden="true"
+            className="fixed inset-0 pointer-events-none z-[31] opacity-0"
+          >
+            <svg ref={questionsSvgRef} className="w-full h-full">
+              {questionsPaths.map((p) => (
+                <path
+                  key={p.id}
+                  data-draw-path
+                  d={p.d}
+                  fill="none"
+                  stroke="#F07030"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                  opacity="0.95"
+                />
+              ))}
+            </svg>
+          </div>
+        </>
       )}
 
       {/* ONE Real Traveling Prompt Tile (position: fixed, GPU transform only) */}
@@ -1073,12 +1268,18 @@ export function DesktopLandingStage({
         <TravelingTile
           ref={tileRef}
           textareaRef={textareaRef}
+          nextBtnRef={nextBtnRef}
           text={text}
           tokens={analysis.tokens}
           isHeroEditable={isHeroEditable}
           activeStep={activeStep}
           onChangeText={onChangeText}
           onAnalyse={handleAnalyseClick}
+          onNextSlide={handleNextSlideClick}
+          onBackToTop={handleBackToTopClick}
+          isAtFinalSlide={isAtFinalSlide}
+          isBubbleAnimating={isBubbleAnimating}
+          nextBtnHidden={nextBtnHidden}
         />
       )}
 
@@ -1144,6 +1345,7 @@ export function DesktopLandingStage({
                   activeStep={0}
                   onChangeText={onChangeText}
                   onAnalyse={handleAnalyseClick}
+                  onNextSlide={() => scrollToStepTime(1.55, false)}
                   isStaticFallback
                 />
               </div>
@@ -1190,13 +1392,13 @@ export function DesktopLandingStage({
           </section>
 
           {/* =========================================================
-               FRAME 2: SCROLL STEP 2 — "Tracing the words"
+               FRAME 1: STEP 01 TRACE — "Tracing the words"
                ========================================================= */}
           <section
-            id="step-2"
-            data-step="2"
+            id="step-1"
+            data-step="1"
             ref={(el) => {
-              frameRefs.current[2] = el;
+              frameRefs.current[1] = el;
             }}
             className={
               reducedMotion
@@ -1206,7 +1408,7 @@ export function DesktopLandingStage({
           >
             <div className="w-full max-w-4xl mx-auto xl:pr-12">
               <div
-                ref={step2CanvasRef}
+                ref={traceCanvasRef}
                 className="bg-surface-container/40 border border-outline rounded-tile p-8 relative min-h-[400px]"
               >
                 <div className="flex items-center justify-end mb-7">
@@ -1215,25 +1417,27 @@ export function DesktopLandingStage({
                   </h2>
                 </div>
 
-                {/* Dynamic SVG connectors from each word inside tile -> right boxes */}
-                <svg
-                  ref={step2SvgRef}
-                  className="pointer-events-none absolute inset-0 w-full h-full z-20"
-                  aria-hidden="true"
-                >
-                  {step2Paths.map((p) => (
-                    <path
-                      key={p.id}
-                      data-draw-path
-                      d={p.d}
-                      fill="none"
-                      stroke={p.isVague ? '#F07030' : '#F5F5F5'}
-                      strokeWidth={p.isVague ? '1.6' : '1.1'}
-                      strokeDasharray={p.isVague ? undefined : '4 4'}
-                      opacity={p.isVague ? '0.95' : '0.45'}
-                    />
-                  ))}
-                </svg>
+                {/* Static fallback SVG connectors in reduced-motion mode */}
+                {reducedMotion && (
+                  <svg
+                    ref={traceSvgRef}
+                    className="pointer-events-none absolute inset-0 w-full h-full z-20"
+                    aria-hidden="true"
+                  >
+                    {tracePaths.map((p) => (
+                      <path
+                        key={p.id}
+                        data-draw-path
+                        d={p.d}
+                        fill="none"
+                        stroke={p.isVague ? '#F07030' : '#F5F5F5'}
+                        strokeWidth={p.isVague ? '1.75' : '1.15'}
+                        strokeLinecap="round"
+                        opacity={p.isVague ? '0.95' : '0.5'}
+                      />
+                    ))}
+                  </svg>
+                )}
 
                 <div className="grid grid-cols-12 gap-8 items-start relative z-10">
                   <div className="col-span-12 md:col-span-5 pt-2">
@@ -1243,7 +1447,8 @@ export function DesktopLandingStage({
                           text={text}
                           tokens={analysis.tokens}
                           isHeroEditable={false}
-                          activeStep={2}
+                          activeStep={1}
+                          onNextSlide={() => scrollToStepTime(2.88, false)}
                           isStaticFallback
                         />
                       </div>
@@ -1293,13 +1498,13 @@ export function DesktopLandingStage({
           </section>
 
           {/* =========================================================
-               FRAME 3: SCROLL STEP 3 — "Questions on the tile"
+               FRAME 2: STEP 02 QUESTIONS — "Questions on the tile"
                ========================================================= */}
           <section
-            id="step-3"
-            data-step="3"
+            id="step-2"
+            data-step="2"
             ref={(el) => {
-              frameRefs.current[3] = el;
+              frameRefs.current[2] = el;
             }}
             className={
               reducedMotion
@@ -1309,7 +1514,7 @@ export function DesktopLandingStage({
           >
             <div className="w-full max-w-4xl mx-auto xl:pr-12">
               <div
-                ref={step3CanvasRef}
+                ref={questionsCanvasRef}
                 className="bg-surface-container/40 border border-outline rounded-tile p-8 relative min-h-[400px]"
               >
                 <div className="flex items-center justify-end mb-7">
@@ -1318,23 +1523,27 @@ export function DesktopLandingStage({
                   </h2>
                 </div>
 
-                {/* Dynamic SVG connectors from vague words -> question cards */}
-                <svg
-                  ref={step3SvgRef}
-                  className="pointer-events-none absolute inset-0 w-full h-full z-20"
-                  aria-hidden="true"
-                >
-                  {step3Paths.map((p) => (
-                    <path
-                      key={p.id}
-                      data-draw-path
-                      d={p.d}
-                      fill="none"
-                      stroke="#F07030"
-                      strokeWidth="1.6"
-                    />
-                  ))}
-                </svg>
+                {/* Static fallback SVG connectors in reduced-motion mode */}
+                {reducedMotion && (
+                  <svg
+                    ref={questionsSvgRef}
+                    className="pointer-events-none absolute inset-0 w-full h-full z-20"
+                    aria-hidden="true"
+                  >
+                    {questionsPaths.map((p) => (
+                      <path
+                        key={p.id}
+                        data-draw-path
+                        d={p.d}
+                        fill="none"
+                        stroke="#F07030"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        opacity="0.95"
+                      />
+                    ))}
+                  </svg>
+                )}
 
                 <div className="grid grid-cols-12 gap-8 items-start relative z-10">
                   <div className="col-span-12 md:col-span-5 pt-2">
@@ -1344,7 +1553,8 @@ export function DesktopLandingStage({
                           text={text}
                           tokens={analysis.tokens}
                           isHeroEditable={false}
-                          activeStep={3}
+                          activeStep={2}
+                          onNextSlide={() => scrollToStepTime(3.88, false)}
                           isStaticFallback
                         />
                       </div>
@@ -1360,17 +1570,15 @@ export function DesktopLandingStage({
                     )}
                   </div>
 
-                  <div className="col-span-12 md:col-span-7 space-y-3 pl-6">
+                  <div className="col-span-12 md:col-span-7 flex flex-col justify-center gap-3 pl-6">
                     {vagueQuestions.length > 0 ? (
-                      vagueQuestions.map((q, idx) => (
+                      vagueQuestions.map((q) => (
                         <div
                           key={q.id}
                           data-question-bubble={q.id}
                           data-span-target={q.spanId || ''}
                           data-vague-target={q.vagueId || ''}
-                          className={`bg-surface-container border border-outline rounded-md p-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)] ${
-                            idx % 2 === 1 ? 'md:translate-x-2' : ''
-                          }`}
+                          className="bg-surface-container border border-outline rounded-md p-3.5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)]"
                         >
                           <header className="mb-1 flex items-center justify-between gap-2">
                             <span className="font-fragment text-mono-xs text-primary">
@@ -1436,13 +1644,13 @@ export function DesktopLandingStage({
           </section>
 
           {/* =========================================================
-               FRAME 4: SCROLL STEP 4 — "Baseline check"
+               FRAME 3: STEP 03 BASELINE — "Baseline check"
                ========================================================= */}
           <section
-            id="step-4"
-            data-step="4"
+            id="step-3"
+            data-step="3"
             ref={(el) => {
-              frameRefs.current[4] = el;
+              frameRefs.current[3] = el;
             }}
             className={
               reducedMotion
@@ -1465,7 +1673,8 @@ export function DesktopLandingStage({
                         text={text}
                         tokens={analysis.tokens}
                         isHeroEditable={false}
-                        activeStep={4}
+                        activeStep={3}
+                        onNextSlide={() => scrollToStepTime(4.88, false)}
                         isStaticFallback
                       />
                     </div>
@@ -1554,13 +1763,13 @@ export function DesktopLandingStage({
           </section>
 
           {/* =========================================================
-               FRAME 5: SCROLL STEP 5 — "Becoming the brief"
+               FRAME 4: STEP 04 BRIEF — "Becoming the brief"
                ========================================================= */}
           <section
-            id="step-5"
-            data-step="5"
+            id="step-4"
+            data-step="4"
             ref={(el) => {
-              frameRefs.current[5] = el;
+              frameRefs.current[4] = el;
             }}
             className={
               reducedMotion
@@ -1599,7 +1808,8 @@ export function DesktopLandingStage({
                             text={text}
                             tokens={analysis.tokens}
                             isHeroEditable={false}
-                            activeStep={5}
+                            activeStep={4}
+                            onNextSlide={() => scrollToStepTime(5.85, false)}
                             isStaticFallback
                           />
                         </div>
@@ -1710,13 +1920,13 @@ export function DesktopLandingStage({
           </section>
 
           {/* =========================================================
-               FRAME 6: FINAL CTA (Centered Floating Brief + CTA)
+               FRAME 5: FINAL CTA (Centered Floating Brief + CTA)
                ========================================================= */}
           <section
             id="final-cta"
-            data-step="6"
+            data-step="5"
             ref={(el) => {
-              frameRefs.current[6] = el;
+              frameRefs.current[5] = el;
             }}
             className={
               reducedMotion
@@ -1742,7 +1952,9 @@ export function DesktopLandingStage({
                       text={text}
                       tokens={analysis.tokens}
                       isHeroEditable={false}
-                      activeStep={6}
+                      activeStep={5}
+                      onBackToTop={handleBackToTopClick}
+                      isAtFinalSlide
                       isStaticFallback
                     />
                   </div>

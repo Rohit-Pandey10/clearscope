@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { AUTO_SCROLL_DURATION, AUTO_SCROLL_EASE } from './scrollConfig.js';
 import { SAMPLE_CHIPS } from '../../lib/landingAnalyzer.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -67,11 +68,16 @@ export function MobileLandingView({
   const [reducedMotion, setReducedMotion] = useState(false);
   const [autoScrolling, setAutoScrolling] = useState(false);
   const [autoStageLabel, setAutoStageLabel] = useState('');
+  const [isBubbleAnimating, setIsBubbleAnimating] = useState(false);
+  const [nextBtnHidden, setNextBtnHidden] = useState(false);
   const targetPctRef = useRef(analysis.clarityPct);
   const ringProgressRef = useRef(0);
   const scrolledPastHeroRef = useRef(false);
   const autoTourRef = useRef({ active: false, tween: null, timer: null });
-  const nextBtnRef = useRef(null);
+  const isBubbleAnimatingRef = useRef(false);
+  const heroNextBtnRef = useRef(null);
+  const pinnedNextBtnRef = useRef(null);
+  const bubbleRef = useRef(null);
   const nextAnimTlRef = useRef(null);
 
   targetPctRef.current = analysis.clarityPct;
@@ -134,13 +140,29 @@ export function MobileLandingView({
   const scrollToHeroAndFocus = useCallback(
     (e) => {
       e?.preventDefault();
+      if (isBubbleAnimatingRef.current) return;
       stopAutoScroll();
       setBarExpanded(false);
       onResetHeroCopy?.();
-      window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
-      setTimeout(() => {
-        inputRef.current?.focus();
-      }, reducedMotion ? 20 : 420);
+      if (reducedMotion) {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        setTimeout(() => inputRef.current?.focus(), 20);
+        return;
+      }
+      isBubbleAnimatingRef.current = true;
+      setIsBubbleAnimating(true);
+      const scrollProxy = { y: window.scrollY };
+      gsap.to(scrollProxy, {
+        y: 0,
+        duration: AUTO_SCROLL_DURATION,
+        ease: AUTO_SCROLL_EASE,
+        onUpdate: () => window.scrollTo(0, scrollProxy.y),
+        onComplete: () => {
+          isBubbleAnimatingRef.current = false;
+          setIsBubbleAnimating(false);
+          inputRef.current?.focus();
+        },
+      });
     },
     [reducedMotion, onResetHeroCopy, stopAutoScroll]
   );
@@ -149,16 +171,16 @@ export function MobileLandingView({
     onAnalyseTrigger?.();
     stopAutoScroll();
     if (reducedMotion) {
-      document.getElementById('mobile-step-2')?.scrollIntoView({ behavior: 'auto' });
+      document.getElementById('mobile-step-1')?.scrollIntoView({ behavior: 'auto' });
       return;
     }
 
     const stages = [
-      { id: 'mobile-step-2', label: 'Tracing the words', travelSec: 1.9, pauseMs: 2600 },
-      { id: 'mobile-step-3', label: 'Questions on the tile', travelSec: 2.0, pauseMs: 2800 },
-      { id: 'mobile-step-4', label: 'Baseline check', travelSec: 1.9, pauseMs: 2600 },
-      { id: 'mobile-step-5', label: 'Becoming the brief', travelSec: 1.9, pauseMs: 2600 },
-      { id: 'mobile-final-cta', label: 'Project Brief', travelSec: 1.8, pauseMs: 0 },
+      { id: 'mobile-step-1', label: 'Tracing the words', travelSec: AUTO_SCROLL_DURATION, pauseMs: 2600 },
+      { id: 'mobile-step-2', label: 'Questions on the tile', travelSec: AUTO_SCROLL_DURATION, pauseMs: 2800 },
+      { id: 'mobile-step-3', label: 'Baseline check', travelSec: AUTO_SCROLL_DURATION, pauseMs: 2600 },
+      { id: 'mobile-step-4', label: 'Becoming the brief', travelSec: AUTO_SCROLL_DURATION, pauseMs: 2600 },
+      { id: 'mobile-final-cta', label: 'Project Brief', travelSec: AUTO_SCROLL_DURATION, pauseMs: 0 },
     ];
 
     const tour = autoTourRef.current;
@@ -177,13 +199,13 @@ export function MobileLandingView({
         return;
       }
       setAutoStageLabel(stg.label);
-      const topOffset = 112; // Clear sticky header + compact pinned bar
+      const topOffset = 124; // Clear sticky header + compact pinned bar
       const targetY = Math.max(0, el.getBoundingClientRect().top + window.scrollY - topOffset);
       const scrollProxy = { y: window.scrollY };
       tour.tween = gsap.to(scrollProxy, {
         y: targetY,
         duration: stg.travelSec,
-        ease: 'power2.inOut',
+        ease: AUTO_SCROLL_EASE,
         onUpdate: () => {
           if (tour.active) window.scrollTo(0, scrollProxy.y);
         },
@@ -202,53 +224,172 @@ export function MobileLandingView({
     runStage(0);
   }, [onAnalyseTrigger, reducedMotion, stopAutoScroll]);
 
-  const handleMobileNextSlide = useCallback(() => {
-    stopAutoScroll();
-    const order = ['mobile-hero', 'mobile-step-2', 'mobile-step-3', 'mobile-step-4', 'mobile-step-5', 'mobile-final-cta'];
-    const curY = window.scrollY;
-    let nextId = null;
-    for (const id of order) {
-      const el = document.getElementById(id);
-      if (!el) continue;
-      const top = Math.max(0, el.getBoundingClientRect().top + curY - 112);
-      if (top > curY + 40) {
-        nextId = id;
-        break;
+  const handleMobileNextSlide = useCallback(
+    (sourceBtn) => {
+      if (isBubbleAnimatingRef.current) return;
+      stopAutoScroll();
+
+      const order = [
+        'mobile-hero',
+        'mobile-step-1',
+        'mobile-step-2',
+        'mobile-step-3',
+        'mobile-step-4',
+        'mobile-final-cta',
+      ];
+      const curY = window.scrollY;
+      const topOffset = 124;
+      let nextId = null;
+      for (const id of order) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const top = Math.max(0, el.getBoundingClientRect().top + curY - topOffset);
+        if (top > curY + 40) {
+          nextId = id;
+          break;
+        }
       }
-    }
-    if (!nextId) return;
+      if (!nextId) return;
 
-    const targetEl = document.getElementById(nextId);
-    const targetY = Math.max(0, targetEl.getBoundingClientRect().top + curY - 112);
-    if (reducedMotion || !nextBtnRef.current) {
-      window.scrollTo({ top: targetY, behavior: reducedMotion ? 'auto' : 'smooth' });
-      return;
-    }
+      const targetEl = document.getElementById(nextId);
+      const targetY = Math.max(0, targetEl.getBoundingClientRect().top + curY - topOffset);
+      const activeSource = sourceBtn || pinnedNextBtnRef.current || heroNextBtnRef.current;
 
-    const btn = nextBtnRef.current;
-    const scrollProxy = { y: curY };
-    nextAnimTlRef.current?.kill();
-    const tlBtn = gsap.timeline({
-      onComplete: () => {
-        nextAnimTlRef.current = null;
-      },
-    });
-    nextAnimTlRef.current = tlBtn;
+      if (reducedMotion || !activeSource || !bubbleRef.current) {
+        isBubbleAnimatingRef.current = true;
+        setIsBubbleAnimating(true);
+        if (activeSource) {
+          gsap.fromTo(activeSource, { opacity: 0.4 }, { opacity: 1, duration: 0.25 });
+        }
+        window.scrollTo({ top: targetY, behavior: reducedMotion ? 'auto' : 'smooth' });
+        setTimeout(() => {
+          isBubbleAnimatingRef.current = false;
+          setIsBubbleAnimating(false);
+        }, 280);
+        return;
+      }
 
-    tlBtn.to(btn, { x: 80, scale: 0.92, duration: 0.26, ease: 'power2.out' });
-    tlBtn.to(
-      scrollProxy,
-      {
-        y: targetY,
-        duration: 1.15,
-        ease: 'power2.inOut',
-        onUpdate: () => window.scrollTo(0, scrollProxy.y),
-      },
-      0.2
-    );
-    tlBtn.to(btn, { rotation: '+=360', duration: 1.1, ease: 'power1.inOut' }, 0.22);
-    tlBtn.to(btn, { x: 0, scale: 1, duration: 0.4, ease: 'back.out(1.4)' }, 1.35);
-  }, [reducedMotion, stopAutoScroll]);
+      isBubbleAnimatingRef.current = true;
+      setIsBubbleAnimating(true);
+
+      const bubble = bubbleRef.current;
+      const bubbleRadius = 24; // 48x48 bubble
+      const startRect = activeSource.getBoundingClientRect();
+      const startX = startRect.left + startRect.width / 2 - bubbleRadius;
+      const startY = startRect.top + startRect.height / 2 - bubbleRadius;
+      const sideX = Math.max(window.innerWidth - 72, window.innerWidth * 0.78);
+      const sideY = window.innerHeight / 2 - bubbleRadius;
+
+      const scrollDur = AUTO_SCROLL_DURATION;
+      const scrollStart = 0.2;
+      const arrivalTime = scrollStart + scrollDur;
+      const bobDuration = Math.max(0.35, (scrollDur - 0.36) / 4);
+      const scrollProxy = { y: curY };
+
+      nextAnimTlRef.current?.kill();
+      setNextBtnHidden(true);
+      gsap.set(bubble, {
+        x: startX,
+        y: startY,
+        scale: 0.72,
+        scaleX: 1,
+        scaleY: 1,
+        opacity: 1,
+      });
+
+      const tlBtn = gsap.timeline({
+        onComplete: () => {
+          nextAnimTlRef.current = null;
+          isBubbleAnimatingRef.current = false;
+          setIsBubbleAnimating(false);
+          setNextBtnHidden(false);
+        },
+      });
+      nextAnimTlRef.current = tlBtn;
+
+      // 1. Pop out like a bubble with slight overshoot (~1.15)
+      tlBtn.to(bubble, { scale: 1.15, duration: 0.2, ease: 'back.out(2.2)' }, 0);
+
+      // 2. Float to right edge, vertically centered
+      tlBtn.to(
+        bubble,
+        { x: sideX, y: sideY, scale: 1, duration: 0.4, ease: 'power3.out' },
+        0.14
+      );
+
+      // 2b. Gentle idle bob while scrolling smoothly with AUTO_SCROLL_DURATION & AUTO_SCROLL_EASE
+      tlBtn.to(
+        scrollProxy,
+        {
+          y: targetY,
+          duration: scrollDur,
+          ease: AUTO_SCROLL_EASE,
+          onUpdate: () => window.scrollTo(0, scrollProxy.y),
+        },
+        scrollStart
+      );
+      tlBtn.to(
+        bubble,
+        {
+          y: sideY - 10,
+          duration: bobDuration,
+          ease: 'sine.inOut',
+          yoyo: true,
+          repeat: 3,
+        },
+        0.56
+      );
+
+      // 3. Fly back into the sticky tile button on the arrived slide with squash & settle
+      tlBtn.to(
+        bubble,
+        {
+          x: () => {
+            const targetBtn = pinnedNextBtnRef.current || heroNextBtnRef.current;
+            const r = targetBtn?.getBoundingClientRect();
+            return r ? r.left + r.width / 2 - bubbleRadius : sideX;
+          },
+          y: () => {
+            const targetBtn = pinnedNextBtnRef.current || heroNextBtnRef.current;
+            const r = targetBtn?.getBoundingClientRect();
+            return r ? r.top + r.height / 2 - bubbleRadius : sideY;
+          },
+          scale: 0.92,
+          duration: 0.32,
+          ease: 'power3.inOut',
+        },
+        arrivalTime
+      );
+      tlBtn.to(
+        bubble,
+        { scaleX: 1.18, scaleY: 0.84, duration: 0.09, ease: 'power2.out' },
+        arrivalTime + 0.32
+      );
+      tlBtn.to(
+        bubble,
+        {
+          scaleX: 1,
+          scaleY: 1,
+          opacity: 0,
+          duration: 0.14,
+          ease: 'power2.inOut',
+          onStart: () => {
+            setNextBtnHidden(false);
+            const targetBtn = pinnedNextBtnRef.current || heroNextBtnRef.current;
+            if (targetBtn) {
+              gsap.fromTo(
+                targetBtn,
+                { scale: 0.84, opacity: 0 },
+                { scale: 1, opacity: 1, duration: 0.24, ease: 'back.out(1.6)' }
+              );
+            }
+          },
+        },
+        arrivalTime + 0.41
+      );
+    },
+    [reducedMotion, stopAutoScroll]
+  );
 
   // Mobile ScrollTrigger choreography (< 768px)
   useLayoutEffect(() => {
@@ -312,19 +453,20 @@ export function MobileLandingView({
         );
       });
 
+      // Questions on mobile match Trace reveal style (stagger, fade, slide-in from right)
       const qCards = root.querySelectorAll('[data-mobile-question]');
       if (qCards.length) {
         gsap.fromTo(
           qCards,
-          { opacity: 0, y: 20, scale: 0.96 },
+          { opacity: 0, x: 22, scale: 0.94 },
           {
             opacity: 1,
-            y: 0,
+            x: 0,
             scale: 1,
             stagger: 0.12,
-            ease: 'back.out(1.2)',
+            ease: 'back.out(1.3)',
             scrollTrigger: {
-              trigger: '#mobile-step-3',
+              trigger: '#mobile-step-2',
               start: 'top 82%',
               end: 'top 38%',
               scrub: true,
@@ -334,7 +476,7 @@ export function MobileLandingView({
       }
 
       ScrollTrigger.create({
-        trigger: '#mobile-step-4',
+        trigger: '#mobile-step-3',
         start: 'top 80%',
         end: 'top 35%',
         scrub: true,
@@ -361,34 +503,33 @@ export function MobileLandingView({
     <div ref={rootRef} className="md:hidden relative overflow-x-clip">
       <div className="fixed inset-0 bg-dot-grid pointer-events-none z-0" aria-hidden="true" />
 
-      {activeStep < 5 && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 pointer-events-none">
+      {/* Optional Auto-scroll Status / Pause badge (only during Analyse auto-tour) */}
+      {autoScrolling && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
           <button
-            ref={nextBtnRef}
-            id="mobile-next-slide-btn"
             type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={handleMobileNextSlide}
-            style={{ willChange: 'transform' }}
-            className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-container/95 border border-outline text-on-surface shadow-[0_8px_24px_-6px_rgba(0,0,0,0.75)] backdrop-blur-md font-fragment text-mono-xs"
+            onClick={stopAutoScroll}
+            className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container/95 border border-primary/50 text-on-surface shadow-[0_8px_24px_-6px_rgba(240,112,48,0.35)] backdrop-blur-md font-fragment text-mono-xs"
           >
-            <span>Next slide</span>
-            <span className="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">
-              arrow_downward
-            </span>
+            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
+            <span>{autoStageLabel || 'Auto-scrolling'}</span>
+            <span className="text-on-surface-variant">· Pause</span>
           </button>
+        </div>
+      )}
 
-          {autoScrolling && (
-            <button
-              type="button"
-              onClick={stopAutoScroll}
-              className="pointer-events-auto inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container/95 border border-primary/50 text-on-surface shadow-[0_8px_24px_-6px_rgba(240,112,48,0.35)] backdrop-blur-md font-fragment text-mono-xs"
-            >
-              <span className="w-2 h-2 rounded-full bg-primary animate-pulse" aria-hidden="true" />
-              <span>{autoStageLabel || 'Auto-scrolling'}</span>
-              <span className="text-on-surface-variant">· Pause</span>
-            </button>
-          )}
+      {/* Mobile Bubble Overlay */}
+      {!reducedMotion && (
+        <div
+          id="mobile-next-slide-bubble"
+          ref={bubbleRef}
+          aria-hidden="true"
+          style={{ willChange: 'transform, opacity' }}
+          className="fixed top-0 left-0 w-12 h-12 rounded-full bg-primary text-on-primary shadow-[0_0_28px_rgba(240,112,48,0.75)] ring-4 ring-primary/30 flex items-center justify-center pointer-events-none opacity-0 z-[45]"
+        >
+          <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+            arrow_downward
+          </span>
         </div>
       )}
 
@@ -407,36 +548,34 @@ export function MobileLandingView({
               Workspace
             </Link>
             <span className="font-fragment text-mono-xs text-primary">
-              0{Math.min(5, Math.max(0, activeStep))}/05
+              0{Math.min(4, Math.max(0, activeStep))}/04
             </span>
           </div>
         </div>
 
-        {/* Compact Pinned Tile Bar (collapsed to 1 line with Tap to Expand) */}
+        {/* Compact Pinned Tile Bar (collapsed to 1 line with Tap to Expand + Next slide inside tile) */}
         {barVisible && (
           <div id="mobile-pinned-bar" className="px-gutter-md pb-gutter-sm">
-            <div className="prompt-tile-glass border border-outline rounded-md px-3 py-2">
+            <div className="prompt-tile-glass border border-outline rounded-md px-3 py-2 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <p className="font-crimson-italic text-body-md text-on-surface truncate min-w-0">
                   “{analysis.text}”
                 </p>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    aria-expanded={barExpanded}
-                    aria-controls="mobile-pinned-expanded"
-                    onClick={() => setBarExpanded((v) => !v)}
-                    className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-surface-container-high border border-outline font-fragment text-[10px] text-on-surface-variant hover:text-on-surface"
-                  >
-                    <span>{barExpanded ? 'Collapse' : 'Tap to expand'}</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  aria-expanded={barExpanded}
+                  aria-controls="mobile-pinned-expanded"
+                  onClick={() => setBarExpanded((v) => !v)}
+                  className="shrink-0 inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-surface-container-high border border-outline font-fragment text-[10px] text-on-surface-variant hover:text-on-surface"
+                >
+                  <span>{barExpanded ? 'Collapse' : 'Tap to expand'}</span>
+                </button>
               </div>
 
               {barExpanded && (
                 <div
                   id="mobile-pinned-expanded"
-                  className="mt-2 pt-2 border-t border-outline-variant space-y-2"
+                  className="pt-2 border-t border-outline-variant space-y-2"
                 >
                   <p className="font-crimson-italic text-quote-md text-on-surface leading-relaxed">
                     <TokenizedQuote tokens={analysis.tokens} />
@@ -455,6 +594,32 @@ export function MobileLandingView({
                   </div>
                 </div>
               )}
+
+              <div className="flex items-center justify-end">
+                <button
+                  ref={pinnedNextBtnRef}
+                  id="mobile-pinned-next-btn"
+                  data-mobile-next-trigger
+                  type="button"
+                  disabled={isBubbleAnimating}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={
+                    activeStep >= 5
+                      ? scrollToHeroAndFocus
+                      : (e) => handleMobileNextSlide(e.currentTarget)
+                  }
+                  style={{
+                    willChange: 'transform, opacity',
+                    opacity: nextBtnHidden ? 0 : 1,
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-primary text-on-primary font-label text-[11px] hover:opacity-90 disabled:opacity-70 whitespace-nowrap"
+                >
+                  <span>{activeStep >= 5 ? 'Back to top' : 'Next slide'}</span>
+                  <span className="material-symbols-outlined text-body-xs" aria-hidden="true">
+                    {activeStep >= 5 ? 'arrow_upward' : 'arrow_downward'}
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -506,14 +671,37 @@ export function MobileLandingView({
               aria-label="Original client message"
               className="w-full resize-none bg-transparent border-0 p-0 mb-gutter-md font-crimson-italic text-quote-md text-on-surface focus:ring-0 focus:outline-none"
             />
-            <button
-              id="mobile-analyse-btn"
-              type="button"
-              onClick={handleMobileAnalyse}
-              className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg"
-            >
-              <span>Analyse</span>
-            </button>
+            <div className="flex flex-col gap-2">
+              <button
+                id="mobile-analyse-btn"
+                type="button"
+                onClick={handleMobileAnalyse}
+                className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg"
+              >
+                <span>Analyse</span>
+              </button>
+              <div className="flex justify-end pt-1 border-t border-outline-variant/40">
+                <button
+                  ref={heroNextBtnRef}
+                  id="mobile-hero-next-btn"
+                  data-mobile-next-trigger
+                  type="button"
+                  disabled={isBubbleAnimating}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => handleMobileNextSlide(e.currentTarget)}
+                  style={{
+                    willChange: 'transform, opacity',
+                    opacity: nextBtnHidden ? 0 : 1,
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-primary text-on-primary font-label text-mono-xs hover:opacity-90 disabled:opacity-70 whitespace-nowrap"
+                >
+                  <span>Next slide</span>
+                  <span className="material-symbols-outlined text-body-xs" aria-hidden="true">
+                    arrow_downward
+                  </span>
+                </button>
+              </div>
+            </div>
           </article>
 
           <div
@@ -542,10 +730,10 @@ export function MobileLandingView({
           </div>
         </section>
 
-        {/* STEP 2: Tracing the words */}
+        {/* STEP 1: Tracing the words */}
         <section
-          id="mobile-step-2"
-          data-mobile-step="2"
+          id="mobile-step-1"
+          data-mobile-step="1"
           className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
         >
           <div className="flex items-center justify-end">
@@ -586,10 +774,10 @@ export function MobileLandingView({
           </div>
         </section>
 
-        {/* STEP 3: Questions on the tile (stacked beneath pinned bar) */}
+        {/* STEP 2: Questions on the tile (stacked beneath pinned bar) */}
         <section
-          id="mobile-step-3"
-          data-mobile-step="3"
+          id="mobile-step-2"
+          data-mobile-step="2"
           className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
         >
           <div className="flex items-center justify-end">
@@ -663,10 +851,10 @@ export function MobileLandingView({
           </div>
         </section>
 
-        {/* STEP 4: Baseline check */}
+        {/* STEP 3: Baseline check */}
         <section
-          id="mobile-step-4"
-          data-mobile-step="4"
+          id="mobile-step-3"
+          data-mobile-step="3"
           className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
         >
           <div className="flex items-center justify-end">
@@ -734,10 +922,10 @@ export function MobileLandingView({
           </div>
         </section>
 
-        {/* STEP 5: Becoming the brief */}
+        {/* STEP 4: Becoming the brief */}
         <section
-          id="mobile-step-5"
-          data-mobile-step="5"
+          id="mobile-step-4"
+          data-mobile-step="4"
           className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
         >
           <div className="flex items-center justify-end">
@@ -827,7 +1015,11 @@ export function MobileLandingView({
         </section>
 
         {/* FINAL CTA */}
-        <section id="mobile-final-cta" className="pt-gutter-md pb-gutter-xl text-center space-y-gutter-lg">
+        <section
+          id="mobile-final-cta"
+          data-mobile-step="5"
+          className="pt-gutter-md pb-gutter-xl text-center space-y-gutter-lg"
+        >
           <div className="bg-surface-container border border-outline rounded-tile p-gutter-lg shadow-[0_0_48px_-10px_rgba(240,112,48,0.28)]">
             <h2 className="font-headline text-headline-lg-mobile text-on-surface mb-gutter-sm">
               Stop guessing what your client meant.

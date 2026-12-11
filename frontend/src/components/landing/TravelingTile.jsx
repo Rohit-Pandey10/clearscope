@@ -15,6 +15,12 @@ export const TravelingTile = forwardRef(function TravelingTile(
     baseWidth = TILE_BASE_WIDTH,
     onChangeText,
     onAnalyse,
+    onNextSlide,
+    onBackToTop,
+    isAtFinalSlide = false,
+    isBubbleAnimating = false,
+    nextBtnHidden = false,
+    nextBtnRef,
     textareaRef,
     isStaticFallback = false,
   },
@@ -31,7 +37,7 @@ export const TravelingTile = forwardRef(function TravelingTile(
   }, [text, isHeroEditable, inputRef]);
 
   const headerTitle =
-    activeStep >= 5 ? '1. ORIGINAL REQUEST' : 'Original client message';
+    activeStep >= 4 ? '1. ORIGINAL REQUEST' : 'Original client message';
 
   return (
     <article
@@ -58,7 +64,7 @@ export const TravelingTile = forwardRef(function TravelingTile(
         data-tile-pulse
         style={{ willChange: 'transform' }}
         className={`prompt-tile-glass border ${
-          activeStep >= 5 ? 'border-primary/40' : 'border-outline'
+          activeStep >= 4 ? 'border-primary/40' : 'border-outline'
         } rounded-tile p-6 text-left transition-colors duration-150`}
       >
         <header className="flex items-center justify-between gap-gutter-sm mb-3">
@@ -134,6 +140,7 @@ export const TravelingTile = forwardRef(function TravelingTile(
                         {tok.text}
                       </span>
                       <svg
+                        data-underline
                         aria-hidden="true"
                         viewBox="0 0 60 6"
                         preserveAspectRatio="none"
@@ -160,6 +167,7 @@ export const TravelingTile = forwardRef(function TravelingTile(
                     >
                       <span>{tok.text}</span>
                       <span
+                        data-underline
                         aria-hidden="true"
                         className="tile-solid-line pointer-events-none absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[#F5F5F5] origin-left scale-x-0 opacity-0"
                       />
@@ -201,6 +209,32 @@ export const TravelingTile = forwardRef(function TravelingTile(
             </button>
           </div>
         </div>
+
+        {/* In-tile bottom-right Next slide / Back to top button (visible on every slide) */}
+        {(onNextSlide || onBackToTop) && (
+          <div className="mt-3 pt-2.5 border-t border-outline-variant/40 flex items-center justify-end">
+            <button
+              ref={nextBtnRef}
+              id={isStaticFallback ? undefined : 'next-slide-btn'}
+              data-next-slide-trigger
+              type="button"
+              disabled={isBubbleAnimating}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={isAtFinalSlide ? onBackToTop : onNextSlide}
+              style={{
+                willChange: 'transform, opacity',
+                opacity: nextBtnHidden ? 0 : 1,
+                pointerEvents: nextBtnHidden || isBubbleAnimating ? 'none' : 'auto',
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary font-label text-mono-xs tracking-wide transition-opacity duration-150 hover:opacity-90 disabled:opacity-70 whitespace-nowrap shadow-[0_4px_16px_-4px_rgba(240,112,48,0.4)]"
+            >
+              <span>{isAtFinalSlide ? 'Back to top' : 'Next slide'}</span>
+              <span className="material-symbols-outlined text-body-sm" aria-hidden="true">
+                {isAtFinalSlide ? 'arrow_upward' : 'arrow_downward'}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );
