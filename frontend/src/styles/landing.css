@@ -1,0 +1,98 @@
+/* Stitch ClearScope Scroll-Driven Landing Styles */
+
+.font-fragment {
+  font-family: "Fragment Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.font-crimson-italic {
+  font-family: "Crimson Pro", Georgia, serif;
+  font-style: italic;
+}
+
+.landing-root {
+  background-color: #0A0A0A;
+  color: #F5F5F5;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+.landing-root .material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+/* Background dot grid with scroll parallax hook */
+.bg-dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0px var(--grid-offset, 0px);
+}
+
+@media (max-width: 767px) {
+  .bg-dot-grid {
+    background-size: 24px 24px;
+  }
+}
+
+/* Prompt Tile glass (#141414 at 85% opacity) + soft orange glow */
+.prompt-tile-glass {
+  background-color: rgba(20, 20, 20, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 0 48px -10px rgba(240, 112, 48, 0.24), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Blinking orange cursor */
+@keyframes cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.blink-cursor {
+  animation: cursor-blink 1.05s infinite;
+}
+
+/* Word trace underlines */
+.wavy-orange {
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #F07030;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 2px;
+}
+
+.solid-white {
+  text-decoration: underline;
+  text-decoration-style: solid;
+  text-decoration-color: #F5F5F5;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 2px;
+}
+
+@keyframes vague-pulse {
+  0%, 100% { color: #FFDBCD; }
+  50% { color: #F07030; }
+}
+.vague-word-pulse {
+  animation: vague-pulse 2.4s ease-in-out infinite;
+}
+
+/* Ambient tile-following glow */
+.tile-ambient-glow {
+  background: radial-gradient(circle, rgba(240, 112, 48, 0.16) 0%, rgba(240, 112, 48, 0.04) 45%, transparent 70%);
+  pointer-events: none;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blink-cursor,
+  .vague-word-pulse {
+    animation: none !important;
+  }
+}
+

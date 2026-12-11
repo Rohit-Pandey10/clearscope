@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildSegments } from './segments.js';
 import { buildExportText } from './export.js';
+import { analyzeLandingLocally } from './landingAnalyzer.js';
 
 test('segments reassemble to the original text and mark exact spans', () => {
   const source = 'Build a modern website quickly.';
@@ -23,4 +24,14 @@ test('export uses edited values and ranks questions', () => {
   assert.match(txt, /Budget \[Missing\]: To be confirmed/);
   assert.match(txt, /\[x\] Home page/);
   assert.match(txt, /1\. Budget\?/);
+});
+test('landingAnalyzer flags vague words (modern, quickly, jaldi, simple) and generates baseline & markdown', () => {
+  const res = analyzeLandingLocally('Bhai mujhe ek simple sa website chahiye, jaldi bana do.');
+  const words = res.tokens.filter((t) => t.isWord);
+  assert.ok(words.some((w) => w.text.toLowerCase() === 'simple' && w.kind === 'vague'));
+  assert.ok(words.some((w) => w.text.toLowerCase() === 'website' && w.kind === 'clear'));
+  assert.ok(words.some((w) => w.text.toLowerCase() === 'jaldi' && w.kind === 'vague'));
+  assert.ok(res.questions.some((q) => /what exact date does this need to be live by/i.test(q.question)));
+  assert.equal(res.clarityPct, 20);
+  assert.match(res.markdown, /## 1\. Original Request/);
 });

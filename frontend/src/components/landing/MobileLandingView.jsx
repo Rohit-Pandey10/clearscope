@@ -1,0 +1,693 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { SAMPLE_CHIPS } from '../../lib/landingAnalyzer.js';
+
+gsap.registerPlugin(ScrollTrigger);
+
+const RING_CIRCUMFERENCE = 2 * Math.PI * 26;
+
+function mobileBadgeClasses(status) {
+  if (status === 'Clear') return 'bg-success-container text-on-success-container';
+  if (status === 'Vague') return 'bg-primary-container text-on-primary-container';
+  return 'bg-error-container text-on-error-container';
+}
+
+function TokenizedQuote({ tokens, animateClass = false }) {
+  return (
+    <>
+      “
+      {tokens.map((tok) => {
+        if (!tok.isWord) return <span key={tok.id}>{tok.text}</span>;
+        if (tok.kind === 'vague') {
+          return (
+            <span
+              key={tok.id}
+              className={`wavy-orange text-primary ${
+                animateClass ? 'mobile-trace-vague vague-word-pulse' : 'vague-word-pulse'
+              }`}
+            >
+              {tok.text}
+            </span>
+          );
+        }
+        if (tok.kind === 'clear') {
+          return (
+            <span
+              key={tok.id}
+              className={`solid-white ${animateClass ? 'mobile-trace-clear' : ''}`}
+            >
+              {tok.text}
+            </span>
+          );
+        }
+        return <span key={tok.id}>{tok.text}</span>;
+      })}
+      ”
+    </>
+  );
+}
+
+export function MobileLandingView({
+  text,
+  analysis,
+  selectedAnswers,
+  onChangeText,
+  onSelectSample,
+  onToggleAnswer,
+  onCopyBrief,
+  onDownloadMd,
+  onShareBrief,
+  feedbackMsg,
+  onAnalyseTrigger,
+}) {
+  const rootRef = useRef(null);
+  const inputRef = useRef(null);
+  const ringCircleRef = useRef(null);
+  const ringPctRef = useRef(null);
+
+  const [barVisible, setBarVisible] = useState(false);
+  const [barExpanded, setBarExpanded] = useState(false);
+  const [activeStep, setActiveStep] = useState(0);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const onChange = (e) => setReducedMotion(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  // Auto-size mobile textarea cleanly
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(32, Math.min(el.scrollHeight, 120))}px`;
+  }, [text]);
+
+  const scrollToHeroAndFocus = useCallback((e) => {
+    e?.preventDefault();
+    setBarExpanded(false);
+    window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, reducedMotion ? 20 : 420);
+  }, [reducedMotion]);
+
+  const handleMobileAnalyse = useCallback(() => {
+    onAnalyseTrigger?.();
+    const s1 = document.getElementById('mobile-step-1');
+    if (s1) {
+      s1.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth' });
+    }
+  }, [onAnalyseTrigger, reducedMotion]);
+
+  // Mobile ScrollTrigger choreography (< 768px)
+  useLayoutEffect(() => {
+    const mm = gsap.matchMedia();
+
+    mm.add('(max-width: 767px)', () => {
+      const root = rootRef.current;
+      if (!root) return;
+
+      // Sticky bar trigger after hero
+      const heroEl = document.getElementById('mobile-hero');
+      if (heroEl) {
+        ScrollTrigger.create({
+          trigger: heroEl,
+          start: 'bottom 110px',
+          end: 'max',
+          onEnter: () => setBarVisible(true),
+          onLeaveBack: () => {
+            setBarVisible(false);
+            setBarExpanded(false);
+          },
+        });
+      }
+
+      // Track active mobile step 0..5
+      const stepEls = Array.from(root.querySelectorAll('[data-mobile-step]'));
+      stepEls.forEach((sec) => {
+        const stepNum = Number(sec.getAttribute('data-mobile-step') || 0);
+        ScrollTrigger.create({
+          trigger: sec,
+          start: 'top 45%',
+          end: 'bottom 45%',
+          onEnter: () => setActiveStep(stepNum),
+          onEnterBack: () => setActiveStep(stepNum),
+        });
+      });
+
+      if (reducedMotion) return;
+
+      // Scrubbed section reveals & baseline progress ring
+      const cards = root.querySelectorAll('[data-mobile-reveal]');
+      cards.forEach((card) => {
+        gsap.fromTo(
+          card,
+          { opacity: 0.25, y: 18 },
+          {
+            opacity: 1,
+            y: 0,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: card,
+              start: 'top 88%',
+              end: 'top 52%',
+              scrub: true,
+            },
+          }
+        );
+      });
+
+      const qCards = root.querySelectorAll('[data-mobile-question]');
+      if (qCards.length) {
+        gsap.fromTo(
+          qCards,
+          { opacity: 0, y: 20, scale: 0.96 },
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            stagger: 0.12,
+            ease: 'back.out(1.2)',
+            scrollTrigger: {
+              trigger: '#mobile-step-3',
+              start: 'top 82%',
+              end: 'top 38%',
+              scrub: true,
+            },
+          }
+        );
+      }
+
+      const targetPct = analysis.clarityPct;
+      const targetDashOffset =
+        RING_CIRCUMFERENCE - (targetPct / 100) * RING_CIRCUMFERENCE;
+      const ringCounter = { pct: 0 };
+
+      if (ringCircleRef.current) {
+        gsap.fromTo(
+          ringCircleRef.current,
+          { strokeDashoffset: RING_CIRCUMFERENCE },
+          {
+            strokeDashoffset: targetDashOffset,
+            ease: 'power2.out',
+            scrollTrigger: {
+              trigger: '#mobile-step-4',
+              start: 'top 80%',
+              end: 'top 35%',
+              scrub: true,
+            },
+          }
+        );
+      }
+      gsap.to(ringCounter, {
+        pct: targetPct,
+        ease: 'power2.out',
+        scrollTrigger: {
+          trigger: '#mobile-step-4',
+          start: 'top 80%',
+          end: 'top 35%',
+          scrub: true,
+        },
+        onUpdate: () => {
+          if (ringPctRef.current) {
+            ringPctRef.current.textContent = `${Math.round(ringCounter.pct)}% Baseline`;
+          }
+        },
+      });
+    });
+
+    return () => mm.revert();
+  }, [reducedMotion, analysis.clarityPct]);
+
+  const targetDashOffset =
+    RING_CIRCUMFERENCE - (analysis.clarityPct / 100) * RING_CIRCUMFERENCE;
+
+  return (
+    <div ref={rootRef} className="md:hidden relative overflow-x-clip">
+      <div className="fixed inset-0 bg-dot-grid pointer-events-none z-0" aria-hidden="true" />
+
+      {/* Mobile Header + Compact Sticky Pinned Tile Bar */}
+      <header className="sticky top-0 z-40 border-b border-outline-variant bg-surface/90 backdrop-blur-md">
+        <div className="px-gutter-md h-14 flex items-center justify-between gap-gutter-sm">
+          <div className="flex items-center gap-gutter-xs">
+            <span className="w-2 h-2 rounded-sm bg-primary inline-block" aria-hidden="true" />
+            <span className="font-headline text-label-lg text-on-surface">ClearScope</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link
+              to="/intake"
+              className="font-label text-label-md text-on-surface-variant hover:text-on-surface"
+            >
+              Workspace
+            </Link>
+            <span className="font-fragment text-mono-xs text-primary">
+              0{Math.min(5, Math.max(0, activeStep))}/05
+            </span>
+          </div>
+        </div>
+
+        {/* Compact Pinned Tile Bar (collapsed to 1 line with Tap to Expand) */}
+        {barVisible && (
+          <div id="mobile-pinned-bar" className="px-gutter-md pb-gutter-sm">
+            <div className="prompt-tile-glass border border-outline rounded-md px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-crimson-italic text-body-md text-on-surface truncate min-w-0">
+                  “{analysis.text}”
+                </p>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="font-fragment text-mono-xs text-primary">
+                    0{Math.min(5, Math.max(1, activeStep))}/05
+                  </span>
+                  <button
+                    type="button"
+                    aria-expanded={barExpanded}
+                    aria-controls="mobile-pinned-expanded"
+                    onClick={() => setBarExpanded((v) => !v)}
+                    className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded bg-surface-container-high border border-outline font-fragment text-[10px] text-on-surface-variant hover:text-on-surface"
+                  >
+                    <span>{barExpanded ? 'Collapse' : 'Tap to expand'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {barExpanded && (
+                <div
+                  id="mobile-pinned-expanded"
+                  className="mt-2 pt-2 border-t border-outline-variant space-y-2"
+                >
+                  <p className="font-crimson-italic text-quote-md text-on-surface leading-relaxed">
+                    <TokenizedQuote tokens={analysis.tokens} />
+                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-fragment text-mono-xs text-on-surface-variant">
+                      {analysis.clearCount}/5 baseline clear
+                    </span>
+                    <button
+                      type="button"
+                      onClick={scrollToHeroAndFocus}
+                      className="font-fragment text-mono-xs text-primary hover:underline"
+                    >
+                      Edit message ↑
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main className="relative z-10 px-gutter-md pb-gutter-xl space-y-gutter-xl">
+        {/* HERO */}
+        <section
+          id="mobile-hero"
+          data-mobile-step="0"
+          className="pt-gutter-xl pb-gutter-lg border-b border-outline-variant text-center"
+        >
+          <span className="font-fragment text-mono-xs uppercase tracking-widest text-primary block mb-gutter-sm">
+            Requirement Tracer
+          </span>
+          <h1 className="font-headline text-display-lg-mobile text-on-surface text-balance mb-gutter-sm">
+            Turn vague requests into <span className="text-primary">clear</span> decisions.
+          </h1>
+          <p className="text-body-md text-on-surface-variant mb-gutter-lg text-pretty">
+            Type any client message. Watch one tile pin to the top and trace every word.
+          </p>
+
+          <article className="prompt-tile-glass border border-outline rounded-tile p-gutter-md text-left mb-gutter-md">
+            <header className="mb-gutter-xs flex items-center justify-between">
+              <span className="font-fragment text-mono-xs uppercase tracking-wider text-on-surface-variant">
+                Original client message
+              </span>
+              <span className="w-0.5 h-4 bg-primary blink-cursor" aria-hidden="true" />
+            </header>
+            <label htmlFor="mobile-prompt-input" className="sr-only">
+              Original client message
+            </label>
+            <textarea
+              ref={inputRef}
+              id="mobile-prompt-input"
+              rows={2}
+              value={text}
+              onChange={(e) => onChangeText(e.target.value)}
+              placeholder="Type a client message..."
+              aria-label="Original client message"
+              className="w-full resize-none bg-transparent border-0 p-0 mb-gutter-md font-crimson-italic text-quote-md text-on-surface focus:ring-0 focus:outline-none"
+            />
+            <button
+              id="mobile-analyse-btn"
+              type="button"
+              onClick={handleMobileAnalyse}
+              className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg"
+            >
+              <span>Analyse</span>
+            </button>
+          </article>
+
+          <div className="flex flex-wrap items-center justify-center gap-gutter-xs">
+            {SAMPLE_CHIPS.map((chip) => (
+              <button
+                key={chip.label}
+                type="button"
+                data-sample={chip.sample}
+                onClick={() => {
+                  onSelectSample(chip.sample);
+                  inputRef.current?.focus();
+                }}
+                className="sample-chip px-gutter-sm py-gutter-xs rounded-full bg-surface-container border border-outline text-on-surface-variant font-label text-label-md hover:border-primary hover:text-on-surface"
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* STEP 1: The tile lifts off */}
+        <section
+          id="mobile-step-1"
+          data-mobile-step="1"
+          className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-fragment text-mono-xs text-primary">STEP 01</span>
+            <h2 className="font-headline text-headline-sm text-on-surface">
+              The tile lifts off
+            </h2>
+          </div>
+          <div
+            data-mobile-reveal
+            className="bg-surface-container/40 border border-outline rounded-tile p-gutter-md space-y-gutter-sm"
+          >
+            <article className="prompt-tile-glass border border-outline rounded-md p-gutter-sm">
+              <span className="font-fragment text-mono-xs text-primary block mb-gutter-xs">
+                PINNED TOP BAR · COMPACT
+              </span>
+              <p className="font-crimson-italic text-quote-md text-on-surface">
+                “{analysis.text}”
+              </p>
+            </article>
+            <p className="font-fragment text-mono-xs text-on-surface-variant">
+              650ms · cubic-bezier(0.22, 1.12, 0.36, 1) · hero-bottom
+            </p>
+          </div>
+        </section>
+
+        {/* STEP 2: Tracing the words */}
+        <section
+          id="mobile-step-2"
+          data-mobile-step="2"
+          className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-fragment text-mono-xs text-primary">STEP 02</span>
+            <h2 className="font-headline text-headline-sm text-on-surface">
+              Tracing the words
+            </h2>
+          </div>
+          <div
+            data-mobile-reveal
+            className="bg-surface-container/40 border border-outline rounded-tile p-gutter-md space-y-gutter-md"
+          >
+            <p className="font-crimson-italic text-quote-lg text-on-surface leading-relaxed">
+              <TokenizedQuote tokens={analysis.tokens} animateClass />
+            </p>
+            <div className="space-y-gutter-xs font-fragment text-mono-xs">
+              {analysis.classifications.map((c) => (
+                <div
+                  key={c.id}
+                  className={`flex justify-between p-gutter-xs rounded bg-surface-container border ${
+                    c.kind === 'vague' ? 'border-primary/40' : 'border-outline'
+                  }`}
+                >
+                  <span className={c.kind === 'vague' ? 'text-primary' : 'text-on-surface'}>
+                    “{c.word}”
+                  </span>
+                  <span
+                    className={
+                      c.kind === 'vague'
+                        ? 'text-on-surface-variant'
+                        : 'text-on-success-container'
+                    }
+                  >
+                    {c.badge}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="font-fragment text-mono-xs text-on-surface-variant">
+              400ms / word · 80ms stagger · cubic-bezier(0.16, 1, 0.3, 1)
+            </p>
+          </div>
+        </section>
+
+        {/* STEP 3: Questions on the tile (stacked beneath pinned bar) */}
+        <section
+          id="mobile-step-3"
+          data-mobile-step="3"
+          className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-fragment text-mono-xs text-primary">STEP 03</span>
+            <h2 className="font-headline text-headline-sm text-on-surface">
+              Questions on the tile
+            </h2>
+          </div>
+          <div className="space-y-gutter-sm">
+            {analysis.questions.slice(0, 3).map((q) => (
+              <div
+                key={q.id}
+                data-mobile-question
+                className="bg-surface-container border border-outline rounded-md p-gutter-md"
+              >
+                <span className="font-fragment text-mono-xs text-primary block mb-gutter-xs">
+                  FROM “{q.word.toUpperCase()}”
+                </span>
+                <p className="text-body-md text-on-surface mb-gutter-sm">{q.question}</p>
+                <div className="flex flex-wrap gap-gutter-xs font-fragment text-mono-xs">
+                  {q.chips.map((chip) => {
+                    const isSelected = selectedAnswers[q.id] === chip.label;
+                    return (
+                      <button
+                        key={chip.label}
+                        type="button"
+                        onClick={() => onToggleAnswer(q.id, chip.label)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
+                          isSelected
+                            ? 'bg-primary/15 border-primary text-primary'
+                            : 'bg-surface-container-high border-outline text-on-surface-variant'
+                        }`}
+                      >
+                        {chip.icon && (
+                          <span
+                            className="material-symbols-outlined text-body-sm text-primary"
+                            aria-hidden="true"
+                          >
+                            {chip.icon}
+                          </span>
+                        )}
+                        <span>{chip.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <p className="font-fragment text-mono-xs text-on-surface-variant">
+              450ms · 120ms stagger · cubic-bezier(0.22, 1.15, 0.36, 1)
+            </p>
+          </div>
+        </section>
+
+        {/* STEP 4: Baseline check */}
+        <section
+          id="mobile-step-4"
+          data-mobile-step="4"
+          className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-fragment text-mono-xs text-primary">STEP 04</span>
+            <h2 className="font-headline text-headline-sm text-on-surface">
+              Baseline check
+            </h2>
+          </div>
+
+          <div
+            data-mobile-reveal
+            className="bg-surface-container border border-outline rounded-md p-gutter-md flex items-center gap-gutter-md"
+          >
+            <svg
+              className="w-14 h-14 -rotate-90 shrink-0"
+              viewBox="0 0 64 64"
+              aria-label={`${analysis.clarityPct}% baseline clarity`}
+            >
+              <circle cx="32" cy="32" r="26" stroke="#2A2A2A" strokeWidth="5" fill="none" />
+              <circle
+                ref={ringCircleRef}
+                cx="32"
+                cy="32"
+                r="26"
+                stroke="#F07030"
+                strokeWidth="5"
+                fill="none"
+                strokeDasharray={RING_CIRCUMFERENCE.toFixed(2)}
+                strokeDashoffset={
+                  reducedMotion ? targetDashOffset.toFixed(2) : RING_CIRCUMFERENCE.toFixed(2)
+                }
+                strokeLinecap="round"
+              />
+            </svg>
+            <div>
+              <span
+                ref={ringPctRef}
+                className="font-headline text-headline-sm text-on-surface tabular-nums block"
+              >
+                {analysis.clarityPct}% Baseline
+              </span>
+              <span className="font-fragment text-mono-xs text-on-surface-variant">
+                {analysis.clearCount} OF {analysis.baseline.length} FIELDS CLEAR
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-gutter-xs">
+            {analysis.baseline.map((b) => (
+              <div
+                key={b.key}
+                className={`bg-surface-container border ${
+                  b.status === 'Vague' ? 'border-primary/40' : 'border-outline'
+                } rounded-md p-gutter-sm flex items-center justify-between`}
+              >
+                <span className="text-label-md text-on-surface">{b.label}</span>
+                <span
+                  className={`px-gutter-sm py-gutter-xs rounded-sm font-fragment text-mono-xs ${mobileBadgeClasses(
+                    b.status
+                  )}`}
+                >
+                  {b.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* STEP 5: Becoming the brief */}
+        <section
+          id="mobile-step-5"
+          data-mobile-step="5"
+          className="pb-gutter-lg border-b border-outline-variant space-y-gutter-md"
+        >
+          <div className="flex items-center justify-between">
+            <span className="font-fragment text-mono-xs text-primary">STEP 05</span>
+            <h2 className="font-headline text-headline-sm text-on-surface">
+              Becoming the brief
+            </h2>
+          </div>
+
+          <article
+            data-mobile-reveal
+            className="bg-surface-container border border-outline rounded-tile p-gutter-md space-y-gutter-sm shadow-[0_0_40px_-10px_rgba(240,112,48,0.22)]"
+          >
+            <header className="flex items-center justify-between border-b border-outline pb-gutter-sm">
+              <h3 className="font-headline text-headline-sm text-on-surface">
+                Project Brief
+              </h3>
+              <span className="font-fragment text-mono-xs text-primary">5 SECTIONS</span>
+            </header>
+            <div className="bg-surface-container-high border border-primary/40 rounded-md p-gutter-sm">
+              <span className="font-fragment text-mono-xs text-primary block">
+                1. ORIGINAL REQUEST
+              </span>
+              <p className="font-crimson-italic text-quote-md text-on-surface">
+                “{analysis.brief.originalRequest}”
+              </p>
+            </div>
+            <div className="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+              <span className="font-fragment text-mono-xs text-on-success-container block">
+                2. SCOPE
+              </span>
+              <p className="text-body-sm text-on-surface">{analysis.brief.scope}</p>
+            </div>
+            <div className="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+              <span className="font-fragment text-mono-xs text-primary block">
+                3. TIMELINE
+              </span>
+              <p className="text-body-sm text-on-surface">{analysis.brief.timeline}</p>
+            </div>
+            <div className="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+              <span className="font-fragment text-mono-xs text-primary block">
+                4. VISUAL REFERENCES
+              </span>
+              <p className="text-body-sm text-on-surface">{analysis.brief.visualReferences}</p>
+            </div>
+            <div className="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+              <span className="font-fragment text-mono-xs text-on-error-container block">
+                5. OPEN GAPS ({analysis.brief.openGaps.length})
+              </span>
+              <p className="text-body-sm text-on-surface-variant">
+                {analysis.brief.openGaps.length
+                  ? analysis.brief.openGaps.join(', ')
+                  : 'All 5 baseline areas confirmed'}
+              </p>
+            </div>
+            <footer className="flex flex-wrap items-center gap-gutter-xs pt-gutter-sm border-t border-outline">
+              <button
+                type="button"
+                onClick={onCopyBrief}
+                className="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm"
+              >
+                Copy Brief
+              </button>
+              <button
+                type="button"
+                onClick={onDownloadMd}
+                className="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm"
+              >
+                Download .md
+              </button>
+              <button
+                type="button"
+                onClick={onShareBrief}
+                className="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm"
+              >
+                Share
+              </button>
+              {feedbackMsg && (
+                <span className="font-fragment text-mono-xs text-on-success-container w-full pt-1">
+                  {feedbackMsg}
+                </span>
+              )}
+            </footer>
+          </article>
+        </section>
+
+        {/* FINAL CTA */}
+        <section id="mobile-final-cta" className="pt-gutter-md pb-gutter-xl text-center space-y-gutter-lg">
+          <div className="bg-surface-container border border-outline rounded-tile p-gutter-lg shadow-[0_0_48px_-10px_rgba(240,112,48,0.28)]">
+            <h2 className="font-headline text-headline-lg-mobile text-on-surface mb-gutter-sm">
+              Stop guessing what your client meant.
+            </h2>
+            <a
+              href="#mobile-hero"
+              onClick={scrollToHeroAndFocus}
+              className="w-full inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg"
+            >
+              Try it with your own client message
+            </a>
+          </div>
+          <footer className="pt-gutter-md border-t border-outline-variant text-on-surface-variant">
+            <span className="font-fragment text-mono-xs">
+              ClearScope · Every requirement traced to the words that started it.
+            </span>
+          </footer>
+        </section>
+      </main>
+    </div>
+  );
+}

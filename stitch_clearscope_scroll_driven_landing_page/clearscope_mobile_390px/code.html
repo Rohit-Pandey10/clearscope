@@ -1,0 +1,438 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClearScope Mobile — Every requirement traced to the words that started it.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F07030',
+        'on-primary': '#0A0A0A',
+        'primary-container': '#360F00',
+        'on-primary-container': '#FFDBCD',
+        'surface': '#0A0A0A',
+        'on-surface': '#F5F5F5',
+        'surface-container': '#141414',
+        'on-surface-container': '#F5F5F5',
+        'surface-container-high': '#1C1C1C',
+        'on-surface-container-high': '#FFFFFF',
+        'surface-variant': '#1A1A1A',
+        'on-surface-variant': '#A1A1AA',
+        'outline': '#2A2A2A',
+        'outline-variant': '#1F1F1F',
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'success-container': '#0B2918',
+        'on-success-container': '#86EFAC',
+        'warning': '#F07030',
+        'on-warning': '#0A0A0A',
+        'error': '#EF4444',
+        'on-error': '#0A0A0A',
+        'error-container': '#2A1215',
+        'on-error-container': '#FCA5A5',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'tile': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'quote': ['"Crimson Pro"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Fragment Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['64px', { lineHeight: '68px', letterSpacing: '-2.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-1.0px', fontWeight: '700' }],
+        'headline-lg': ['40px', { lineHeight: '46px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'quote-lg': ['28px', { lineHeight: '38px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'quote-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '400' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'mono-xs': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'tile-dock': '650ms',
+        'word-trace': '400ms',
+        'bubble-grow': '450ms',
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'tile-dock': '0ms',
+        'word-trace': '80ms',
+        'bubble-grow': '120ms',
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'tile-dock': 'cubic-bezier(0.22, 1.12, 0.36, 1)',
+        'word-trace': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'bubble-grow': 'cubic-bezier(0.22, 1.15, 0.36, 1)',
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Crimson+Pro:ital,wght@0,400;1,400&amp;family=Fragment+Mono&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+
+    .bg-dot-grid {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .prompt-tile-glass {
+      background-color: rgba(20, 20, 20, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 0 36px -8px rgba(240, 112, 48, 0.24), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+    }
+
+    @keyframes cursor-blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .blink-cursor {
+      animation: cursor-blink 1.05s infinite;
+    }
+
+    .wavy-orange {
+      text-decoration: underline;
+      text-decoration-style: wavy;
+      text-decoration-color: #F07030;
+      text-underline-offset: 5px;
+      text-decoration-thickness: 2px;
+    }
+    .solid-white {
+      text-decoration: underline;
+      text-decoration-style: solid;
+      text-decoration-color: #F5F5F5;
+      text-underline-offset: 5px;
+      text-decoration-thickness: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 150ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[884px] relative overflow-x-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+  <div class="fixed inset-0 bg-dot-grid pointer-events-none z-0" aria-hidden="true"></div>
+
+  <!-- Mobile Header + Compact Pinned Tile Bar -->
+  <header class="sticky top-0 z-40 border-b border-outline-variant bg-surface/90 backdrop-blur-md">
+    <div class="px-gutter-md h-14 flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-xs">
+        <span class="w-2 h-2 rounded-sm bg-primary inline-block" aria-hidden="true"></span>
+        <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface">ClearScope</span>
+      </div>
+      <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">390PX MOBILE</span>
+    </div>
+
+    <!-- Compact Pinned Tile Bar (visible when scrolled past hero) -->
+    <div id="mobile-pinned-bar" class="px-gutter-md pb-gutter-sm hidden">
+      <div class="prompt-tile-glass border border-outline rounded-md px-gutter-md py-gutter-xs flex items-center justify-between gap-gutter-sm">
+        <p id="mobile-bar-quote" class="font-quote italic text-body-md text-on-surface truncate">
+          &#34;Build a modern website quickly.&#34;
+        </p>
+        <span id="mobile-bar-step" class="font-mono text-mono-xs text-primary shrink-0">01/06</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 px-gutter-md pb-gutter-xl space-y-gutter-xl">
+
+    <!-- HERO -->
+    <section id="hero" data-step="0" class="pt-gutter-xl pb-gutter-lg border-b border-outline-variant text-center">
+      <span data-design-text-token="mono-xs" class="font-mono text-mono-xs uppercase tracking-widest text-primary block mb-gutter-sm">
+        Requirement Tracer
+      </span>
+      <h1 data-design-text-token="display-lg-mobile" class="font-headline text-display-lg-mobile text-on-surface text-balance mb-gutter-sm">
+        Turn vague requests into <span class="text-primary">clear</span> decisions.
+      </h1>
+      <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant mb-gutter-lg text-pretty">
+        Type any client message. Watch one tile pin to the top and trace every word.
+      </p>
+
+      <!-- Hero Prompt Tile -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="prompt-tile-glass border border-outline rounded-tile p-gutter-md text-left mb-gutter-md">
+        <header class="mb-gutter-xs flex items-center justify-between">
+          <span data-design-text-token="mono-xs" class="font-mono text-mono-xs uppercase tracking-wider text-on-surface-variant">Original client message</span>
+          <span class="w-0.5 h-4 bg-primary blink-cursor" aria-hidden="true"></span>
+        </header>
+        <input id="mobile-prompt-input" type="text" value="Build a modern website quickly." class="w-full bg-transparent border-0 p-0 mb-gutter-md font-quote italic text-quote-md text-on-surface focus:ring-0 focus:outline-none" aria-label="Original client message">
+        <button id="mobile-analyse-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Analyse</span>
+        </button>
+      </article>
+
+      <!-- Sample Chips -->
+      <div class="flex flex-wrap items-center justify-center gap-gutter-xs">
+        <button data-sample="Build a warm cafe website with online menu soon." type="button" class="sample-chip px-gutter-sm py-gutter-xs rounded-full bg-surface-container border border-outline text-on-surface-variant font-label text-label-md">
+          Cafe website
+        </button>
+        <button data-sample="Launch a luxury real estate page next month." type="button" class="sample-chip px-gutter-sm py-gutter-xs rounded-full bg-surface-container border border-outline text-on-surface-variant font-label text-label-md">
+          Real estate page
+        </button>
+        <button data-sample="Need an online store that converts fast." type="button" class="sample-chip px-gutter-sm py-gutter-xs rounded-full bg-surface-container border border-outline text-on-surface-variant font-label text-label-md">
+          Online store
+        </button>
+      </div>
+    </section>
+
+    <!-- STEP 1: The tile lifts off -->
+    <section id="step-1" data-step="1" class="pb-gutter-lg border-b border-outline-variant space-y-gutter-md">
+      <div class="flex items-center justify-between">
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">STEP 01</span>
+        <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">The tile lifts off</h2>
+      </div>
+      <div class="bg-surface-container/40 border border-outline rounded-tile p-gutter-md space-y-gutter-sm">
+        <article class="prompt-tile-glass border border-outline rounded-md p-gutter-sm">
+          <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary block mb-gutter-xs">PINNED TOP BAR · COMPACT</span>
+          <p data-design-text-token="quote-md" class="font-quote italic text-quote-md text-on-surface synced-quote">&#34;Build a modern website quickly.&#34;</p>
+        </article>
+        <p data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant">
+          650ms · cubic-bezier(0.22, 1.12, 0.36, 1) · hero-bottom
+        </p>
+      </div>
+    </section>
+
+    <!-- STEP 2: Tracing the words -->
+    <section id="step-2" data-step="2" class="pb-gutter-lg border-b border-outline-variant space-y-gutter-md">
+      <div class="flex items-center justify-between">
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">STEP 02</span>
+        <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Tracing the words</h2>
+      </div>
+      <div class="bg-surface-container/40 border border-outline rounded-tile p-gutter-md space-y-gutter-md">
+        <p data-design-text-token="quote-lg" class="font-quote italic text-quote-lg text-on-surface">
+          &#34;Build a <span class="wavy-orange text-primary">modern</span> <span class="solid-white">website</span> <span class="wavy-orange text-primary">quickly</span>.&#34;
+        </p>
+        <div class="space-y-gutter-xs font-mono text-mono-xs">
+          <div class="flex justify-between p-gutter-xs rounded bg-surface-container border border-primary/40">
+            <span class="text-primary">&#34;modern&#34;</span>
+            <span class="text-on-surface-variant">VAGUE · AESTHETIC</span>
+          </div>
+          <div class="flex justify-between p-gutter-xs rounded bg-surface-container border border-outline">
+            <span class="text-on-surface">&#34;website&#34;</span>
+            <span class="text-on-success-container">CLEAR · DELIVERABLE</span>
+          </div>
+          <div class="flex justify-between p-gutter-xs rounded bg-surface-container border border-primary/40">
+            <span class="text-primary">&#34;quickly&#34;</span>
+            <span class="text-on-surface-variant">VAGUE · TIMELINE</span>
+          </div>
+        </div>
+        <p data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant">
+          400ms / word · 80ms stagger · cubic-bezier(0.16, 1, 0.3, 1)
+        </p>
+      </div>
+    </section>
+
+    <!-- STEP 3: Questions on the tile (stacked beneath pinned bar) -->
+    <section id="step-3" data-step="3" class="pb-gutter-lg border-b border-outline-variant space-y-gutter-md">
+      <div class="flex items-center justify-between">
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">STEP 03</span>
+        <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Questions on the tile</h2>
+      </div>
+      <div class="space-y-gutter-sm">
+        <div class="bg-surface-container border border-outline rounded-md p-gutter-md">
+          <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary block mb-gutter-xs">FROM &#34;QUICKLY&#34;</span>
+          <p data-design-text-token="body-md" class="text-body-md text-on-surface mb-gutter-sm">What exact date does this need to be live by?</p>
+          <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline font-mono text-mono-xs text-on-surface">
+            <span class="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">calendar_today</span>
+            Oct 15, 2026
+          </span>
+        </div>
+        <div class="bg-surface-container border border-outline rounded-md p-gutter-md">
+          <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary block mb-gutter-xs">FROM &#34;MODERN&#34;</span>
+          <p data-design-text-token="body-md" class="text-body-md text-on-surface mb-gutter-sm">Share 2 sites you like.</p>
+          <div class="flex gap-gutter-xs font-mono text-mono-xs text-on-surface-variant">
+            <span class="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline">linear.app</span>
+            <span class="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline">vercel.com</span>
+          </div>
+        </div>
+        <p data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant">
+          450ms · 120ms stagger · cubic-bezier(0.22, 1.15, 0.36, 1)
+        </p>
+      </div>
+    </section>
+
+    <!-- STEP 4: Baseline check -->
+    <section id="step-4" data-step="4" class="pb-gutter-lg border-b border-outline-variant space-y-gutter-md">
+      <div class="flex items-center justify-between">
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">STEP 04</span>
+        <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Baseline check</h2>
+      </div>
+
+      <div class="bg-surface-container border border-outline rounded-md p-gutter-md flex items-center gap-gutter-md">
+        <svg class="w-14 h-14 -rotate-90 shrink-0" viewBox="0 0 64 64" aria-label="20% baseline clarity">
+          <circle cx="32" cy="32" r="26" stroke="#2A2A2A" stroke-width="5" fill="none"></circle>
+          <circle cx="32" cy="32" r="26" stroke="#F07030" stroke-width="5" fill="none" stroke-dasharray="163.36" stroke-dashoffset="130.69" stroke-linecap="round"></circle>
+        </svg>
+        <div>
+          <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface tabular-nums block">20% Baseline</span>
+          <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant">1 OF 5 FIELDS CLEAR</span>
+        </div>
+      </div>
+
+      <div class="space-y-gutter-xs">
+        <div class="bg-surface-container border border-outline rounded-md p-gutter-sm flex items-center justify-between">
+          <span data-design-text-token="label-md" class="text-label-md text-on-surface">Scope</span>
+          <span class="px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container font-mono text-mono-xs">Clear</span>
+        </div>
+        <div class="bg-surface-container border border-primary/40 rounded-md p-gutter-sm flex items-center justify-between">
+          <span data-design-text-token="label-md" class="text-label-md text-on-surface">Timeline</span>
+          <span class="px-gutter-sm py-gutter-xs rounded-sm bg-primary-container text-on-primary-container font-mono text-mono-xs">Vague</span>
+        </div>
+        <div class="bg-surface-container border border-outline rounded-md p-gutter-sm flex items-center justify-between">
+          <span data-design-text-token="label-md" class="text-label-md text-on-surface">Content &amp; assets</span>
+          <span class="px-gutter-sm py-gutter-xs rounded-sm bg-error-container text-on-error-container font-mono text-mono-xs">Missing</span>
+        </div>
+        <div class="bg-surface-container border border-outline rounded-md p-gutter-sm flex items-center justify-between">
+          <span data-design-text-token="label-md" class="text-label-md text-on-surface">Definition of done</span>
+          <span class="px-gutter-sm py-gutter-xs rounded-sm bg-error-container text-on-error-container font-mono text-mono-xs">Missing</span>
+        </div>
+        <div class="bg-surface-container border border-outline rounded-md p-gutter-sm flex items-center justify-between">
+          <span data-design-text-token="label-md" class="text-label-md text-on-surface">Budget</span>
+          <span class="px-gutter-sm py-gutter-xs rounded-sm bg-error-container text-on-error-container font-mono text-mono-xs">Missing</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 5: Becoming the brief -->
+    <section id="step-5" data-step="5" class="pb-gutter-lg border-b border-outline-variant space-y-gutter-md">
+      <div class="flex items-center justify-between">
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">STEP 05</span>
+        <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Becoming the brief</h2>
+      </div>
+
+      <article class="bg-surface-container border border-outline rounded-tile p-gutter-md space-y-gutter-sm shadow-[0_0_40px_-10px_rgba(240,112,48,0.22)]">
+        <header class="flex items-center justify-between border-b border-outline pb-gutter-sm">
+          <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Project Brief</h3>
+          <span class="font-mono text-mono-xs text-primary">5 SECTIONS</span>
+        </header>
+        <div class="bg-surface-container-high border border-primary/40 rounded-md p-gutter-sm">
+          <span class="font-mono text-mono-xs text-primary block">1. ORIGINAL REQUEST</span>
+          <p class="font-quote italic text-quote-md text-on-surface synced-quote">&#34;Build a modern website quickly.&#34;</p>
+        </div>
+        <div class="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+          <span class="font-mono text-mono-xs text-on-success-container block">2. SCOPE</span>
+          <p class="text-body-sm text-on-surface">Marketing website</p>
+        </div>
+        <div class="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+          <span class="font-mono text-mono-xs text-primary block">3. TIMELINE</span>
+          <p class="text-body-sm text-on-surface">Target launch: Oct 15, 2026</p>
+        </div>
+        <div class="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+          <span class="font-mono text-mono-xs text-primary block">4. VISUAL REFERENCES</span>
+          <p class="text-body-sm text-on-surface">linear.app, vercel.com</p>
+        </div>
+        <div class="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+          <span class="font-mono text-mono-xs text-on-error-container block">5. OPEN GAPS (3)</span>
+          <p class="text-body-sm text-on-surface-variant">Content, Definition of done, Budget</p>
+        </div>
+        <footer class="flex flex-wrap items-center gap-gutter-xs pt-gutter-sm border-t border-outline">
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm">Copy Brief</button>
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm">Download .md</button>
+          <button type="button" class="px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm">Share</button>
+        </footer>
+      </article>
+    </section>
+
+    <!-- FINAL CTA -->
+    <section id="final-cta" class="pt-gutter-md pb-gutter-xl text-center space-y-gutter-lg">
+      <div class="bg-surface-container border border-outline rounded-tile p-gutter-lg shadow-[0_0_48px_-10px_rgba(240,112,48,0.28)]">
+        <h2 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-on-surface mb-gutter-sm">
+          Stop guessing what your client meant.
+        </h2>
+        <a href="#hero" class="w-full inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg">
+          Try it with your own client message
+        </a>
+      </div>
+      <footer class="pt-gutter-md border-t border-outline-variant text-on-surface-variant">
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs">ClearScope · Every requirement traced to the words that started it.</span>
+      </footer>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const input = document.getElementById('mobile-prompt-input');
+      const bar = document.getElementById('mobile-pinned-bar');
+      const barQuote = document.getElementById('mobile-bar-quote');
+      const barStep = document.getElementById('mobile-bar-step');
+      const synced = document.querySelectorAll('.synced-quote');
+      const chips = document.querySelectorAll('.sample-chip');
+      const analyseBtn = document.getElementById('mobile-analyse-btn');
+
+      function sync(val) {
+        const clean = (val || '').trim() || 'Build a modern website quickly.';
+        synced.forEach(el => { el.textContent = `"${clean}"`; });
+        if (barQuote) barQuote.textContent = `"${clean}"`;
+      }
+
+      if (input) input.addEventListener('input', e => sync(e.target.value));
+      chips.forEach(c => c.addEventListener('click', () => {
+        const s = c.getAttribute('data-sample');
+        if (input && s) { input.value = s; sync(s); }
+      }));
+      if (analyseBtn) {
+        analyseBtn.addEventListener('click', () => {
+          const s1 = document.getElementById('step-1');
+          if (s1) s1.scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+
+      const sections = Array.from(document.querySelectorAll('[data-step]'));
+      window.addEventListener('scroll', () => {
+        const y = window.scrollY || window.pageYOffset;
+        if (bar) {
+          if (y > 320) bar.classList.remove('hidden');
+          else bar.classList.add('hidden');
+        }
+        let active = '0';
+        sections.forEach(sec => {
+          if (sec.getBoundingClientRect().top <= 180) active = sec.getAttribute('data-step') || '0';
+        });
+        if (barStep) barStep.textContent = `0${active}/05`;
+      }, { passive: true });
+    })();
+  </script>
+
+
+</body></html>
