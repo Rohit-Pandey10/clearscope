@@ -43,11 +43,11 @@ export default function QuestionsPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
+          <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3EFE8]">
             Questions to Clarify
           </h1>
-          <p className="mt-1 text-sm text-[#9AA4B2] break-words">
-            Customize and copy follow-up questions for <span className="text-[#F2F4F7]">{requestTitle}</span>.
+          <p className="mt-1 text-sm text-[#A39E96] break-words">
+            Customize and copy follow-up questions for <span className="text-[#F3EFE8]">{requestTitle}</span>.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -67,7 +67,7 @@ export default function QuestionsPage() {
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-6 border-b border-[#222831]">
+      <div className="flex flex-wrap items-center gap-6 border-b border-[#2B2B2B]">
         {[
           { id: 'all', label: `All (${questions.length})` },
           { id: 'pending', label: `Open (${questions.filter((q) => q.status !== 'resolved').length})` },
@@ -80,8 +80,8 @@ export default function QuestionsPage() {
             className={cn(
               'pb-2.5 text-sm font-medium transition-colors border-b-2 -mb-px',
               filter === tab.id
-                ? 'border-[#6EC4B4] text-[#F2F4F7]'
-                : 'border-transparent text-[#9AA4B2] hover:text-[#F2F4F7]'
+                ? 'border-[#FF6A1A] text-[#F3EFE8]'
+                : 'border-transparent text-[#A39E96] hover:text-[#F3EFE8]'
             )}
           >
             {tab.label}
@@ -92,27 +92,30 @@ export default function QuestionsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Question List</CardTitle>
-          <span className="text-xs text-[#6B7584]">{visible.length} shown</span>
+          <span className="text-xs text-[#757068]">{visible.length} shown</span>
         </CardHeader>
 
         {visible.length === 0 ? (
-          <CardContent className="py-10 text-center text-sm text-[#9AA4B2]">
+          <CardContent className="py-10 text-center text-sm text-[#A39E96]">
             No questions in this view.
           </CardContent>
         ) : (
-          <div className="divide-y divide-[#222831]">
-            {visible.map((q) => {
+          <div className="divide-y divide-[#2B2B2B]">
+            {visible.map((q, idx) => {
               const val = inputs[q.id] ?? q.draftAnswer ?? q.answer ?? '';
               const resolved = q.status === 'resolved';
               return (
                 <div key={q.id} className="p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0 text-sm font-semibold text-[#F2F4F7] break-words">{q.title}</div>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-xs font-semibold text-[#FF6A1A] shrink-0">{idx + 1}.</span>
+                      <span className="min-w-0 text-sm font-semibold text-[#F3EFE8] break-words">{q.title}</span>
+                    </div>
                     <div className="flex items-center gap-3">
                       <span
                         className={cn(
                           'text-xs font-medium',
-                          resolved ? 'text-[#34D399]' : 'text-[#9AA4B2]'
+                          resolved ? 'text-[#F3EFE8]' : 'text-[#FF6A1A]'
                         )}
                       >
                         {resolved ? 'Answered' : 'Open'}
@@ -121,7 +124,7 @@ export default function QuestionsPage() {
                         <button
                           type="button"
                           onClick={() => reopenQuestion(q.id)}
-                          className="text-xs text-[#9AA4B2] hover:text-[#F2F4F7] underline"
+                          className="text-xs text-[#A39E96] hover:text-[#F3EFE8] underline"
                         >
                           Edit answer
                         </button>
@@ -130,20 +133,20 @@ export default function QuestionsPage() {
                   </div>
 
                   <div>
-                    <label htmlFor={`page-q-prompt-${q.id}`} className="block text-[11px] text-[#6B7584] mb-1">
+                    <label htmlFor={`page-q-prompt-${q.id}`} className="block text-[11px] text-[#757068] mb-1">
                       Question wording (editable)
                     </label>
                     <AutoTextarea
                       id={`page-q-prompt-${q.id}`}
                       value={q.prompt}
                       onChange={(e) => updateQuestionPrompt(q.id, e.target.value)}
-                      className="rounded-[8px] border border-[#222831] bg-[#181D24]/70 px-3 py-2 text-sm leading-relaxed text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+                      className="rounded-[8px] border border-[#2B2B2B] bg-[#1C1C1C]/70 px-3 py-2 text-sm leading-relaxed text-[#F3EFE8] focus:border-[#FF6A1A] focus:outline-none"
                     />
                   </div>
 
                   {resolved ? (
-                    <div className="flex items-start gap-2 rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7]">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#34D399] mt-0.5" />
+                    <div className="flex items-start gap-2 rounded-[8px] border border-[#2B2B2B] bg-[#1C1C1C] px-3.5 py-2.5 text-sm text-[#F3EFE8]">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#FF6A1A] mt-0.5" />
                       <span className="min-w-0 flex-1 break-words">{q.answer}</span>
                     </div>
                   ) : (
@@ -153,7 +156,7 @@ export default function QuestionsPage() {
                         value={val}
                         onChange={(e) => setInputs((prev) => ({ ...prev, [q.id]: e.target.value }))}
                         placeholder="Record the client's answer..."
-                        className="w-full resize-none rounded-[8px] border border-[#2A313C] focus:border-[#6EC4B4] bg-[#181D24] p-3 text-sm text-[#F2F4F7] placeholder:text-[#6B7584] focus:outline-none"
+                        className="w-full resize-none rounded-[8px] border border-[#2B2B2B] focus:border-[#FF6A1A] bg-[#1C1C1C] p-3 text-sm text-[#F3EFE8] placeholder:text-[#757068] focus:outline-none"
                       />
                       <Button
                         variant="primary"

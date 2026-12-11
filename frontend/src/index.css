@@ -3,26 +3,23 @@
 @tailwind utilities;
 
 :root {
-  --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --bg-canvas: #0b0e11;
-  --bg-surface: #12161b;
-  --bg-elevated: #181d24;
+  --bg-ground: #0a0a0a;
+  --bg-panel: #131313;
+  --bg-raised: #1c1c1c;
 
-  --border-subtle: #222831;
-  --border-strong: #303844;
+  --border-rule: #2b2b2b;
+  --border-strong: #3d3d3d;
 
-  --text-primary: #f2f4f7;
-  --text-secondary: #9aa4b2;
-  --text-muted: #6b7584;
+  --text-ink: #f3efe8;
+  --text-soft: #a39e96;
+  --text-muted: #757068;
 
-  --accent-primary: #6ec4b4;
-  --accent-hover: #5db5a4;
-
-  --status-confirmed: #34d399;
-  --status-unclear: #f59e0b;
-  --status-missing: #f87171;
+  --accent: #ff6a1a;
+  --accent-hover: #ff8240;
 }
 
 @layer base {
@@ -31,61 +28,65 @@
     scroll-padding-top: 5rem;
   }
   body {
-    background-color: var(--bg-canvas);
-    color: var(--text-primary);
+    background-color: var(--bg-ground);
+    color: var(--text-ink);
     font-family: var(--font-sans);
     font-size: 0.9375rem;
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
   }
   body ::selection {
-    background-color: rgba(110, 196, 180, 0.25);
-    color: #f2f4f7;
+    background-color: #ff6a1a;
+    color: #0a0a0a;
   }
   :focus-visible {
-    outline: 2px solid #6ec4b4;
+    outline: 2px solid #ff6a1a;
     outline-offset: 2px;
   }
   textarea,
   input,
-  select {
+  select,
+  button {
     font-family: var(--font-sans);
   }
 }
 
-.section-header {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-}
-
 @layer components {
-  /* Semantic inline quote highlights inside client messages */
+  .textlink {
+    @apply text-soft underline decoration-rule underline-offset-4 transition-colors hover:text-ink hover:decoration-accent;
+  }
+
+  /* Semantic inline quote highlights inside client messages: shape + color, no green/red pills */
   .mark {
-    @apply cursor-pointer rounded-[5px] px-1.5 py-0.5 text-inherit transition-colors duration-150 inline break-words;
+    @apply cursor-pointer rounded-[2px] text-inherit transition-colors duration-150 inline break-words;
     font: inherit;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
   }
+  .mark-clear,
   .mark-confirmed {
-    background: rgba(52, 211, 153, 0.16);
-    color: #d1fae5;
-    border: 1px solid rgba(52, 211, 153, 0.28);
+    text-decoration: underline solid #f3efe8 1px;
+    text-underline-offset: 5px;
   }
+  .mark-clear:hover,
   .mark-confirmed:hover {
-    background: rgba(52, 211, 153, 0.24);
+    background: rgba(243, 239, 232, 0.08);
   }
+  .mark-vague,
   .mark-unclear {
-    background: rgba(245, 158, 11, 0.18);
-    color: #fef3c7;
-    border: 1px solid rgba(245, 158, 11, 0.30);
+    background: rgba(255, 106, 26, 0.22);
+    text-decoration: underline wavy #ff6a1a;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 5px;
   }
+  .mark-vague:hover,
   .mark-unclear:hover {
-    background: rgba(245, 158, 11, 0.26);
+    background: rgba(255, 106, 26, 0.30);
   }
   .mark-active {
-    box-shadow: 0 0 0 2px #6ec4b4;
+    outline: 2px solid #f3efe8;
+    outline-offset: 2px;
+    border-radius: 2px;
   }
 }
 
@@ -94,14 +95,14 @@
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0b0e11;
+  background: #0a0a0a;
 }
 ::-webkit-scrollbar-thumb {
-  background: #222831;
+  background: #2b2b2b;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #303844;
+  background: #3d3d3d;
 }
 
 @media (prefers-reduced-motion: reduce) {

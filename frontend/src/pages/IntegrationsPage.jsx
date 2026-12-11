@@ -26,23 +26,23 @@ export default function IntegrationsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3EFE8]">
           Export &amp; Sharing
         </h1>
-        <p className="mt-1 text-sm text-[#9AA4B2] break-words">
+        <p className="mt-1 text-sm text-[#A39E96] break-words">
           Real export and draft-sharing options currently available for{' '}
-          <span className="text-[#F2F4F7]">{requestTitle}</span>.
+          <span className="text-[#F3EFE8]">{requestTitle}</span>.
         </p>
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>Analyzer Service</CardTitle>
-          <span className="text-xs font-medium text-[#9AA4B2]">
+          <span className="text-xs font-medium text-[#FF6A1A]">
             {serverHealth.ok ? 'Online' : 'Offline'}
           </span>
         </CardHeader>
-        <CardContent className="text-sm text-[#9AA4B2]">
+        <CardContent className="text-sm text-[#A39E96]">
           {serverHealth.ok
             ? 'Connected to the ClearScope backend (/api/analyze, /api/health).'
             : 'Cannot reach /api/health right now. Start the backend server to analyze new messages.'}
@@ -53,14 +53,14 @@ export default function IntegrationsPage() {
         <CardHeader>
           <CardTitle>Available Export Methods</CardTitle>
         </CardHeader>
-        <div className="divide-y divide-[#222831]">
+        <div className="divide-y divide-[#2B2B2B]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-sm font-semibold text-[#F2F4F7]">Clipboard &amp; Markdown Download</span>
-                <span className="text-xs font-medium text-[#34D399]">Available</span>
+                <span className="text-sm font-semibold text-[#F3EFE8]">Clipboard &amp; Markdown Download</span>
+                <span className="text-xs font-medium text-[#FF6A1A]">Available</span>
               </div>
-              <p className="text-xs text-[#9AA4B2] break-words">
+              <p className="text-xs text-[#A39E96] break-words">
                 Copy your edited brief and questions directly or download as a Markdown file.
               </p>
             </div>
@@ -79,12 +79,12 @@ export default function IntegrationsPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-sm font-semibold text-[#F2F4F7]">Shareable Draft Links</span>
-                <span className="text-xs font-medium text-[#9AA4B2]">
+                <span className="text-sm font-semibold text-[#F3EFE8]">Shareable Draft Links</span>
+                <span className="text-xs font-medium text-[#A39E96]">
                   {serverHealth.drafts ? 'Enabled' : 'Disabled'}
                 </span>
               </div>
-              <p className="text-xs text-[#9AA4B2] break-words">
+              <p className="text-xs text-[#A39E96] break-words">
                 {serverHealth.drafts
                   ? 'Save a 30-day link via /api/drafts so teammates or clients can view the same draft.'
                   : 'MongoDB draft storage is not configured on the server; drafts are saved in your browser.'}

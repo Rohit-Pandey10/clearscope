@@ -33,8 +33,8 @@ export default function Sidebar({ mobileOpen, onClose }) {
   ];
 
   const navContent = (
-    <aside className="flex h-full w-64 flex-col border-r border-[#222831] bg-[#12161B]">
-      <div className="flex h-16 items-center justify-between border-b border-[#222831] px-4">
+    <aside className="flex h-full w-60 flex-col border-r border-[#2B2B2B] bg-[#131313]">
+      <div className="flex h-16 items-center justify-between border-b border-[#2B2B2B] px-4">
         <Link to="/" onClick={onClose} className="min-w-0">
           <BrandLogo />
         </Link>
@@ -43,7 +43,7 @@ export default function Sidebar({ mobileOpen, onClose }) {
             type="button"
             onClick={onClose}
             aria-label="Close navigation"
-            className="rounded-[8px] p-1.5 text-[#9AA4B2] hover:bg-[#181D24] hover:text-[#F2F4F7] lg:hidden"
+            className="rounded-[8px] p-1.5 text-[#A39E96] hover:bg-[#1C1C1C] hover:text-[#F3EFE8] lg:hidden"
           >
             <X className="h-4 w-4" />
           </button>
@@ -62,8 +62,8 @@ export default function Sidebar({ mobileOpen, onClose }) {
                 cn(
                   'group flex items-center justify-between gap-2 rounded-[8px] px-3 py-2.5 text-sm font-medium transition-colors duration-150',
                   isActive
-                    ? 'bg-[#6EC4B4]/12 text-[#F2F4F7]'
-                    : 'text-[#9AA4B2] hover:bg-[#181D24] hover:text-[#F2F4F7]'
+                    ? 'bg-[#FF6A1A]/12 text-[#F3EFE8] border-l-2 border-[#FF6A1A]'
+                    : 'text-[#A39E96] hover:bg-[#1C1C1C] hover:text-[#F3EFE8] border-l-2 border-transparent'
                 )
               }
             >
@@ -73,13 +73,13 @@ export default function Sidebar({ mobileOpen, onClose }) {
                     <Icon
                       className={cn(
                         'h-4 w-4 shrink-0 transition-colors',
-                        isActive ? 'text-[#6EC4B4]' : 'text-[#6B7584] group-hover:text-[#9AA4B2]'
+                        isActive ? 'text-[#FF6A1A]' : 'text-[#757068] group-hover:text-[#A39E96]'
                       )}
                     />
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.count !== undefined && item.count > 0 && (
-                    <span className="text-xs text-[#6B7584]">{item.count}</span>
+                    <span className="text-xs font-semibold text-[#FF6A1A]">{item.count}</span>
                   )}
                 </>
               )}
@@ -89,16 +89,16 @@ export default function Sidebar({ mobileOpen, onClose }) {
       </nav>
 
       {/* Consistent server status */}
-      <div className="border-t border-[#222831] p-4">
+      <div className="border-t border-[#2B2B2B] p-4">
         <div className="flex items-center gap-2">
           <span
             className={cn(
               'h-1.5 w-1.5 shrink-0 rounded-full',
-              serverHealth.ok ? 'bg-[#34D399]' : 'bg-[#6B7584]'
+              serverHealth.ok ? 'bg-[#FF6A1A]' : 'bg-[#757068]'
             )}
             aria-hidden="true"
           />
-          <span className="text-xs text-[#9AA4B2]">
+          <span className="text-xs text-[#A39E96]">
             {serverHealth.ok ? 'Backend online' : 'Backend offline'}
           </span>
         </div>

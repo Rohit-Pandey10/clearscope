@@ -41,7 +41,7 @@ function ScopeRadarChart({ radar }) {
               key={ring}
               points={pts}
               fill="none"
-              stroke="#222831"
+              stroke="#2B2B2B"
               strokeWidth="1"
             />
           );
@@ -56,7 +56,7 @@ function ScopeRadarChart({ radar }) {
               y1={cy}
               x2={x}
               y2={y}
-              stroke="#222831"
+              stroke="#2B2B2B"
               strokeWidth="1"
             />
           );
@@ -64,8 +64,8 @@ function ScopeRadarChart({ radar }) {
 
         <polygon
           points={polygonPoints}
-          fill="rgba(110, 196, 180, 0.16)"
-          stroke="#6EC4B4"
+          fill="rgba(255, 106, 26, 0.16)"
+          stroke="#FF6A1A"
           strokeWidth="2"
         />
 
@@ -75,8 +75,8 @@ function ScopeRadarChart({ radar }) {
             cx={x}
             cy={y}
             r="3.5"
-            fill="#6EC4B4"
-            stroke="#0B0E11"
+            fill="#FF6A1A"
+            stroke="#0A0A0A"
             strokeWidth="1.5"
           />
         ))}
@@ -90,14 +90,14 @@ function ScopeRadarChart({ radar }) {
             <g key={a.key} transform={`translate(${lx.toFixed(1)}, ${(ly + yOffset).toFixed(1)})`}>
               <text
                 textAnchor={anchor}
-                className="fill-[#9AA4B2] text-[11px] font-medium"
+                className="fill-[#A39E96] text-[11px] font-medium"
               >
                 {a.label}
               </text>
               <text
                 y="14"
                 textAnchor={anchor}
-                className="fill-[#F2F4F7] text-[11px] font-semibold"
+                className="fill-[#F3EFE8] text-[11px] font-semibold"
               >
                 {a.value}%
               </text>
@@ -106,12 +106,12 @@ function ScopeRadarChart({ radar }) {
         })}
       </svg>
 
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-[#6B7584]">
-        <span>100% covered</span>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-[#757068]">
+        <span>100% clear</span>
         <span>·</span>
-        <span>50% unclear</span>
+        <span>50% vague</span>
         <span>·</span>
-        <span>0% missing</span>
+        <span>0% not mentioned</span>
       </div>
     </div>
   );
@@ -127,11 +127,11 @@ export default function GapRadarPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3EFE8]">
           Baseline Coverage
         </h1>
-        <p className="mt-1 text-sm text-[#9AA4B2] break-words">
-          Every request is checked against the same 5 baseline areas for <span className="text-[#F2F4F7]">{requestTitle}</span>.
+        <p className="mt-1 text-sm text-[#A39E96] break-words">
+          Every request is checked against the same 5 baseline areas for <span className="text-[#F3EFE8]">{requestTitle}</span>.
         </p>
       </div>
 
@@ -139,33 +139,33 @@ export default function GapRadarPage() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardContent className="space-y-1">
-            <div className="text-xs font-medium text-[#9AA4B2]">Areas covered</div>
-            <div className="text-2xl font-semibold text-[#F2F4F7]">
+            <div className="text-xs font-medium text-[#A39E96]">Areas covered</div>
+            <div className="text-2xl font-semibold text-[#F3EFE8]">
               {metrics.coveredCount} of {metrics.totalBaseline} ({metrics.clarityPct}%)
             </div>
-            <p className="text-xs text-[#6B7584]">
-              {metrics.coveredCount} covered · {metrics.unclearCount} unclear · {metrics.missingCount} missing
+            <p className="text-xs text-[#757068]">
+              {metrics.coveredCount} clear · {metrics.unclearCount} vague · {metrics.missingCount} not mentioned
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="space-y-1">
-            <div className="text-xs font-medium text-[#9AA4B2]">Unclear wording</div>
-            <div className="text-2xl font-semibold text-[#F2F4F7]">
+            <div className="text-xs font-medium text-[#A39E96]">Vague wording</div>
+            <div className="text-2xl font-semibold text-[#F3EFE8]">
               {metrics.unclearCount} {metrics.unclearCount === 1 ? 'area' : 'areas'}
             </div>
-            <p className="text-xs text-[#6B7584]">Mentioned vaguely in the message</p>
+            <p className="text-xs text-[#757068]">Mentioned vaguely in the message</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="space-y-1">
-            <div className="text-xs font-medium text-[#9AA4B2]">Not mentioned yet</div>
-            <div className="text-2xl font-semibold text-[#F2F4F7]">
+            <div className="text-xs font-medium text-[#A39E96]">Not mentioned yet</div>
+            <div className="text-2xl font-semibold text-[#F3EFE8]">
               {metrics.missingCount} {metrics.missingCount === 1 ? 'area' : 'areas'}
             </div>
-            <p className="text-xs text-[#6B7584]">No quote found in the message</p>
+            <p className="text-xs text-[#757068]">No quote found in the message</p>
           </CardContent>
         </Card>
       </div>
@@ -176,16 +176,16 @@ export default function GapRadarPage() {
           <Card>
             <CardHeader>
               <CardTitle>5 Baseline Areas</CardTitle>
-              <span className="text-xs text-[#6B7584]">
+              <span className="text-xs text-[#757068]">
                 {openGaps.length} open · {resolvedGaps.length} covered
               </span>
             </CardHeader>
 
-            <div className="divide-y divide-[#222831]">
+            <div className="divide-y divide-[#2B2B2B]">
               {openGaps.length === 0 ? (
                 <div className="p-8 text-center space-y-1.5">
-                  <div className="text-sm font-semibold text-[#F2F4F7]">All 5 baseline areas covered</div>
-                  <p className="text-xs text-[#9AA4B2]">
+                  <div className="text-sm font-semibold text-[#F3EFE8]">All 5 baseline areas covered</div>
+                  <p className="text-xs text-[#A39E96]">
                     Every baseline requirement has been addressed for this request.
                   </p>
                 </div>
@@ -193,19 +193,14 @@ export default function GapRadarPage() {
                 openGaps.map((gap) => {
                   const isUnclear = gap.baselineStatus === 'unclear';
                   return (
-                    <div key={gap.id} className="p-5 space-y-3">
+                    <div key={gap.id} className="p-5 space-y-3 border-l-2 border-l-[#FF6A1A]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0 text-sm font-semibold text-[#F2F4F7] break-words">{gap.title}</div>
-                        <span
-                          className={cn(
-                            'text-xs font-medium shrink-0',
-                            isUnclear ? 'text-[#F59E0B]' : 'text-[#F87171]'
-                          )}
-                        >
-                          {isUnclear ? 'Unclear' : 'Missing'}
+                        <div className="min-w-0 text-sm font-semibold text-[#F3EFE8] break-words">{gap.title}</div>
+                        <span className="text-xs font-medium shrink-0 text-[#FF6A1A]">
+                          {isUnclear ? 'Vague' : 'Not mentioned'}
                         </span>
                       </div>
-                      <p className="text-sm leading-relaxed text-[#9AA4B2] break-words">{gap.description}</p>
+                      <p className="text-sm leading-relaxed text-[#A39E96] break-words">{gap.description}</p>
                       <div>
                         <Button
                           variant="secondary"
@@ -224,18 +219,18 @@ export default function GapRadarPage() {
               {resolvedGaps.map((gap) => (
                 <div
                   key={gap.id}
-                  className="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 bg-[#12161B]"
+                  className="p-4 sm:px-5 flex flex-wrap items-center justify-between gap-3 bg-[#131313]"
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
-                    <CheckCircle2 className="h-4 w-4 text-[#34D399] shrink-0 mt-0.5" />
+                    <CheckCircle2 className="h-4 w-4 text-[#FF6A1A] shrink-0 mt-0.5" />
                     <div className="min-w-0">
-                      <div className="text-sm font-medium text-[#9AA4B2] break-words">{gap.title}</div>
-                      <div className="mt-0.5 text-xs text-[#6B7584] break-words">
+                      <div className="text-sm font-medium text-[#A39E96] break-words">{gap.title}</div>
+                      <div className="mt-0.5 text-xs text-[#757068] break-words">
                         {gap.resolvedText || gap.description}
                       </div>
                     </div>
                   </div>
-                  <span className="text-xs font-medium text-[#34D399] shrink-0">Covered</span>
+                  <span className="text-xs font-medium text-[#F3EFE8] shrink-0">Clear</span>
                 </div>
               ))}
             </div>
@@ -256,9 +251,9 @@ export default function GapRadarPage() {
             <CardHeader>
               <CardTitle>Open Baseline Prompts</CardTitle>
             </CardHeader>
-            <div className="divide-y divide-[#222831]">
+            <div className="divide-y divide-[#2B2B2B]">
               {recommendations.length === 0 ? (
-                <div className="p-4 text-xs text-[#9AA4B2]">All 5 baseline areas are already covered.</div>
+                <div className="p-4 text-xs text-[#A39E96]">All 5 baseline areas are already covered.</div>
               ) : (
                 recommendations.map((rec, idx) => (
                   <div
@@ -267,8 +262,8 @@ export default function GapRadarPage() {
                   >
                     <span
                       className={cn(
-                        'min-w-0 break-words text-[#9AA4B2]',
-                        rec.applied && 'line-through text-[#6B7584]'
+                        'min-w-0 break-words text-[#A39E96]',
+                        rec.applied && 'line-through text-[#757068]'
                       )}
                     >
                       {idx + 1}. {rec.text}
@@ -276,7 +271,7 @@ export default function GapRadarPage() {
                     <span
                       className={cn(
                         'shrink-0 text-[11px] font-medium',
-                        rec.applied ? 'text-[#34D399]' : 'text-[#F2F4F7]'
+                        rec.applied ? 'text-[#A39E96]' : 'text-[#FF6A1A]'
                       )}
                     >
                       {rec.applied ? 'Covered' : rec.statusLabel}
@@ -285,7 +280,7 @@ export default function GapRadarPage() {
                 ))
               )}
             </div>
-            <div className="border-t border-[#222831] p-4">
+            <div className="border-t border-[#2B2B2B] p-4">
               <Button
                 variant="primary"
                 className="w-full"

@@ -2,10 +2,10 @@ import { forwardRef } from 'react';
 import { cn } from '../../lib/utils.js';
 
 const VARIANTS = {
-  primary: 'bg-[#6EC4B4] text-[#091917] hover:bg-[#5DB5A4] border border-transparent font-semibold',
-  secondary: 'bg-[#181D24] text-[#F2F4F7] border border-[#2A313C] hover:border-[#3A4352] hover:bg-[#1E242D] font-medium',
-  outline: 'bg-transparent text-[#9AA4B2] border border-[#222831] hover:border-[#303844] hover:text-[#F2F4F7] font-medium',
-  ghost: 'bg-transparent text-[#9AA4B2] hover:text-[#F2F4F7] hover:bg-[#181D24] border border-transparent font-medium',
+  primary: 'bg-[#FF6A1A] text-[#0A0A0A] hover:bg-[#FF8240] border border-transparent font-semibold',
+  secondary: 'bg-[#1C1C1C] text-[#F3EFE8] border border-[#2B2B2B] hover:border-[#3D3D3D] hover:bg-[#222222] font-medium',
+  outline: 'bg-transparent text-[#A39E96] border border-[#2B2B2B] hover:border-[#3D3D3D] hover:text-[#F3EFE8] font-medium',
+  ghost: 'bg-transparent text-[#A39E96] hover:text-[#F3EFE8] hover:bg-[#1C1C1C] border border-transparent font-medium',
 };
 
 const SIZES = {
@@ -24,7 +24,7 @@ export const Button = forwardRef(function Button(
       ref={ref}
       type={type}
       className={cn(
-        'inline-flex items-center justify-center gap-2 transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 whitespace-nowrap',
+        'inline-flex items-center justify-center gap-2 transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 whitespace-nowrap',
         VARIANTS[variant] ?? VARIANTS.secondary,
         SIZES[size] ?? SIZES.md,
         className

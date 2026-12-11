@@ -1,16 +1,18 @@
 # ClearScope — Design System & UI Specification
 
-**Direction:** Calm Request Clarity Workspace  
-**Core Principle:** ClearScope turns vague client messages and project requests into clear decisions. Every requirement is traced back to the exact words that started it, presented in a calm, approachable dark workspace anyone on a team can read immediately.
+**Direction:** Calm Black & Orange Clarity Workspace  
+**Core Principle:** ClearScope turns vague client messages into clear decisions. Every requirement is traced back to the exact words that started it, using warm off-white ink on near-black surfaces with orange (`#FF6A1A`) as the single focused accent.
 
 ---
 
 ## 1. Visual & Tone Principles
 
-1. **Human-First Language:** Avoid developer jargon, numbered `01 //` terminal headers, and stats-heavy KPI walls. Use plain, direct labels (`Confirmed`, `Unclear`, `Missing`, `Questions to clarify`, `Original client message`).
-2. **Evidence Over Vanity Metrics:** Show what was said, what is vague, and what is missing—paired with its source quote—instead of decorative gauges or synthetic deltas.
-3. **Calm Dark Surfaces:** Soft charcoal-obsidian layers with subtle 1px hairlines (`#222831`) and generous breathing room.
-4. **Restrained Semantic Signals:** Use quiet status dots and soft translucent text highlights so users can scan Confirmed (emerald), Unclear (amber), and Missing (coral) at a glance.
+1. **Human-First Language:** Plain, direct sentences (`1 detail is clear, 2 are vague, and 3 haven't been mentioned yet`) instead of synthetic percentages or telemetry walls.
+2. **Shape + Color Markers (No Green/Red Pills):**
+   - **Stated clearly:** Plain solid underline (`#F3EFE8`).
+   - **Vague wording:** Soft orange highlight (`rgba(255, 106, 26, 0.22)`) with wavy orange underline (`#FF6A1A`).
+   - **Open / Missing:** Thin orange left bar (`border-l-2 border-[#FF6A1A]`) and plain text (`Not mentioned yet`).
+3. **Reduced Clutter:** Show only real findings, editable questions, and editable brief sections—never invented metrics or mock integrations.
 
 ---
 
@@ -18,31 +20,21 @@
 
 | Token | Hex / Value | Usage |
 | :--- | :--- | :--- |
-| `--bg-canvas` | `#0B0E11` | Main page & app canvas |
-| `--bg-surface` | `#12161B` | Workspace panels, cards, sidebar |
-| `--bg-elevated` | `#181D24` | Inputs, nested finding cards, active rows |
-| `--border-subtle` | `#222831` | 1px card & pane borders |
-| `--border-strong` | `#303844` | Hover borders, secondary buttons, active inputs |
-| `--text-primary` | `#F2F4F7` | Headings, client messages, primary labels |
-| `--text-secondary` | `#9AA4B2` | Descriptions, questions, inactive nav |
-| `--text-muted` | `#6B7584` | Timestamps, helper captions, source quotes |
-| `--accent-primary` | `#6EC4B4` | Primary CTAs, brand mark, hero highlight, active indicators |
-| `--accent-hover` | `#5DB5A4` | Hover state for primary mint CTAs |
-| `--status-confirmed` | `#34D399` | Confirmed requirements, Analyzed status, System Online |
-| `--status-unclear` | `#F59E0B` | Unclear wording, Pending review |
-| `--status-missing` | `#F87171` | Missing details requiring follow-up |
+| `--bg-ground` | `#0A0A0A` | Main page & app canvas |
+| `--bg-panel` | `#131313` | Workspace panels, cards, sidebar |
+| `--bg-raised` | `#1C1C1C` | Inputs, nested cards, active rows |
+| `--border-rule` | `#2B2B2B` | 1px card & pane borders |
+| `--border-strong` | `#3D3D3D` | Hover borders, secondary buttons |
+| `--text-ink` | `#F3EFE8` | Headings, client messages, primary labels |
+| `--text-soft` | `#A39E96` | Descriptions, questions, inactive nav |
+| `--text-muted` | `#757068` | Timestamps, helper captions, source quotes |
+| `--accent` | `#FF6A1A` | Primary CTAs, brand mark, hero highlight, vague markers |
+| `--accent-hover` | `#FF8240` | Hover state for primary orange CTAs |
 
 ---
 
 ## 3. Typography
 
-- **Primary UI & Headings (`--font-sans`):** `Plus Jakarta Sans`, `Inter`, `-apple-system`, `sans-serif` (400, 500, 600, 700)
-- **Subtle Code / Markdown Preview (`--font-mono`):** `JetBrains Mono`, `ui-monospace`, `monospace` (used only inside raw Markdown export previews)
-
----
-
-## 4. Layout & Component Patterns
-
-- **Gentle Radii:** `8px` for buttons, inputs, and status chips; `12px` for cards and workspace panes; `16px` for the hero workspace showcase.
-- **Hero Showcase:** Full-width dark workspace window (`Inbox`, `Requests`, `Briefs`, `History` sidebar + clickable `Requests` list + detail pane with `Original client message` highlights, 3-column `Findings` cards, and `Questions to clarify`).
-- **Workspace Split View:** Request queue & message input paired with live Confirmed / Unclear / Missing findings cards and plain-English clarification prompts.
+- **UI & Headings (`--font-sans`):** `ui-sans-serif`, `system-ui`, `-apple-system`, `Segoe UI`, `Roboto`, `sans-serif`
+- **Client Messages & Editorial Quotes (`--font-serif`):** `Charter`, `Iowan Old Style`, `Palatino Linotype`, `Georgia`, `serif`
+- **Markdown Preview (`--font-mono`):** `ui-monospace`, `SFMono-Regular`, `Menlo`, `monospace`

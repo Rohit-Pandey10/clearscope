@@ -10,8 +10,8 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">Settings</h1>
-        <p className="mt-1 text-sm text-[#9AA4B2]">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3EFE8]">Settings</h1>
+        <p className="mt-1 text-sm text-[#A39E96]">
           Preferences for the current workspace session.
         </p>
       </div>
@@ -21,7 +21,7 @@ export default function SettingsPage() {
           <CardTitle>Active Request</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2">
-          <label htmlFor="settings-title" className="block text-xs font-medium text-[#9AA4B2]">
+          <label htmlFor="settings-title" className="block text-xs font-medium text-[#A39E96]">
             Request Title
           </label>
           <input
@@ -29,7 +29,7 @@ export default function SettingsPage() {
             type="text"
             value={requestTitle}
             onChange={(e) => setRequestTitle(e.target.value)}
-            className="w-full rounded-[8px] border border-[#222831] bg-[#181D24] px-3.5 py-2.5 text-sm text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+            className="w-full rounded-[8px] border border-[#2B2B2B] bg-[#1C1C1C] px-3.5 py-2.5 text-sm text-[#F3EFE8] focus:border-[#FF6A1A] focus:outline-none"
           />
         </CardContent>
       </Card>
@@ -38,18 +38,18 @@ export default function SettingsPage() {
         <CardHeader>
           <CardTitle>Backend &amp; Storage Status</CardTitle>
         </CardHeader>
-        <div className="divide-y divide-[#222831] text-sm">
+        <div className="divide-y divide-[#2B2B2B] text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
-            <span className="text-[#9AA4B2]">Analyzer server</span>
-            <span className="text-[#F2F4F7]">{serverHealth.ok ? 'Online' : 'Offline'}</span>
+            <span className="text-[#A39E96]">Analyzer server</span>
+            <span className="text-[#F3EFE8]">{serverHealth.ok ? 'Online' : 'Offline'}</span>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
-            <span className="text-[#9AA4B2]">Source matching</span>
-            <span className="text-[#F2F4F7]">Every confirmed quote links to exact offsets</span>
+            <span className="text-[#A39E96]">Source matching</span>
+            <span className="text-[#F3EFE8]">Every confirmed quote links to exact offsets</span>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5">
-            <span className="text-[#9AA4B2]">Shareable links</span>
-            <span className="text-[#F2F4F7]">
+            <span className="text-[#A39E96]">Shareable links</span>
+            <span className="text-[#F3EFE8]">
               {serverHealth.drafts ? 'Enabled (30-day saved links)' : 'Disabled (local browser storage only)'}
             </span>
           </div>

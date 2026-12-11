@@ -79,16 +79,16 @@ export default function DeliverablesPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F2F4F7]">
+        <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[#F3EFE8]">
           Project Brief
         </h1>
-        <p className="mt-1 text-sm text-[#9AA4B2] break-words">
-          Review, edit, and export the brief for <span className="text-[#F2F4F7]">{requestTitle}</span>.
+        <p className="mt-1 text-sm text-[#A39E96] break-words">
+          Review, edit, and export the brief for <span className="text-[#F3EFE8]">{requestTitle}</span>.
         </p>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-6 border-b border-[#222831] overflow-x-auto">
+      <div className="flex items-center gap-6 border-b border-[#2B2B2B] overflow-x-auto">
         {[
           { id: 'prd', label: 'Brief Document' },
           { id: 'edit', label: 'Edit Fields' },
@@ -103,8 +103,8 @@ export default function DeliverablesPage() {
               className={cn(
                 'pb-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap shrink-0',
                 isActive
-                  ? 'border-[#6EC4B4] text-[#F2F4F7]'
-                  : 'border-transparent text-[#9AA4B2] hover:text-[#F2F4F7]'
+                  ? 'border-[#FF6A1A] text-[#F3EFE8]'
+                  : 'border-transparent text-[#A39E96] hover:text-[#F3EFE8]'
               )}
             >
               {tab.label}
@@ -121,7 +121,7 @@ export default function DeliverablesPage() {
             <CardHeader>
               <CardTitle>Sections</CardTitle>
             </CardHeader>
-            <div className="divide-y divide-[#222831]">
+            <div className="divide-y divide-[#2B2B2B]">
               {SPEC_SECTIONS.map((sec, idx) => {
                 const selected = activeSection === sec.id;
                 return (
@@ -132,11 +132,11 @@ export default function DeliverablesPage() {
                     className={cn(
                       'w-full px-4 py-2.5 text-left transition-colors border-l-2',
                       selected
-                        ? 'border-[#6EC4B4] bg-[#6EC4B4]/[0.08] text-[#F2F4F7]'
-                        : 'border-transparent text-[#9AA4B2] hover:bg-[#181D24] hover:text-[#F2F4F7]'
+                        ? 'border-[#FF6A1A] bg-[#FF6A1A]/[0.08] text-[#F3EFE8]'
+                        : 'border-transparent text-[#A39E96] hover:bg-[#1C1C1C] hover:text-[#F3EFE8]'
                     )}
                   >
-                    <div className="text-[11px] text-[#6B7584]">Section {idx + 1}</div>
+                    <div className="text-[11px] text-[#757068]">Section {idx + 1}</div>
                     <div className="text-xs font-medium mt-0.5">{sec.label}</div>
                   </button>
                 );
@@ -148,14 +148,14 @@ export default function DeliverablesPage() {
             <CardHeader>
               <CardTitle>Summary</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2 text-xs text-[#9AA4B2]">
+            <CardContent className="space-y-2 text-xs text-[#A39E96]">
               <div className="flex justify-between">
                 <span>Length</span>
-                <span className="text-[#F2F4F7] font-medium">{wordCount} words</span>
+                <span className="text-[#F3EFE8] font-medium">{wordCount} words</span>
               </div>
               <div className="flex justify-between">
                 <span>Checklist</span>
-                <span className="text-[#F2F4F7] font-medium">
+                <span className="text-[#F3EFE8] font-medium">
                   {completedTasks} of {checklist.length} ready
                 </span>
               </div>
@@ -166,8 +166,8 @@ export default function DeliverablesPage() {
         {/* Center: Document Viewer / Field Editor / Checklist */}
         <div className="xl:col-span-6 min-w-0">
           <Card className="overflow-hidden">
-            <div className="flex items-center justify-between gap-3 border-b border-[#222831] px-4 py-3">
-              <span className="truncate text-xs font-medium text-[#9AA4B2]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#2B2B2B] px-4 py-3">
+              <span className="min-w-0 truncate text-xs font-medium text-[#A39E96]">
                 {activeTab === 'prd'
                   ? 'clearscope_project_brief.md'
                   : activeTab === 'edit'
@@ -179,7 +179,7 @@ export default function DeliverablesPage() {
                   type="button"
                   onClick={downloadMarkdown}
                   title="Download brief"
-                  className="rounded-[6px] border border-[#222831] bg-[#181D24] p-1.5 text-[#9AA4B2] hover:border-[#303844] hover:text-[#F2F4F7]"
+                  className="rounded-[6px] border border-[#2B2B2B] bg-[#1C1C1C] p-1.5 text-[#A39E96] hover:border-[#3D3D3D] hover:text-[#F3EFE8]"
                 >
                   <Download className="h-3.5 w-3.5" />
                 </button>
@@ -187,16 +187,16 @@ export default function DeliverablesPage() {
                   type="button"
                   onClick={copySpec}
                   title="Copy brief"
-                  className="rounded-[6px] border border-[#222831] bg-[#181D24] p-1.5 text-[#9AA4B2] hover:border-[#303844] hover:text-[#F2F4F7]"
+                  className="rounded-[6px] border border-[#2B2B2B] bg-[#1C1C1C] p-1.5 text-[#A39E96] hover:border-[#3D3D3D] hover:text-[#F3EFE8]"
                 >
-                  {copied ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? <Check className="h-3.5 w-3.5 text-[#FF6A1A]" /> : <Copy className="h-3.5 w-3.5" />}
                 </button>
               </div>
             </div>
 
-            <div className="p-4 sm:p-5 max-h-[540px] xl:max-h-[660px] overflow-y-auto bg-[#181D24]/40">
+            <div className="p-4 sm:p-5 max-h-[540px] xl:max-h-[660px] overflow-y-auto bg-[#1C1C1C]/40">
               {activeTab === 'prd' && (
-                <div className="space-y-4 text-sm leading-relaxed text-[#9AA4B2]">
+                <div className="space-y-4 text-sm leading-relaxed text-[#A39E96]">
                   {markdownChunks.map((chunk, idx) => {
                     const secId = `sec-${idx}`;
                     const isHeading = idx === 0;
@@ -208,7 +208,7 @@ export default function DeliverablesPage() {
                         className={cn(
                           'whitespace-pre-wrap break-words rounded-[10px] p-3 transition-colors border font-sans text-xs sm:text-sm leading-relaxed',
                           highlighted
-                            ? 'bg-[#181D24] border-[#6EC4B4]/40 text-[#F2F4F7]'
+                            ? 'bg-[#1C1C1C] border-[#FF6A1A]/50 text-[#F3EFE8]'
                             : 'border-transparent'
                         )}
                       >
@@ -222,7 +222,7 @@ export default function DeliverablesPage() {
               {activeTab === 'edit' && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <label htmlFor="edit-request-title" className="text-xs font-medium text-[#9AA4B2]">
+                    <label htmlFor="edit-request-title" className="text-xs font-medium text-[#A39E96]">
                       Brief Title
                     </label>
                     <input
@@ -230,20 +230,20 @@ export default function DeliverablesPage() {
                       type="text"
                       value={requestTitle}
                       onChange={(e) => setRequestTitle(e.target.value)}
-                      className="w-full rounded-[8px] border border-[#222831] bg-[#12161B] px-3 py-2 text-sm text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+                      className="w-full rounded-[8px] border border-[#2B2B2B] bg-[#131313] px-3 py-2 text-sm text-[#F3EFE8] focus:border-[#FF6A1A] focus:outline-none"
                     />
                   </div>
                   {briefSections.map((sec) => (
                     <div key={sec.key} className="space-y-1.5">
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <label htmlFor={`deliv-brief-${sec.key}`} className="min-w-0 font-medium text-[#9AA4B2] break-words">
+                        <label htmlFor={`deliv-brief-${sec.key}`} className="min-w-0 font-medium text-[#A39E96] break-words">
                           {sec.label}
                         </label>
-                        <span className="shrink-0 text-[11px] text-[#6B7584]">
+                        <span className="shrink-0 text-[11px] text-[#757068]">
                           {sec.status === 'covered'
-                            ? 'Confirmed'
+                            ? 'Clear'
                             : sec.status === 'unclear'
-                              ? 'Unclear'
+                              ? 'Vague'
                               : 'Missing'}
                         </span>
                       </div>
@@ -251,7 +251,7 @@ export default function DeliverablesPage() {
                         id={`deliv-brief-${sec.key}`}
                         value={briefValues[sec.key] ?? sec.value ?? ''}
                         onChange={(e) => updateBriefValue(sec.key, e.target.value)}
-                        className="rounded-[8px] border border-[#222831] bg-[#12161B] px-3 py-2 text-sm leading-relaxed text-[#F2F4F7] focus:border-[#6EC4B4] focus:outline-none"
+                        className="rounded-[8px] border border-[#2B2B2B] bg-[#131313] px-3 py-2 text-sm leading-relaxed text-[#F3EFE8] focus:border-[#FF6A1A] focus:outline-none"
                       />
                     </div>
                   ))}
@@ -259,25 +259,25 @@ export default function DeliverablesPage() {
               )}
 
               {activeTab === 'tasks' && (
-                <div className="rounded-[10px] border border-[#222831] bg-[#12161B] divide-y divide-[#222831]">
+                <div className="rounded-[10px] border border-[#2B2B2B] bg-[#131313] divide-y divide-[#2B2B2B]">
                   {checklist.map((t) => (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => toggleChecklistItem(t.id)}
-                      className="flex w-full items-start justify-between gap-3 px-4 py-3 text-left text-xs transition-colors hover:bg-[#181D24]"
+                      className="flex w-full items-start justify-between gap-3 px-4 py-3 text-left text-xs transition-colors hover:bg-[#1C1C1C]"
                     >
                       <span className="flex items-start gap-2.5 min-w-0 flex-1">
                         {t.done ? (
-                          <CheckSquare className="h-4 w-4 shrink-0 text-[#6EC4B4] mt-0.5" />
+                          <CheckSquare className="h-4 w-4 shrink-0 text-[#FF6A1A] mt-0.5" />
                         ) : (
-                          <Square className="h-4 w-4 shrink-0 text-[#6B7584] mt-0.5" />
+                          <Square className="h-4 w-4 shrink-0 text-[#757068] mt-0.5" />
                         )}
-                        <span className={cn('min-w-0 break-words leading-relaxed', t.done ? 'line-through text-[#6B7584]' : 'text-[#F2F4F7]')}>
+                        <span className={cn('min-w-0 break-words leading-relaxed', t.done ? 'line-through text-[#757068]' : 'text-[#F3EFE8]')}>
                           {t.title}
                         </span>
                       </span>
-                      <span className="shrink-0 text-xs text-[#6B7584]">{t.kind}</span>
+                      <span className="shrink-0 text-xs text-[#757068]">{t.kind}</span>
                     </button>
                   ))}
                 </div>
@@ -308,7 +308,7 @@ export default function DeliverablesPage() {
                 className="w-full justify-start"
                 onClick={copySpec}
               >
-                <Copy className="h-4 w-4 shrink-0 text-[#9AA4B2]" />
+                <Copy className="h-4 w-4 shrink-0 text-[#A39E96]" />
                 <span>{copied ? 'Copied Brief' : 'Copy Brief'}</span>
               </Button>
               <Button
@@ -317,7 +317,7 @@ export default function DeliverablesPage() {
                 className="w-full justify-start"
                 onClick={downloadMarkdown}
               >
-                <FileText className="h-4 w-4 shrink-0 text-[#9AA4B2]" />
+                <FileText className="h-4 w-4 shrink-0 text-[#A39E96]" />
                 <span>Download Brief (.md)</span>
               </Button>
               <Button
@@ -326,7 +326,7 @@ export default function DeliverablesPage() {
                 className="w-full justify-start"
                 onClick={copyChecklist}
               >
-                <Copy className="h-4 w-4 shrink-0 text-[#9AA4B2]" />
+                <Copy className="h-4 w-4 shrink-0 text-[#A39E96]" />
                 <span>Copy Checklist</span>
               </Button>
               <Button
@@ -335,7 +335,7 @@ export default function DeliverablesPage() {
                 className="w-full justify-start"
                 onClick={() => window.print()}
               >
-                <Printer className="h-4 w-4 shrink-0 text-[#9AA4B2]" />
+                <Printer className="h-4 w-4 shrink-0 text-[#A39E96]" />
                 <span>Print / Save as PDF</span>
               </Button>
             </CardContent>

@@ -159,9 +159,11 @@ const SAMPLE_PREVIEWS = [
   },
 ];
 
-function StatusDot({ color }) {
-  const dotClass = color === 'emerald' ? 'bg-[#34D399]' : 'bg-[#F59E0B]';
-  return <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', dotClass)} aria-hidden="true" />;
+function StatusBar({ kind }) {
+  if (kind === 'covered') {
+    return <span className="h-2.5 w-0.5 rounded-full bg-[#F3EFE8] shrink-0" aria-hidden="true" />;
+  }
+  return <span className="h-2.5 w-0.5 rounded-full bg-[#FF6A1A] shrink-0" aria-hidden="true" />;
 }
 
 export default function LandingPage() {
@@ -184,31 +186,31 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-[#0B0E11] text-[#F2F4F7] flex flex-col">
-      {/* Subtle top ambient gradient */}
+    <div className="min-h-dvh bg-[#0A0A0A] text-[#F3EFE8] flex flex-col">
+      {/* Subtle top ambient glow */}
       <div
-        className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(110,196,180,0.08),transparent_65%)]"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[420px] bg-[radial-gradient(ellipse_at_top,rgba(255,106,26,0.09),transparent_65%)]"
         aria-hidden="true"
       />
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0B0E11]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#2B2B2B] bg-[#0A0A0A]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link to="/" className="min-w-0">
             <BrandLogo />
           </Link>
 
-          <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-7 text-sm text-[#9AA4B2]">
-            <a href="#preview" className="hover:text-[#F2F4F7] transition-colors">
+          <nav aria-label="Landing navigation" className="hidden md:flex items-center gap-7 text-sm text-[#A39E96]">
+            <a href="#preview" className="hover:text-[#F3EFE8] transition-colors">
               Samples
             </a>
-            <a href="#how-it-works" className="hover:text-[#F2F4F7] transition-colors">
+            <a href="#how-it-works" className="hover:text-[#F3EFE8] transition-colors">
               How it works
             </a>
-            <Link to="/intake" className="hover:text-[#F2F4F7] transition-colors">
+            <Link to="/intake" className="hover:text-[#F3EFE8] transition-colors">
               Analyse
             </Link>
-            <Link to="/deliverables" className="hover:text-[#F2F4F7] transition-colors">
+            <Link to="/deliverables" className="hover:text-[#F3EFE8] transition-colors">
               Brief
             </Link>
           </nav>
@@ -216,7 +218,7 @@ export default function LandingPage() {
           <div className="flex items-center gap-2.5 shrink-0">
             <Link
               to="/dashboard"
-              className="hidden sm:inline-flex items-center rounded-[8px] border border-[#222831] bg-[#12161B] px-3.5 py-1.5 text-xs font-medium text-[#F2F4F7] transition-colors hover:border-[#303844] hover:bg-[#181D24]"
+              className="hidden sm:inline-flex items-center rounded-[8px] border border-[#2B2B2B] bg-[#131313] px-3.5 py-1.5 text-xs font-medium text-[#F3EFE8] transition-colors hover:border-[#3D3D3D] hover:bg-[#1C1C1C]"
             >
               Open Workspace
             </Link>
@@ -234,10 +236,10 @@ export default function LandingPage() {
           <h1 className="text-[clamp(2.25rem,1.4rem+2.8vw,3.85rem)] font-bold tracking-[-0.03em] text-center max-w-3xl leading-[1.1]">
             Turn vague requests{' '}
             <br />
-            into <span className="text-[#6EC4B4]">clear</span> decisions.
+            into <span className="text-[#FF6A1A]">clear</span> decisions.
           </h1>
 
-          <p className="text-base sm:text-lg text-[#9AA4B2] text-center max-w-xl mt-4 leading-relaxed">
+          <p className="text-base sm:text-lg text-[#A39E96] text-center max-w-xl mt-4 leading-relaxed">
             Every requirement traced to the words that started it.
           </p>
 
@@ -255,9 +257,9 @@ export default function LandingPage() {
               variant="ghost"
               size="lg"
               onClick={() => setWalkthroughOpen(true)}
-              className="w-full sm:w-auto text-[#F2F4F7]"
+              className="w-full sm:w-auto text-[#F3EFE8]"
             >
-              <Play className="h-3.5 w-3.5 fill-current text-[#9AA4B2]" />
+              <Play className="h-3.5 w-3.5 fill-current text-[#A39E96]" />
               <span>See how it works</span>
             </Button>
           </div>
@@ -266,11 +268,11 @@ export default function LandingPage() {
           <section
             id="preview"
             aria-label="ClearScope Interactive Request Workspace Preview"
-            className="mt-9 w-full rounded-[16px] border border-[#222831] bg-[#12161B] shadow-[0_28px_80px_-24px_rgba(0,0,0,0.9)] overflow-hidden"
+            className="mt-9 w-full rounded-[16px] border border-[#2B2B2B] bg-[#131313] shadow-[0_28px_80px_-24px_rgba(0,0,0,0.9)] overflow-hidden"
           >
-            <div className="grid grid-cols-1 lg:grid-cols-[190px_275px_minmax(0,1fr)] min-h-[430px]">
+            <div className="grid grid-cols-1 lg:grid-cols-[180px_265px_minmax(0,1fr)] min-h-[430px]">
               {/* Left Rail */}
-              <div className="hidden lg:flex flex-col justify-between border-r border-[#222831] bg-[#0F1317] p-4">
+              <div className="hidden lg:flex flex-col justify-between border-r border-[#2B2B2B] bg-[#0F0F0F] p-4">
                 <div className="space-y-4">
                   <div className="px-1.5 pt-1">
                     <BrandLogo />
@@ -290,12 +292,12 @@ export default function LandingPage() {
                           className={cn(
                             'flex items-center gap-2.5 rounded-[8px] px-2.5 py-2 transition-colors',
                             nav.active
-                              ? 'bg-[#6EC4B4]/14 text-[#F2F4F7]'
-                              : 'text-[#9AA4B2] hover:bg-[#181D24] hover:text-[#F2F4F7]'
+                              ? 'bg-[#FF6A1A]/12 text-[#F3EFE8] border-l-2 border-[#FF6A1A]'
+                              : 'text-[#A39E96] hover:bg-[#1C1C1C] hover:text-[#F3EFE8] border-l-2 border-transparent'
                           )}
                         >
                           <Icon
-                            className={cn('h-3.5 w-3.5', nav.active ? 'text-[#6EC4B4]' : 'text-[#6B7584]')}
+                            className={cn('h-3.5 w-3.5', nav.active ? 'text-[#FF6A1A]' : 'text-[#757068]')}
                           />
                           <span>{nav.label}</span>
                         </Link>
@@ -304,18 +306,18 @@ export default function LandingPage() {
                   </div>
                 </div>
 
-                <div className="px-2 pt-4 text-[11px] text-[#6B7584]">
+                <div className="px-2 pt-4 text-[11px] text-[#757068]">
                   4 sample requests
                 </div>
               </div>
 
               {/* Middle Column: Real Sample Requests */}
-              <div className="min-w-0 border-b lg:border-b-0 lg:border-r border-[#222831] bg-[#12161B] flex flex-col">
-                <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#222831]">
-                  <span className="text-sm font-semibold text-[#F2F4F7]">Sample Requests</span>
+              <div className="min-w-0 border-b lg:border-b-0 lg:border-r border-[#2B2B2B] bg-[#131313] flex flex-col">
+                <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#2B2B2B]">
+                  <span className="text-sm font-semibold text-[#F3EFE8]">Sample Requests</span>
                 </div>
 
-                <div className="divide-y divide-[#222831]/70">
+                <div className="divide-y divide-[#2B2B2B]/70">
                   {SAMPLE_PREVIEWS.map((req) => {
                     const isSelected = req.id === selected.id;
                     return (
@@ -326,19 +328,19 @@ export default function LandingPage() {
                         className={cn(
                           'w-full px-4 py-3.5 text-left transition-colors',
                           isSelected
-                            ? 'bg-[#6EC4B4]/[0.09] border-l-2 border-[#6EC4B4]'
-                            : 'hover:bg-[#181D24]/70 border-l-2 border-transparent'
+                            ? 'bg-[#FF6A1A]/[0.08] border-l-2 border-[#FF6A1A]'
+                            : 'hover:bg-[#1C1C1C]/70 border-l-2 border-transparent'
                         )}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <span className="min-w-0 text-xs font-medium text-[#F2F4F7] leading-snug break-words">
+                          <span className="min-w-0 text-xs font-medium text-[#F3EFE8] leading-snug break-words">
                             {req.title}
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#9AA4B2] shrink-0 pt-0.5">
-                            <StatusDot color={req.statusColor} />
+                          <span className="inline-flex items-center gap-1 pt-0.5 shrink-0">
+                            <StatusBar kind={req.statusColor === 'emerald' ? 'covered' : 'open'} />
                           </span>
                         </div>
-                        <div className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#6B7584] break-words">
+                        <div className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#757068] break-words">
                           {req.fullText}
                         </div>
                       </button>
@@ -348,35 +350,38 @@ export default function LandingPage() {
               </div>
 
               {/* Right Column: Selected Sample Analysis */}
-              <div className="bg-[#14191F] p-5 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
+              <div className="bg-[#161616] p-5 sm:p-6 flex flex-col justify-between gap-5 min-w-0">
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="min-w-0 text-base sm:text-lg font-semibold text-[#F2F4F7] break-words">
+                    <h2 className="min-w-0 text-base sm:text-lg font-semibold text-[#F3EFE8] break-words">
                       {selected.title}
                     </h2>
-                    <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-[#9AA4B2]">
-                      <StatusDot color={selected.statusColor} />
+                    <span className="inline-flex shrink-0 items-center gap-2 text-xs font-medium text-[#A39E96]">
+                      <StatusBar kind={selected.statusColor === 'emerald' ? 'covered' : 'open'} />
                       {selected.status}
                     </span>
                   </div>
 
                   {/* Original Client Message */}
-                  <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/75 p-4 space-y-2">
-                    <div className="flex items-center gap-2 text-xs text-[#9AA4B2]">
-                      <FileText className="h-3.5 w-3.5 text-[#6B7584]" />
-                      <span>Original client message</span>
+                  <div className="rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C]/75 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#A39E96]">
+                      <span className="flex items-center gap-2">
+                        <FileText className="h-3.5 w-3.5 text-[#757068]" />
+                        <span>Original client message</span>
+                      </span>
+                      <span className="hidden sm:inline text-[11px] text-[#757068]">
+                        <span className="mark-clear">Underlined</span> = clear · <span className="mark-vague">Orange</span> = vague
+                      </span>
                     </div>
-                    <p className="text-sm sm:text-[15px] leading-[1.8] text-[#F2F4F7] break-words">
+                    <p className="font-serif text-[16px] leading-[1.85] text-[#F3EFE8] break-words">
                       {selected.segments.map((seg, idx) =>
                         seg.kind ? (
                           <span
                             key={idx}
                             title={seg.hint}
                             className={cn(
-                              'rounded-[5px] px-1.5 py-0.5 mx-0.5 inline [box-decoration-break:clone] [-webkit-box-decoration-break:clone]',
-                              seg.kind === 'confirmed'
-                                ? 'bg-[#34D399]/18 text-[#D1FAE5] border border-[#34D399]/30'
-                                : 'bg-[#F59E0B]/18 text-[#FEF3C7] border border-[#F59E0B]/30'
+                              'mark',
+                              seg.kind === 'confirmed' ? 'mark-clear' : 'mark-vague'
                             )}
                           >
                             {seg.text}
@@ -389,76 +394,69 @@ export default function LandingPage() {
                   </div>
 
                   {/* Findings */}
-                  <div className="space-y-2.5">
-                    <div className="text-xs font-medium text-[#9AA4B2]">Findings</div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="min-w-0 rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#34D399]">
-                            <StatusDot color="emerald" />
-                            <span>CONFIRMED</span>
-                            <span className="font-normal text-[#6B7584]">{selected.confirmedCount}</span>
-                          </div>
-                          <div className="mt-2 text-sm font-medium text-[#F2F4F7] break-words">
-                            {selected.confirmedValue}
-                          </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="min-w-0 rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C]/70 p-3.5 flex flex-col justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#F3EFE8]">
+                          <span>Stated clearly</span>
+                          <span className="font-normal text-[#757068]">{selected.confirmedCount}</span>
                         </div>
-                        <div className="text-[11px] text-[#6B7584] leading-snug break-words">
-                          {selected.confirmedSource}
+                        <div className="mt-2 text-sm font-medium text-[#F3EFE8] break-words">
+                          {selected.confirmedValue}
                         </div>
                       </div>
+                      <div className="text-[11px] text-[#757068] leading-snug break-words">
+                        {selected.confirmedSource}
+                      </div>
+                    </div>
 
-                      <div className="min-w-0 rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#F59E0B]">
-                            <StatusDot color="amber" />
-                            <span>UNCLEAR</span>
-                            <span className="font-normal text-[#6B7584]">{selected.unclearCount}</span>
-                          </div>
-                          <div className="mt-2 text-sm font-medium text-[#F2F4F7] break-words">
-                            {selected.unclearValue}
-                          </div>
+                    <div className="min-w-0 rounded-[10px] border border-[#2B2B2B] border-l-2 border-l-[#FF6A1A] bg-[#1C1C1C]/70 p-3.5 flex flex-col justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#FF6A1A]">
+                          <span>Vague wording</span>
+                          <span className="font-normal text-[#757068]">{selected.unclearCount}</span>
                         </div>
-                        <div className="text-[11px] text-[#6B7584] leading-snug break-words">
-                          {selected.unclearSource}
+                        <div className="mt-2 text-sm font-medium text-[#F3EFE8] break-words">
+                          {selected.unclearValue}
                         </div>
                       </div>
+                      <div className="text-[11px] text-[#757068] leading-snug break-words">
+                        {selected.unclearSource}
+                      </div>
+                    </div>
 
-                      <div className="min-w-0 rounded-[10px] border border-[#222831] bg-[#181D24]/70 p-3.5 flex flex-col justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#F87171]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#F87171]" aria-hidden="true" />
-                            <span>MISSING</span>
-                            <span className="font-normal text-[#6B7584]">{selected.missingCount}</span>
-                          </div>
-                          <div className="mt-2 text-sm font-medium text-[#F2F4F7] break-words">
-                            {selected.missingValue}
-                          </div>
+                    <div className="min-w-0 rounded-[10px] border border-[#2B2B2B] border-l-2 border-l-[#FF6A1A] bg-[#1C1C1C]/70 p-3.5 flex flex-col justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-[#A39E96]">
+                          <span>Not mentioned</span>
+                          <span className="font-normal text-[#757068]">{selected.missingCount}</span>
                         </div>
-                        <div className="text-[11px] text-[#6B7584] leading-snug break-words">
-                          {selected.missingSource}
+                        <div className="mt-2 text-sm font-medium text-[#F3EFE8] break-words">
+                          {selected.missingValue}
                         </div>
+                      </div>
+                      <div className="text-[11px] text-[#757068] leading-snug break-words">
+                        {selected.missingSource}
                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Questions to Clarify */}
-                <div className="rounded-[10px] border border-[#222831] bg-[#181D24]/60 p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div className="rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C]/60 p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div className="min-w-0 flex-1 space-y-2">
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-[#F2F4F7]">
-                      <HelpCircle className="h-3.5 w-3.5 text-[#6EC4B4] shrink-0" />
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-[#F3EFE8]">
+                      <HelpCircle className="h-3.5 w-3.5 text-[#FF6A1A] shrink-0" />
                       <span>Questions to clarify</span>
                     </div>
-                    <ul className="space-y-1.5 text-xs text-[#9AA4B2]">
-                      {selected.questions.map((q) => (
-                        <li key={q} className="flex items-start gap-2">
-                          <ArrowRight className="h-3 w-3 text-[#6B7584] shrink-0 mt-1" />
+                    <ol className="space-y-1.5 text-xs text-[#A39E96]">
+                      {selected.questions.map((q, idx) => (
+                        <li key={q} className="flex items-start gap-2.5">
+                          <span className="shrink-0 font-semibold text-[#FF6A1A]">{idx + 1}.</span>
                           <span className="min-w-0 break-words">{q}</span>
                         </li>
                       ))}
-                    </ul>
+                    </ol>
                   </div>
 
                   <Button
@@ -481,45 +479,45 @@ export default function LandingPage() {
             aria-label="How ClearScope works"
             className="mt-16 w-full grid grid-cols-1 md:grid-cols-3 gap-6"
           >
-            <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-6 space-y-2.5">
-              <div className="text-xs font-semibold text-[#6EC4B4]">Step 1</div>
-              <h3 className="text-base font-semibold text-[#F2F4F7]">Paste any client message</h3>
-              <p className="text-sm text-[#9AA4B2] leading-relaxed">
+            <div className="rounded-[12px] border border-[#2B2B2B] bg-[#131313] p-6 space-y-2.5">
+              <div className="text-xs font-semibold text-[#FF6A1A]">Step 1</div>
+              <h3 className="text-base font-semibold text-[#F3EFE8]">Paste any client message</h3>
+              <p className="text-sm text-[#A39E96] leading-relaxed">
                 Drop in an email, chat message, or rough note. ClearScope extracts only what was actually written.
               </p>
               <Link
                 to="/intake"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6EC4B4] hover:underline pt-1"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FF6A1A] hover:underline pt-1"
               >
                 <span>Analyse a request</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-6 space-y-2.5">
-              <div className="text-xs font-semibold text-[#6EC4B4]">Step 2</div>
-              <h3 className="text-base font-semibold text-[#F2F4F7]">Check the 5 baseline areas</h3>
-              <p className="text-sm text-[#9AA4B2] leading-relaxed">
+            <div className="rounded-[12px] border border-[#2B2B2B] bg-[#131313] p-6 space-y-2.5">
+              <div className="text-xs font-semibold text-[#FF6A1A]">Step 2</div>
+              <h3 className="text-base font-semibold text-[#F3EFE8]">Check the 5 baseline areas</h3>
+              <p className="text-sm text-[#A39E96] leading-relaxed">
                 Every request is checked against scope, timeline, content ownership, definition of done, and budget.
               </p>
               <Link
                 to="/gap-radar"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6EC4B4] hover:underline pt-1"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FF6A1A] hover:underline pt-1"
               >
                 <span>Check baseline coverage</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
-            <div className="rounded-[12px] border border-[#222831] bg-[#12161B] p-6 space-y-2.5">
-              <div className="text-xs font-semibold text-[#6EC4B4]">Step 3</div>
-              <h3 className="text-base font-semibold text-[#F2F4F7]">Edit and copy your brief</h3>
-              <p className="text-sm text-[#9AA4B2] leading-relaxed">
-                Refine the follow-up questions and edit brief fields directly, then copy or download a clean draft.
+            <div className="rounded-[12px] border border-[#2B2B2B] bg-[#131313] p-6 space-y-2.5">
+              <div className="text-xs font-semibold text-[#FF6A1A]">Step 3</div>
+              <h3 className="text-base font-semibold text-[#F3EFE8]">Edit and copy your brief</h3>
+              <p className="text-sm text-[#A39E96] leading-relaxed">
+                Refine the tailored follow-up questions and edit brief fields directly, then copy or download a clean draft.
               </p>
               <Link
                 to="/deliverables"
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6EC4B4] hover:underline pt-1"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FF6A1A] hover:underline pt-1"
               >
                 <span>Open project brief</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -529,14 +527,14 @@ export default function LandingPage() {
         </div>
       </main>
 
-      <footer className="border-t border-[#222831] px-4 sm:px-6 py-5">
-        <div className="mx-auto max-w-6xl flex flex-wrap items-center justify-between gap-3 text-xs text-[#6B7584]">
+      <footer className="border-t border-[#2B2B2B] px-4 sm:px-6 py-5">
+        <div className="mx-auto max-w-6xl flex flex-wrap items-center justify-between gap-3 text-xs text-[#757068]">
           <span>ClearScope — Every requirement traced to the words that started it.</span>
           <div className="flex items-center gap-4">
-            <Link to="/intake" className="hover:text-[#F2F4F7]">
+            <Link to="/intake" className="hover:text-[#F3EFE8]">
               Analyse a request
             </Link>
-            <Link to="/dashboard" className="hover:text-[#F2F4F7]">
+            <Link to="/dashboard" className="hover:text-[#F3EFE8]">
               Workspace
             </Link>
           </div>
@@ -550,22 +548,22 @@ export default function LandingPage() {
         subtitle="Never present an assumption as fact"
       >
         <div className="p-5 space-y-3 text-sm">
-          <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4">
-            <div className="font-semibold text-[#F2F4F7]">1. Verbatim quote tracing</div>
-            <p className="mt-1 text-xs text-[#9AA4B2] leading-relaxed">
+          <div className="rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] p-4">
+            <div className="font-semibold text-[#F3EFE8]">1. Verbatim quote tracing</div>
+            <p className="mt-1 text-xs text-[#A39E96] leading-relaxed">
               Confirmed items link directly to exact character offsets in the client message. Vague phrases like “modern” or “quickly” are flagged instead of guessed.
             </p>
           </div>
-          <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4">
-            <div className="font-semibold text-[#F2F4F7]">2. Fixed 5-area baseline</div>
-            <p className="mt-1 text-xs text-[#9AA4B2] leading-relaxed">
+          <div className="rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] p-4">
+            <div className="font-semibold text-[#F3EFE8]">2. Fixed 5-area baseline</div>
+            <p className="mt-1 text-xs text-[#A39E96] leading-relaxed">
               Every message is checked for deliverable scope, timeline, content ownership, definition of done, and budget.
             </p>
           </div>
-          <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4">
-            <div className="font-semibold text-[#F2F4F7]">3. Editable brief &amp; questions</div>
-            <p className="mt-1 text-xs text-[#9AA4B2] leading-relaxed">
-              Customize follow-up questions, copy them in one click, and edit brief fields directly before exporting.
+          <div className="rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] p-4">
+            <div className="font-semibold text-[#F3EFE8]">3. Tailored questions &amp; editable brief</div>
+            <p className="mt-1 text-xs text-[#A39E96] leading-relaxed">
+              Customize follow-up questions tailored to the request, copy them in one click, and edit brief fields directly before exporting.
             </p>
           </div>
           <div className="pt-2 flex justify-end gap-2">

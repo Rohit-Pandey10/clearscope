@@ -98,7 +98,7 @@ export default function AppLayout() {
   };
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-[#0B0E11] font-sans text-[#F2F4F7]">
+    <div className="flex h-dvh w-full overflow-hidden bg-[#0A0A0A] font-sans text-[#F3EFE8]">
       <Sidebar mobileOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
       <div className="flex flex-1 flex-col overflow-hidden min-w-0">
         <TopBar onOpenMobileNav={() => setMobileNavOpen(true)} />
@@ -117,21 +117,21 @@ export default function AppLayout() {
         title="Quick Search"
         subtitle="Jump to any page, question, or baseline area"
       >
-        <div className="border-b border-[#222831] px-4 py-3">
-          <div className="flex items-center gap-2 rounded-[8px] border border-[#222831] bg-[#181D24] px-3 py-2 focus-within:border-[#6EC4B4]">
-            <Search className="h-4 w-4 text-[#6B7584]" />
+        <div className="border-b border-[#2B2B2B] px-4 py-3">
+          <div className="flex items-center gap-2 rounded-[8px] border border-[#2B2B2B] bg-[#1C1C1C] px-3 py-2 focus-within:border-[#FF6A1A]">
+            <Search className="h-4 w-4 text-[#757068]" />
             <input
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search pages, questions, baseline areas..."
-              className="w-full bg-transparent text-sm text-[#F2F4F7] placeholder:text-[#6B7584] focus:outline-none"
+              className="w-full bg-transparent text-sm text-[#F3EFE8] placeholder:text-[#757068] focus:outline-none"
             />
           </div>
         </div>
-        <div className="max-h-80 overflow-y-auto divide-y divide-[#222831]">
+        <div className="max-h-80 overflow-y-auto divide-y divide-[#2B2B2B]">
           {searchEntries.length === 0 ? (
-            <div className="px-5 py-8 text-center text-sm text-[#9AA4B2]">No matching items found.</div>
+            <div className="px-5 py-8 text-center text-sm text-[#A39E96]">No matching items found.</div>
           ) : (
             searchEntries.map((item) => (
               <button
@@ -142,10 +142,10 @@ export default function AppLayout() {
                   setCommandOpen(false);
                   setQuery('');
                 }}
-                className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm transition-colors hover:bg-[#181D24]"
+                className="flex w-full items-center justify-between gap-3 px-5 py-3 text-left text-sm transition-colors hover:bg-[#1C1C1C]"
               >
-                <span className="min-w-0 truncate text-[#F2F4F7]">{item.title}</span>
-                <span className="shrink-0 text-xs text-[#6B7584]">{item.kind}</span>
+                <span className="min-w-0 truncate text-[#F3EFE8]">{item.title}</span>
+                <span className="shrink-0 text-xs text-[#757068]">{item.kind}</span>
               </button>
             ))
           )}
@@ -161,8 +161,8 @@ export default function AppLayout() {
         maxWidth="max-w-2xl"
       >
         <div className="p-5 space-y-4">
-          <div className="rounded-[10px] border border-[#222831] bg-[#181D24] p-4 max-h-64 overflow-y-auto">
-            <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[#9AA4B2] font-sans">
+          <div className="rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] p-4 max-h-64 overflow-y-auto">
+            <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[#A39E96] font-sans">
               {markdownSpec}
             </pre>
           </div>
@@ -173,7 +173,7 @@ export default function AppLayout() {
                 Download Brief
               </Button>
               <Button variant="secondary" size="sm" onClick={copyMarkdown}>
-                {copied ? <Check className="h-3.5 w-3.5 text-[#34D399]" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? <Check className="h-3.5 w-3.5 text-[#FF6A1A]" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? 'Copied' : 'Copy Brief'}
               </Button>
               {serverHealth.drafts && (
@@ -203,7 +203,7 @@ export default function AppLayout() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 max-w-[calc(100vw-2.5rem)] rounded-[10px] border border-[#2A313C] bg-[#181D24] px-4 py-2.5 text-xs font-medium text-[#F2F4F7] shadow-lg break-words"
+          className="fixed bottom-5 right-5 z-50 max-w-[calc(100vw-2.5rem)] rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] px-4 py-2.5 text-xs font-medium text-[#F3EFE8] shadow-lg break-words"
         >
           {toast}
         </div>

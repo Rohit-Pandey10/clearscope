@@ -5,21 +5,22 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#0B0E11',
-        surface: '#12161B',
-        elevated: '#181D24',
-        subtle: '#222831',
-        strong: '#303844',
+        ground: '#0A0A0A',
+        panel: '#131313',
+        raised: '#1C1C1C',
+        rule: '#2B2B2B',
+        'rule-strong': '#3D3D3D',
+        ink: '#F3EFE8',
+        soft: '#A39E96',
+        muted: '#757068',
         accent: {
-          DEFAULT: '#6EC4B4',
-          hover: '#5DB5A4',
+          DEFAULT: '#FF6A1A',
+          hover: '#FF8240',
         },
-        confirmed: '#34D399',
-        unclear: '#F59E0B',
-        missing: '#F87171',
       },
       fontFamily: {
-        sans: ['"Plus Jakarta Sans"', '"Inter"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+        serif: ['Charter', '"Iowan Old Style"', '"Palatino Linotype"', 'Georgia', 'serif'],
+        sans: ['ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
         mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
       },
       borderRadius: {
