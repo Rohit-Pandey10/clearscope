@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyze } from '../src/analyze.js';
 import { makeVerifier } from '../src/lib/verifier.js';
-import { validateExtraction, userPrompt, neutralize } from '../src/extractors/prompt.js';
+import { validateExtraction, validateQuestions, userPrompt, neutralize } from '../src/extractors/prompt.js';
 import { parseJson } from '../src/extractors/llm.js';
 import { fallbackExtract } from '../src/extractors/fallback.js';
 import { sanitizeInput } from '../src/lib/sanitize.js';
@@ -111,4 +111,23 @@ test('Hinglish and emoji messages work end to end', async () => {
 test('short numeric quotes like "8k" are allowed, single letters are not', () => {
   const v = makeVerifier('Pay 8k for it');
   assert.ok(v('8k').ok); assert.equal(v('a').ok, false);
+});
+
+test('malformed model questions are clamped and invalid targets dropped', () => {
+  const out = validateQuestions({
+    questions: [
+      null,
+      { targetType: 'missing', key: '../etc', text: 'Invalid baseline key should drop' },
+      { targetType: 'unclear', quote: '', text: 'Empty quote should drop' },
+      { targetType: 'missing', key: 'budget', text: 'ok' }, // too short (< 8 chars)
+      { targetType: 'missing', key: 'budget', text: `What\u0000 budget\nrange fits ${'x'.repeat(400)}` },
+      { targetType: 'unclear', quote: 'modern', text: 'Which 2 websites match the modern look you want?' },
+    ],
+  });
+  assert.equal(out.length, 2);
+  assert.equal(out[0].key, 'budget');
+  assert.ok(out[0].text.length <= 260);
+  assert.ok(!out[0].text.includes('\u0000'));
+  assert.equal(out[1].targetType, 'unclear');
+  assert.equal(out[1].quote, 'modern');
 });

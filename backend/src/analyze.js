@@ -1,7 +1,9 @@
 import { sanitizeInput } from './lib/sanitize.js';
 import { makeVerifier } from './lib/verifier.js';
 import { BASELINE, guardFor } from './lib/baseline.js';
-import { vagueTermIn, questionForVague } from './lib/lexicon.js';
+import { vagueTermIn } from './lib/lexicon.js';
+import { normalizeWithMap } from './lib/normalize.js';
+import { buildQuestionContext, questionForMissing, questionForUnclear } from './lib/questions.js';
 
 const VERSION = 1;
 
@@ -47,17 +49,28 @@ export async function analyze(rawText, { extract }) {
     return { key: b.key, label: b.label, status, itemIds: [...conf, ...unc].map((i) => i.id) };
   });
 
-  // 4) Questions: each one is linked to an unclear quote or a missing baseline field. Built by code, so no orphan questions.
+  // 4) Questions: each one is linked to a verified unclear quote or missing baseline field.
+  // Prefer validated LLM-tailored questions for the exact prompt, falling back to context-aware builders.
+  const norm = (s) => normalizeWithMap(s).text.trim();
+  const llmQuestions = Array.isArray(ex.questions) ? ex.questions : [];
+  const ctx = buildQuestionContext(source, items);
   const draft = [];
+
   for (const b of baseline) {
     if (b.status === 'missing') {
       const def = BASELINE.find((x) => x.key === b.key);
-      draft.push({ text: def.question, priority: def.priority, linkedTo: { type: 'missing', key: b.key } });
+      const llmMatch = llmQuestions.find((q) => q.targetType === 'missing' && q.key === b.key);
+      const text = llmMatch?.text || questionForMissing(b.key, ctx);
+      draft.push({ text, priority: def.priority, linkedTo: { type: 'missing', key: b.key } });
     }
   }
   for (const it of items.filter((i) => i.status === 'unclear')) {
     const def = BASELINE.find((x) => x.key === it.baseline);
-    const text = it.vague ? questionForVague(it.vague.term, it.vague.kind) : `Can you clarify "${it.quote}"?`;
+    const itNorm = norm(it.quote);
+    const llmMatch = llmQuestions.find(
+      (q) => q.targetType === 'unclear' && q.quote && norm(q.quote) === itNorm
+    );
+    const text = llmMatch?.text || questionForUnclear(it, ctx);
     draft.push({ text, priority: def ? def.priority - 0.5 : 4.5, linkedTo: { type: 'unclear', itemId: it.id } });
   }
   const textsSeen = new Set();

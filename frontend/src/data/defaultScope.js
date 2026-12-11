@@ -54,31 +54,31 @@ export const INITIAL_ANALYSIS_RESULT = {
   questions: [
     {
       id: 'q1',
-      text: 'What exact date does this need to be live by, and what is driving that date?',
+      text: 'You mentioned “quickly” — what exact target date does the website need to be live by, and what is driving that date?',
       priority: 1,
       linkedTo: { type: 'unclear', itemId: 'i3' },
     },
     {
       id: 'q2',
-      text: 'Who will write the copy and supply images, logo and other assets?',
+      text: 'For the website, who will write the copy and provide images, logo, and branding assets?',
       priority: 2,
       linkedTo: { type: 'missing', key: 'content' },
     },
     {
       id: 'q3',
-      text: 'How will we both know the work is finished and accepted (for example, number of revision rounds and who signs off)?',
+      text: 'How will we both confirm the website is finished and accepted (for example, number of revision rounds and who signs off)?',
       priority: 3,
       linkedTo: { type: 'missing', key: 'acceptance' },
     },
     {
       id: 'q4',
-      text: 'Could you share 2–3 websites or designs you like, and what you like about each?',
+      text: 'To make “modern” concrete for the website, could you share 2–3 websites or designs you like and what works well in each?',
       priority: 4,
       linkedTo: { type: 'unclear', itemId: 'i1' },
     },
     {
       id: 'q5',
-      text: 'What budget range and constraints (tech stack, hosting, integrations) should I plan around?',
+      text: 'What budget range and technical constraints (platform, hosting, or integrations) should I plan around for the website?',
       priority: 5,
       linkedTo: { type: 'missing', key: 'budget' },
     },

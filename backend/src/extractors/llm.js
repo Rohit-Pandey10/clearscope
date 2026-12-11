@@ -1,4 +1,4 @@
-import { SYSTEM_PROMPT, userPrompt, validateExtraction } from './prompt.js';
+import { SYSTEM_PROMPT, userPrompt, validateExtractionPayload } from './prompt.js';
 
 export async function postJson(url, headers, body, timeoutMs) {
   const ctrl = new AbortController();
@@ -24,7 +24,7 @@ export async function groqExtract(text, { apiKey, model, timeoutMs }) {
     model, temperature: 0, response_format: { type: 'json_object' },
     messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: userPrompt(text) }],
   }, timeoutMs);
-  return validateExtraction(parseJson(data.choices?.[0]?.message?.content));
+  return validateExtractionPayload(parseJson(data.choices?.[0]?.message?.content));
 }
 
 export async function geminiExtract(text, { apiKey, model, timeoutMs }) {
@@ -33,5 +33,5 @@ export async function geminiExtract(text, { apiKey, model, timeoutMs }) {
     contents: [{ role: 'user', parts: [{ text: userPrompt(text) }] }],
     generationConfig: { temperature: 0, responseMimeType: 'application/json' },
   }, timeoutMs);
-  return validateExtraction(parseJson((data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('')));
+  return validateExtractionPayload(parseJson((data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('')));
 }

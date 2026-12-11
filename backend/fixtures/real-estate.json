@@ -124,7 +124,7 @@
   "questions": [
     {
       "id": "q1",
-      "text": "What exact date does this need to be live by, and what is driving that date?",
+      "text": "You mentioned “quick turnaround” — what exact target date does the real estate landing page need to be live by, and what is driving that date?",
       "priority": 1,
       "linkedTo": {
         "type": "unclear",
@@ -133,7 +133,7 @@
     },
     {
       "id": "q2",
-      "text": "How will we both know the work is finished and accepted (for example, number of revision rounds and who signs off)?",
+      "text": "How will we both confirm the real estate landing page (with google reviews and call-to-action) is finished and accepted (for example, number of revision rounds and who signs off)?",
       "priority": 2,
       "linkedTo": {
         "type": "missing",
@@ -142,7 +142,7 @@
     },
     {
       "id": "q3",
-      "text": "When you say \"professional\", what would that look like to you? Any example or something we can measure?",
+      "text": "To make “professional” concrete for the real estate landing page, could you share 2–3 landing pages or designs you like and what works well in each?",
       "priority": 3,
       "linkedTo": {
         "type": "unclear",
@@ -151,7 +151,7 @@
     },
     {
       "id": "q4",
-      "text": "What budget range and constraints (tech stack, hosting, integrations) should I plan around?",
+      "text": "What budget range and technical constraints (platform, hosting, or integrations) should I plan around for the real estate landing page?",
       "priority": 4,
       "linkedTo": {
         "type": "missing",

@@ -87,3 +87,42 @@ test('model failure falls back to rules and says so', async () => {
     assert.ok(r.items.length > 0);
   } finally { globalThis.fetch = origFetch; }
 });
+
+test('uses verified LLM-tailored questions and rejects unverified targets', async () => {
+  const custom = async () => ({
+    mode: 'llm',
+    provider: 'groq',
+    model: 'x',
+    warnings: [],
+    items: [
+      { label: 'Deliverable', category: 'deliverable', baseline: 'scope', status: 'confirmed', quote: 'mobile app' },
+      { label: 'Style', category: 'style', baseline: 'none', status: 'unclear', quote: 'sleek' },
+    ],
+    questions: [
+      { targetType: 'unclear', key: null, quote: 'SLEEK', text: 'For your gym mobile app, which 2 fitness apps match the "sleek" UI you want?' },
+      { targetType: 'missing', key: 'budget', quote: null, text: 'What budget range are you targeting for the iOS/Android gym app and App Store launch?' },
+      { targetType: 'missing', key: 'scope', quote: null, text: 'Should be ignored because scope is already covered.' },
+      { targetType: 'unclear', key: null, quote: 'nonexistent phrase', text: 'Should be ignored because quote is not in unclear items.' },
+    ],
+  });
+  const r = await run('Build a sleek mobile app for my gym.', custom);
+  const texts = r.questions.map((q) => q.text);
+  assert.ok(texts.includes('For your gym mobile app, which 2 fitness apps match the "sleek" UI you want?'));
+  assert.ok(texts.includes('What budget range are you targeting for the iOS/Android gym app and App Store launch?'));
+  assert.ok(!texts.some((t) => t.includes('Should be ignored')));
+  // Uncovered slots without LLM questions still get contextual fallback questions
+  assert.ok(texts.some((t) => /gym mobile app/i.test(t)));
+});
+
+test('contextual fallback questions adapt to product type and domain', async () => {
+  const appRes = await run('Need a clean mobile app for my gym with member login and booking.');
+  const appText = appRes.questions.map((q) => q.text).join(' ');
+  assert.match(appText, /gym mobile app/i);
+  assert.match(appText, /mobile apps/i);
+  assert.doesNotMatch(appText, /2–3 websites/i);
+
+  const cafeRes = await run('Bhai ek simple sa website chahiye cafe ke liye, menu aur contact form ke saath.');
+  const cafeText = cafeRes.questions.map((q) => q.text).join(' ');
+  assert.match(cafeText, /cafe website/i);
+  assert.match(cafeText, /menu items/i);
+});

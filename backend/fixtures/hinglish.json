@@ -31,6 +31,18 @@
     },
     {
       "id": "i3",
+      "label": "Feature: menu",
+      "category": "feature",
+      "baseline": "scope",
+      "status": "confirmed",
+      "quote": "menu",
+      "start": 54,
+      "end": 58,
+      "reason": null,
+      "vague": null
+    },
+    {
+      "id": "i4",
       "label": "Feature: contact form",
       "category": "feature",
       "baseline": "scope",
@@ -42,7 +54,7 @@
       "vague": null
     },
     {
-      "id": "i4",
+      "id": "i5",
       "label": "Budget: Budget Rs 15000",
       "category": "constraint",
       "baseline": "budget",
@@ -54,7 +66,7 @@
       "vague": null
     },
     {
-      "id": "i5",
+      "id": "i6",
       "label": "Vague wording: jaldi",
       "category": "date",
       "baseline": "timeline",
@@ -76,7 +88,8 @@
       "status": "covered",
       "itemIds": [
         "i2",
-        "i3"
+        "i3",
+        "i4"
       ]
     },
     {
@@ -84,7 +97,7 @@
       "label": "Timeline / deadline",
       "status": "unclear",
       "itemIds": [
-        "i5"
+        "i6"
       ]
     },
     {
@@ -104,23 +117,23 @@
       "label": "Budget & constraints",
       "status": "covered",
       "itemIds": [
-        "i4"
+        "i5"
       ]
     }
   ],
   "questions": [
     {
       "id": "q1",
-      "text": "What exact date does this need to be live by, and what is driving that date?",
+      "text": "You mentioned “jaldi” — what exact target date does the cafe website need to be live by, and what is driving that date?",
       "priority": 1,
       "linkedTo": {
         "type": "unclear",
-        "itemId": "i5"
+        "itemId": "i6"
       }
     },
     {
       "id": "q2",
-      "text": "Who will write the copy and supply images, logo and other assets?",
+      "text": "For the cafe website (with menu and contact form), who will provide the menu items, pricing, photos, and logo?",
       "priority": 2,
       "linkedTo": {
         "type": "missing",
@@ -129,7 +142,7 @@
     },
     {
       "id": "q3",
-      "text": "How will we both know the work is finished and accepted (for example, number of revision rounds and who signs off)?",
+      "text": "How will we both confirm the cafe website (with menu and contact form) is finished and accepted (for example, number of revision rounds and who signs off)?",
       "priority": 3,
       "linkedTo": {
         "type": "missing",
@@ -138,7 +151,7 @@
     },
     {
       "id": "q4",
-      "text": "When you say \"simple sa\", what would that look like to you? Any example or something we can measure?",
+      "text": "When you say “simple sa” for the cafe website, what layout complexity, key sections, or visual style do you have in mind?",
       "priority": 4,
       "linkedTo": {
         "type": "unclear",
@@ -152,10 +165,11 @@
         "key": "scope",
         "label": "Deliverable scope (pages / features)",
         "status": "covered",
-        "value": "website; contact form",
+        "value": "website; menu; contact form",
         "itemIds": [
           "i2",
-          "i3"
+          "i3",
+          "i4"
         ]
       },
       {
@@ -185,7 +199,7 @@
         "status": "covered",
         "value": "Budget Rs 15000",
         "itemIds": [
-          "i4"
+          "i5"
         ]
       }
     ],
@@ -200,9 +214,15 @@
     },
     {
       "id": "c-i3",
-      "text": "Feature: contact form",
+      "text": "Feature: menu",
       "kind": "deliverable",
       "itemId": "i3"
+    },
+    {
+      "id": "c-i4",
+      "text": "Feature: contact form",
+      "kind": "deliverable",
+      "itemId": "i4"
     },
     {
       "id": "c-timeline",

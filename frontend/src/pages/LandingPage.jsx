@@ -43,8 +43,8 @@ const SAMPLE_PREVIEWS = [
     missingValue: 'Content & assets, Definition of done, Budget & constraints',
     missingSource: 'Not mentioned in message',
     questions: [
-      'What exact date does this need to be live by, and what is driving that date?',
-      'Who will write the copy and supply images, logo and other assets?',
+      'You mentioned “quickly” — what exact target date does the website need to be live by, and what is driving that date?',
+      'For the website, who will write the copy and provide images, logo, and branding assets?',
     ],
   },
   {
@@ -80,8 +80,8 @@ const SAMPLE_PREVIEWS = [
     missingValue: 'Definition of done, Budget & constraints',
     missingSource: 'Not mentioned in message',
     questions: [
-      'What exact date does this need to be live by, and what is driving that date?',
-      'How will we both know the work is finished and accepted (revision rounds and sign-off)?',
+      'You mentioned “quick turnaround” — what exact target date does the real estate landing page need to be live by, and what is driving that date?',
+      'How will we both confirm the real estate landing page (with google reviews and call-to-action) is finished and accepted (for example, number of revision rounds and who signs off)?',
     ],
   },
   {
@@ -117,8 +117,8 @@ const SAMPLE_PREVIEWS = [
     missingValue: 'Content & assets, Definition of done',
     missingSource: 'Not mentioned in message',
     questions: [
-      'What exact date does this need to be live by?',
-      'Who will supply the cafe menu text, photos, and logo?',
+      'You mentioned “jaldi” — what exact target date does the cafe website need to be live by, and what is driving that date?',
+      'For the cafe website (with menu and contact form), who will provide the menu items, pricing, photos, and logo?',
     ],
   },
   {
