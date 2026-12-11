@@ -65,12 +65,14 @@ export const TravelingTile = forwardRef(function TravelingTile(
         style={{ willChange: 'transform' }}
         className={`prompt-tile-glass border ${
           activeStep >= 4 ? 'border-primary/40' : 'border-outline'
-        } rounded-tile p-6 text-left transition-colors duration-150`}
+        } rounded-tile px-6 pt-5 ${
+          isHeroEditable ? 'pb-6' : 'pb-3'
+        } text-left transition-colors duration-150`}
       >
         <header className="flex items-center justify-between gap-gutter-sm mb-3">
           <span
             className={`font-fragment text-mono-xs uppercase tracking-wider ${
-              activeStep >= 5 ? 'text-primary' : 'text-on-surface-variant'
+              activeStep >= 4 ? 'text-primary' : 'text-on-surface-variant'
             }`}
           >
             {headerTitle}
@@ -210,9 +212,9 @@ export const TravelingTile = forwardRef(function TravelingTile(
           </div>
         </div>
 
-        {/* In-tile bottom-right Next slide / Back to top button (visible on every slide) */}
-        {(onNextSlide || onBackToTop) && (
-          <div className="mt-3 pt-2.5 border-t border-outline-variant/40 flex items-center justify-end">
+        {/* In-tile bottom-right Next slide / Back to top button (hidden on Hero, visible from Trace to end) */}
+        {!isHeroEditable && (onNextSlide || onBackToTop) && (
+          <div className="mt-14 -mr-3 flex items-center justify-end">
             <button
               ref={nextBtnRef}
               id={isStaticFallback ? undefined : 'next-slide-btn'}

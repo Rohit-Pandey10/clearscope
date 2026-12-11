@@ -77,7 +77,9 @@ export function DesktopLandingStage({
   const [isHeroEditable, setIsHeroEditable] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [tracePaths, setTracePaths] = useState([]);
+  const [traceMasks, setTraceMasks] = useState([]);
   const [questionsPaths, setQuestionsPaths] = useState([]);
+  const [questionsMasks, setQuestionsMasks] = useState([]);
   const [autoScrolling, setAutoScrolling] = useState(false);
   const [autoStageLabel, setAutoStageLabel] = useState('');
   const [isAtFinalSlide, setIsAtFinalSlide] = useState(false);
@@ -92,6 +94,9 @@ export function DesktopLandingStage({
   const isBubbleAnimatingRef = useRef(false);
   const nextBtnRef = useRef(null);
   const bubbleRef = useRef(null);
+  const bubbleSphereRef = useRef(null);
+  const bubbleInnerRef = useRef(null);
+  const bubbleShadowRef = useRef(null);
   const nextAnimTlRef = useRef(null);
 
   targetPctRef.current = analysis.clarityPct;
@@ -297,7 +302,12 @@ export function DesktopLandingStage({
   const scrollToStepTime = useCallback(
     (targetTime, focusHero = false) => {
       stopAutoScroll();
-      programmaticLockUntilRef.current = Date.now() + 1400;
+      nextAnimTlRef.current?.kill();
+      nextAnimTlRef.current = null;
+      isBubbleAnimatingRef.current = false;
+      setIsBubbleAnimating(false);
+      setNextBtnHidden(false);
+      programmaticLockUntilRef.current = Date.now() + Math.round(AUTO_SCROLL_DURATION * 1000) + 400;
       if (focusHero) {
         pendingFocusRef.current = true;
         onResetHeroCopy?.();
@@ -316,7 +326,16 @@ export function DesktopLandingStage({
       }
       const targetY =
         st.start + (targetTime / TOTAL_TIMELINE_UNITS) * (st.end - st.start);
-      window.scrollTo({ top: targetY, behavior: 'smooth' });
+      const scrollProxy = { y: window.scrollY };
+      gsap.to(scrollProxy, {
+        y: targetY,
+        duration: AUTO_SCROLL_DURATION * 0.65,
+        ease: AUTO_SCROLL_EASE,
+        onUpdate: () => window.scrollTo(0, scrollProxy.y),
+        onComplete: () => {
+          if (focusHero) setTimeout(() => textareaRef.current?.focus(), 40);
+        },
+      });
     },
     [reducedMotion, onResetHeroCopy, stopAutoScroll]
   );
@@ -398,7 +417,10 @@ export function DesktopLandingStage({
     }
 
     const st = masterTlRef.current?.scrollTrigger;
-    if (!st || !btn || !bubble) {
+    const sphere = bubbleSphereRef.current;
+    const inner = bubbleInnerRef.current;
+    const shadow = bubbleShadowRef.current;
+    if (!st || !btn || !bubble || !sphere || !inner) {
       scrollToStepTime(nextTime, false);
       return;
     }
@@ -414,7 +436,7 @@ export function DesktopLandingStage({
     const scrollProxy = { y: window.scrollY };
 
     const startRect = btn.getBoundingClientRect();
-    const bubbleRadius = 28; // 56x56 bubble
+    const bubbleRadius = 28; // 56x56 sphere
     const startX = startRect.left + startRect.width / 2 - bubbleRadius;
     const startY = startRect.top + startRect.height / 2 - bubbleRadius;
 
@@ -435,6 +457,8 @@ export function DesktopLandingStage({
       scaleY: 1,
       opacity: 1,
     });
+    gsap.set([sphere, inner], { rotationX: 0, rotationY: 0, scaleX: 1, scaleY: 1 });
+    if (shadow) gsap.set(shadow, { scale: 0.75, y: 0, opacity: 0.55 });
 
     const tlBtn = gsap.timeline({
       onComplete: () => {
@@ -446,31 +470,19 @@ export function DesktopLandingStage({
     });
     nextAnimTlRef.current = tlBtn;
 
-    // 1. Detach & pop out like a bubble with slight overshoot (~1.15)
-    tlBtn.to(
-      bubble,
-      {
-        scale: 1.15,
-        duration: 0.2,
-        ease: 'back.out(2.2)',
-      },
-      0
-    );
+    // 1. Pop out like a 3D glossy bubble with slight overshoot (~1.15)
+    tlBtn.to(bubble, { scale: 1.15, duration: 0.2, ease: 'back.out(2.2)' }, 0);
+    tlBtn.to(sphere, { rotationY: 14, rotationX: -10, duration: 0.22, ease: 'power2.out' }, 0);
+    tlBtn.to(inner, { rotationY: -14, rotationX: 10, duration: 0.22, ease: 'power2.out' }, 0);
+    if (shadow) tlBtn.to(shadow, { scale: 1.15, opacity: 0.75, duration: 0.22 }, 0);
 
-    // 2. Float to right edge, vertically centered
-    tlBtn.to(
-      bubble,
-      {
-        x: sideX,
-        y: sideY,
-        scale: 1,
-        duration: 0.4,
-        ease: 'power3.out',
-      },
-      0.14
-    );
+    // 2. Float to right edge, vertically centered with squash-and-stretch + 3D travel tilt
+    tlBtn.to(bubble, { x: sideX, y: sideY, scale: 1, scaleX: 1.07, scaleY: 0.94, duration: 0.4, ease: 'power3.out' }, 0.14);
+    tlBtn.to(sphere, { rotationY: 15, rotationX: -8, duration: 0.4, ease: 'power2.out' }, 0.14);
+    tlBtn.to(inner, { rotationY: -15, rotationX: 8, duration: 0.4, ease: 'power2.out' }, 0.14);
+    if (shadow) tlBtn.to(shadow, { scale: 0.9, y: 8, opacity: 0.5, duration: 0.4 }, 0.14);
 
-    // 2b. Gentle idle bob while next slide scrolls in with exact AUTO_SCROLL_DURATION & ease
+    // 2b. Gentle idle bob + 3D wobble + flat counter-rotated icon while next slide scrolls in
     const scrollStart = 0.2;
     const arrivalTime = scrollStart + scrollDur;
     const bobDuration = Math.max(0.35, (scrollDur - 0.36) / 4);
@@ -490,6 +502,8 @@ export function DesktopLandingStage({
       bubble,
       {
         y: sideY - 12,
+        scaleX: 0.96,
+        scaleY: 1.05,
         duration: bobDuration,
         ease: 'sine.inOut',
         yoyo: true,
@@ -497,8 +511,46 @@ export function DesktopLandingStage({
       },
       0.56
     );
+    tlBtn.to(
+      sphere,
+      {
+        rotationY: -12,
+        rotationX: 11,
+        duration: bobDuration * 1.15,
+        ease: 'sine.inOut',
+        yoyo: true,
+        repeat: 2,
+      },
+      0.56
+    );
+    tlBtn.to(
+      inner,
+      {
+        rotationY: 12,
+        rotationX: -11,
+        duration: bobDuration * 1.15,
+        ease: 'sine.inOut',
+        yoyo: true,
+        repeat: 2,
+      },
+      0.56
+    );
+    if (shadow) {
+      tlBtn.to(
+        shadow,
+        {
+          scale: 0.72,
+          opacity: 0.32,
+          duration: bobDuration,
+          ease: 'sine.inOut',
+          yoyo: true,
+          repeat: 3,
+        },
+        0.56
+      );
+    }
 
-    // 3. Fly back into the Next slide button inside the tile on the new slide, squash & settle
+    // 3. Fly back into the Next slide button inside the tile on the arrived slide
     tlBtn.to(
       bubble,
       {
@@ -511,23 +563,24 @@ export function DesktopLandingStage({
           return r ? r.top + r.height / 2 - bubbleRadius : sideY;
         },
         scale: 0.92,
+        scaleX: 1.06,
+        scaleY: 0.95,
         duration: 0.32,
         ease: 'power3.inOut',
       },
       arrivalTime
     );
+    tlBtn.to(sphere, { rotationY: -15, rotationX: 10, duration: 0.32, ease: 'power3.inOut' }, arrivalTime);
+    tlBtn.to(inner, { rotationY: 15, rotationX: -10, duration: 0.32, ease: 'power3.inOut' }, arrivalTime);
 
     // Quick squash & settle into the in-tile button
     tlBtn.to(
       bubble,
-      {
-        scaleX: 1.18,
-        scaleY: 0.84,
-        duration: 0.09,
-        ease: 'power2.out',
-      },
+      { scaleX: 1.2, scaleY: 0.82, duration: 0.09, ease: 'power2.out' },
       arrivalTime + 0.32
     );
+    tlBtn.to([sphere, inner], { rotationY: 0, rotationX: 0, duration: 0.12, ease: 'power2.out' }, arrivalTime + 0.32);
+    if (shadow) tlBtn.to(shadow, { scale: 1.15, opacity: 0, duration: 0.14 }, arrivalTime + 0.32);
     tlBtn.to(
       bubble,
       {
@@ -598,7 +651,12 @@ export function DesktopLandingStage({
     const stageRect = stageEl.getBoundingClientRect();
     const pinTop = 64;
     const baseWidth = TILE_BASE_WIDTH;
-    const tileHeight = tileEl.offsetHeight || 124;
+    const currentTransformScale = Number(gsap.getProperty(tileEl, 'scale')) || 1;
+    const measuredHeroH = tileEl.offsetHeight || 124;
+    // Reserve the Trace/Brief bottom-padding & button height before hero lifts off so docks don't jump
+    const hasDockedFooter = Boolean(tileEl.querySelector('[data-next-slide-trigger]'));
+    const heroHeight = hasDockedFooter ? Math.max(120, measuredHeroH - 82) : measuredHeroH;
+    const dockedHeight = hasDockedFooter ? measuredHeroH : measuredHeroH + 82;
 
     const next = {};
     const keys = ['hero', 'trace', 'questions', 'baseline', 'brief', 'final'];
@@ -607,7 +665,8 @@ export function DesktopLandingStage({
       if (!dockEl) continue;
       const r = dockEl.getBoundingClientRect();
       const scale = Math.max(0.45, Math.min(1.1, (r.width || baseWidth) / baseWidth));
-      dockEl.style.height = `${Math.round(tileHeight * scale)}px`;
+      const targetH = key === 'hero' ? heroHeight : dockedHeight;
+      dockEl.style.height = `${Math.round(targetH * scale)}px`;
       const updatedR = dockEl.getBoundingClientRect();
       next[key] = {
         x: updatedR.left,
@@ -615,12 +674,13 @@ export function DesktopLandingStage({
         scale,
       };
     }
+    void currentTransformScale;
     if (Object.keys(next).length) {
       dockMetricsRef.current = { ...dockMetricsRef.current, ...next };
     }
   }, [reducedMotion]);
 
-  // Compute SVG connector Bezier paths & absorb vectors from live word underlines inside tile
+  // Compute parallel vertical-drop + outside-tile squiggle paths & text-shield masks
   const measureConnectors = useCallback(() => {
     const tileEl = tileRef.current;
     const quoteEl = tileEl?.querySelector('[data-tile-quote-text]');
@@ -631,10 +691,12 @@ export function DesktopLandingStage({
     const currentScale =
       typeof currentTransform === 'number' && currentTransform > 0 ? currentTransform : 1;
 
-    // Collect unscaled word underline coordinates inside tileEl
+    // Unscaled quote bounds and word shields (covers text letters above underlines)
+    const qRect = quoteEl.getBoundingClientRect();
+    const unscaledQuoteBottom = (qRect.bottom - tileRect.top) / currentScale;
+
     const spanOffsets = {};
-    const spanEls = quoteEl.querySelectorAll('[data-span-id]');
-    spanEls.forEach((el) => {
+    quoteEl.querySelectorAll('[data-span-id]').forEach((el) => {
       const id = el.getAttribute('data-span-id');
       if (!id || spanOffsets[id]) return;
       const r = el.getBoundingClientRect();
@@ -647,28 +709,58 @@ export function DesktopLandingStage({
       };
     });
 
-    // Step 1 (Trace) paths + absorb vectors
-    const s1Canvas = traceCanvasRef.current;
-    const s1Dock = dockRefs.current.trace;
-    if (s1Canvas && s1Dock) {
-      const cRect = s1Canvas.getBoundingClientRect();
+    const wordShieldsRel = Array.from(quoteEl.querySelectorAll('.tile-word')).map((el) => {
+      const wr = el.getBoundingClientRect();
+      return {
+        x: (wr.left - tileRect.left) / currentScale - 1,
+        y: (wr.top - tileRect.top) / currentScale - 2,
+        w: wr.width / currentScale + 2,
+        h: Math.max(4, wr.height / currentScale - 1),
+      };
+    });
+
+    const activeBtn = nextBtnRef.current;
+    let btnBoxRel;
+    if (activeBtn) {
+      const br = activeBtn.getBoundingClientRect();
+      btnBoxRel = {
+        left: (br.left - tileRect.left) / currentScale,
+        top: (br.top - tileRect.top) / currentScale,
+        right: (br.right - tileRect.left) / currentScale,
+        bottom: (br.bottom - tileRect.top) / currentScale,
+      };
+    } else {
+      btnBoxRel = {
+        left: TILE_BASE_WIDTH - 118,
+        top: unscaledQuoteBottom + 56,
+        right: TILE_BASE_WIDTH - 10,
+        bottom: unscaledQuoteBottom + 86,
+      };
+    }
+
+    const buildRoutes = (canvasEl, dockEl, cards, prefix, isTargetVague, cardTransformTargets) => {
+      const cRect = canvasEl ? canvasEl.getBoundingClientRect() : { left: 0, top: 0 };
       const ox = reducedMotion ? cRect.left : 0;
       const oy = reducedMotion ? cRect.top : 0;
-      const dRect = s1Dock.getBoundingClientRect();
-      const dScale = (dRect.width || TILE_BASE_WIDTH * 0.6) / TILE_BASE_WIDTH;
-      const cards = Array.from(s1Canvas.querySelectorAll('[data-trace-card]'));
+      const dRect = dockEl.getBoundingClientRect();
+      const dScale = (dRect.width || TILE_BASE_WIDTH * 0.56) / TILE_BASE_WIDTH;
 
-      // Temporarily read resting layout rect before computing vectors & endpoints
-      const prevTransforms = cards.map((c) => c.style.transform);
-      cards.forEach((c) => {
+      const prevTransforms = cardTransformTargets.map((c) => c.style.transform);
+      cardTransformTargets.forEach((c) => {
         c.style.transform = 'none';
       });
 
-      const paths = [];
-      const vectors = [];
-      cards.forEach((card, idx) => {
+      const quoteBottomScreen = dRect.top - oy + unscaledQuoteBottom * dScale;
+      const tileExitX = dRect.right - ox + 14;
+      const btnScreen = {
+        left: dRect.left - ox + btnBoxRel.left * dScale - 6,
+        top: dRect.top - oy + btnBoxRel.top * dScale - 6,
+        right: dRect.left - ox + btnBoxRel.right * dScale + 6,
+        bottom: dRect.top - oy + btnBoxRel.bottom * dScale + 6,
+      };
+
+      const rawItems = cards.map((card, idx) => {
         const spanId = card.getAttribute('data-span-target');
-        const isVague = Boolean(card.getAttribute('data-vague-target'));
         const cardRect = card.getBoundingClientRect();
         const x2 = cardRect.left - ox;
         const y2 = cardRect.top + cardRect.height / 2 - oy;
@@ -676,96 +768,129 @@ export function DesktopLandingStage({
         const cardCenterY = y2;
 
         const src = spanId ? spanOffsets[spanId] : null;
-        const x1 = src
-          ? dRect.left - ox + src.relCenterX * dScale
-          : dRect.right - ox;
+        const x1 = src ? dRect.left - ox + src.relCenterX * dScale : dRect.right - ox;
         const y1 = src
           ? dRect.top - oy + src.relUnderlineBottom * dScale
-          : dRect.top + dRect.height * 0.72 - oy;
-        const wordTargetY = src
-          ? dRect.top - oy + src.relCenterY * dScale
-          : y1;
+          : dRect.top + dRect.height * 0.55 - oy;
+        const wordTargetY = src ? dRect.top - oy + src.relCenterY * dScale : y1;
 
-        paths.push({
-          id: `s1-${idx}`,
-          d: buildConnectorPath(x1, y1, x2, y2, isVague, idx),
-          isVague,
-        });
-        vectors.push({
+        return {
+          idx,
+          x1,
+          y1,
+          x2,
+          y2,
+          wordTargetY,
           dx: x1 - cardCenterX,
           dy: wordTargetY - cardCenterY,
-        });
+          isVague: isTargetVague(card),
+        };
       });
 
-      cards.forEach((c, i) => {
+      cardTransformTargets.forEach((c, i) => {
         c.style.transform = prevTransforms[i];
       });
 
-      traceAbsorbVectorsRef.current = vectors;
+      // Rightmost words take shallowest drops, leftmost words take deepest lanes (zero crossing!)
+      const byRightFirst = [...rawItems].sort((a, b) => b.x1 - a.x1);
+      let belowBtnRank = 0;
+      const pathsByIdx = new Array(rawItems.length);
+
+      byRightFirst.forEach((item, rank) => {
+        let dropY = Math.max(item.y1 + 20, quoteBottomScreen + 14) + rank * 8;
+        // Safety net: if a lane would intersect the Next slide button, push it cleanly below
+        if (dropY >= btnScreen.top && dropY <= btnScreen.bottom) {
+          dropY = btnScreen.bottom + 8 + belowBtnRank * 7;
+          belowBtnRank += 1;
+        }
+        pathsByIdx[item.idx] = {
+          id: `${prefix}-${item.idx}`,
+          d: buildConnectorPath({
+            x1: item.x1,
+            y1: item.y1,
+            x2: item.x2,
+            y2: item.y2,
+            dropY,
+            tileExitX,
+            isVague: item.isVague,
+            waveSeed: item.idx,
+          }),
+          isVague: item.isVague,
+        };
+      });
+
+      // Mask shields covering all letters (excluding underlines) and the Next slide button
+      const shields = wordShieldsRel.map((s) => ({
+        x: dRect.left - ox + s.x * dScale,
+        y: dRect.top - oy + s.y * dScale,
+        w: s.w * dScale,
+        h: s.h * dScale,
+      }));
+      shields.push({
+        x: btnScreen.left,
+        y: btnScreen.top,
+        w: btnScreen.right - btnScreen.left,
+        h: btnScreen.bottom - btnScreen.top,
+      });
+
+      return {
+        paths: pathsByIdx,
+        vectors: rawItems.map((it) => ({ dx: it.dx, dy: it.dy })),
+        shields,
+      };
+    };
+
+    // Step 1 (Trace)
+    const s1Canvas = traceCanvasRef.current;
+    const s1Dock = dockRefs.current.trace;
+    if (s1Canvas && s1Dock) {
+      const cards = Array.from(s1Canvas.querySelectorAll('[data-trace-card]'));
+      const res = buildRoutes(
+        s1Canvas,
+        s1Dock,
+        cards,
+        's1',
+        (c) => Boolean(c.getAttribute('data-vague-target')),
+        cards
+      );
+      traceAbsorbVectorsRef.current = res.vectors;
+      setTraceMasks(res.shields);
       setTracePaths((prev) =>
-        prev.length === paths.length &&
-        prev.every((p, i) => p.d === paths[i].d && p.isVague === paths[i].isVague)
+        prev.length === res.paths.length &&
+        prev.every((p, i) => p.d === res.paths[i].d && p.isVague === res.paths[i].isVague)
           ? prev
-          : paths
+          : res.paths
       );
     }
 
-    // Step 2 (Questions) paths: same word-underline squiggly style from vague words -> question cards
+    // Step 2 (Questions)
     const s2Canvas = questionsCanvasRef.current;
     const s2Dock = dockRefs.current.questions;
     if (s2Canvas && s2Dock) {
-      const cRect = s2Canvas.getBoundingClientRect();
-      const ox = reducedMotion ? cRect.left : 0;
-      const oy = reducedMotion ? cRect.top : 0;
-      const dRect = s2Dock.getBoundingClientRect();
-      const dScale = (dRect.width || TILE_BASE_WIDTH * 0.6) / TILE_BASE_WIDTH;
       const bubbles = Array.from(s2Canvas.querySelectorAll('[data-question-bubble]')).filter((el) =>
         Boolean(el.getAttribute('data-span-target'))
       );
-
-      const prevTransforms = bubbles.map((b) => b.style.transform);
-      bubbles.forEach((b) => {
-        b.style.transform = 'none';
-      });
-
-      const paths = [];
-      bubbles.forEach((bubble, idx) => {
-        const spanId = bubble.getAttribute('data-span-target');
-        const bRect = bubble.getBoundingClientRect();
-        const x2 = bRect.left - ox;
-        const y2 = bRect.top + bRect.height / 2 - oy;
-
-        const src = spanId ? spanOffsets[spanId] : null;
-        const x1 = src
-          ? dRect.left - ox + src.relCenterX * dScale
-          : dRect.right - ox;
-        const y1 = src
-          ? dRect.top - oy + src.relUnderlineBottom * dScale
-          : dRect.top + dRect.height * 0.72 - oy;
-
-        paths.push({
-          id: `s2-${idx}`,
-          d: buildConnectorPath(x1, y1, x2, y2, true, idx),
-        });
-      });
-
-      bubbles.forEach((b, i) => {
-        b.style.transform = prevTransforms[i];
-      });
-
+      const res = buildRoutes(s2Canvas, s2Dock, bubbles, 's2', () => true, bubbles);
+      setQuestionsMasks(res.shields);
       setQuestionsPaths((prev) =>
-        prev.length === paths.length && prev.every((p, i) => p.d === paths[i].d) ? prev : paths
+        prev.length === res.paths.length && prev.every((p, i) => p.d === res.paths[i].d)
+          ? prev
+          : res.paths
       );
     }
   }, [reducedMotion]);
 
-  // Recompute docks on text/mode change, then refresh ScrollTrigger so paths & coordinates stay accurate
+  // Recompute docks cleanly on text change (and sync without interrupting active scrolls on hero toggle)
   useLayoutEffect(() => {
     measureDocks();
     if (!reducedMotion && masterTlRef.current?.scrollTrigger) {
       ScrollTrigger.refresh();
     }
-  }, [text, isHeroEditable, reducedMotion, measureDocks]);
+  }, [text, reducedMotion, measureDocks]);
+
+  useLayoutEffect(() => {
+    measureDocks();
+  }, [isHeroEditable, measureDocks]);
 
   useLayoutEffect(() => {
     measureConnectors();
@@ -1202,22 +1327,40 @@ export function DesktopLandingStage({
         </div>
       )}
 
-      {/* Floating Next Slide Bubble Overlay (detaches from tile, floats to right side, returns on arrival) */}
+      {/* Floating 3D Glossy Sphere Bubble Overlay */}
       {!reducedMotion && (
         <div
           id="next-slide-bubble"
           ref={bubbleRef}
           aria-hidden="true"
           style={{ willChange: 'transform, opacity' }}
-          className="fixed top-0 left-0 w-14 h-14 rounded-full bg-primary text-on-primary shadow-[0_0_32px_rgba(240,112,48,0.75)] ring-4 ring-primary/30 flex items-center justify-center pointer-events-none opacity-0 z-[45]"
+          className="fixed top-0 left-0 w-14 h-14 bubble-sphere-stage pointer-events-none opacity-0 z-[45]"
         >
-          <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-            arrow_downward
-          </span>
+          <div
+            ref={bubbleShadowRef}
+            style={{ willChange: 'transform, opacity' }}
+            className="absolute left-1/2 -bottom-3 -translate-x-1/2 w-12 h-3.5 rounded-full bubble-sphere-shadow pointer-events-none"
+          />
+          <div
+            ref={bubbleSphereRef}
+            style={{ willChange: 'transform' }}
+            className="relative w-14 h-14 rounded-full bubble-sphere-3d flex items-center justify-center overflow-hidden"
+          >
+            <span className="pointer-events-none absolute top-1.5 left-2.5 w-5 h-3 rounded-full -rotate-[32deg] bubble-sphere-gloss" />
+            <span
+              ref={bubbleInnerRef}
+              style={{ willChange: 'transform' }}
+              className="relative z-10 text-on-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] flex items-center justify-center"
+            >
+              <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                arrow_downward
+              </span>
+            </span>
+          </div>
         </div>
       )}
 
-      {/* Viewport SVG Connector Overlays (above tile z-30 so lines start visibly from word underlines) */}
+      {/* Viewport SVG Connector Overlays (masked strictly clear of letters, underlines & button) */}
       {!reducedMotion && (
         <>
           <div
@@ -1226,18 +1369,36 @@ export function DesktopLandingStage({
             className="fixed inset-0 pointer-events-none z-[31] opacity-0"
           >
             <svg ref={traceSvgRef} className="w-full h-full">
-              {tracePaths.map((p) => (
-                <path
-                  key={p.id}
-                  data-draw-path
-                  d={p.d}
-                  fill="none"
-                  stroke={p.isVague ? '#F07030' : '#F5F5F5'}
-                  strokeWidth={p.isVague ? '1.75' : '1.15'}
-                  strokeLinecap="round"
-                  opacity={p.isVague ? '0.95' : '0.5'}
-                />
-              ))}
+              <defs>
+                <mask id="trace-text-shield">
+                  <rect width="100%" height="100%" fill="white" />
+                  {traceMasks.map((m, idx) => (
+                    <rect
+                      key={`tm-${idx}`}
+                      x={m.x.toFixed(1)}
+                      y={m.y.toFixed(1)}
+                      width={m.w.toFixed(1)}
+                      height={m.h.toFixed(1)}
+                      rx="3"
+                      fill="black"
+                    />
+                  ))}
+                </mask>
+              </defs>
+              <g mask="url(#trace-text-shield)">
+                {tracePaths.map((p) => (
+                  <path
+                    key={p.id}
+                    data-draw-path
+                    d={p.d}
+                    fill="none"
+                    stroke={p.isVague ? '#F07030' : '#F5F5F5'}
+                    strokeWidth={p.isVague ? '1.75' : '1.15'}
+                    strokeLinecap="round"
+                    opacity={p.isVague ? '0.95' : '0.5'}
+                  />
+                ))}
+              </g>
             </svg>
           </div>
           <div
@@ -1246,18 +1407,36 @@ export function DesktopLandingStage({
             className="fixed inset-0 pointer-events-none z-[31] opacity-0"
           >
             <svg ref={questionsSvgRef} className="w-full h-full">
-              {questionsPaths.map((p) => (
-                <path
-                  key={p.id}
-                  data-draw-path
-                  d={p.d}
-                  fill="none"
-                  stroke="#F07030"
-                  strokeWidth="1.75"
-                  strokeLinecap="round"
-                  opacity="0.95"
-                />
-              ))}
+              <defs>
+                <mask id="questions-text-shield">
+                  <rect width="100%" height="100%" fill="white" />
+                  {questionsMasks.map((m, idx) => (
+                    <rect
+                      key={`qm-${idx}`}
+                      x={m.x.toFixed(1)}
+                      y={m.y.toFixed(1)}
+                      width={m.w.toFixed(1)}
+                      height={m.h.toFixed(1)}
+                      rx="3"
+                      fill="black"
+                    />
+                  ))}
+                </mask>
+              </defs>
+              <g mask="url(#questions-text-shield)">
+                {questionsPaths.map((p) => (
+                  <path
+                    key={p.id}
+                    data-draw-path
+                    d={p.d}
+                    fill="none"
+                    stroke="#F07030"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    opacity="0.95"
+                  />
+                ))}
+              </g>
             </svg>
           </div>
         </>
@@ -1406,10 +1585,10 @@ export function DesktopLandingStage({
                 : 'absolute inset-0 flex items-center'
             }
           >
-            <div className="w-full max-w-4xl mx-auto xl:pr-12">
+            <div className="w-full max-w-5xl mx-auto xl:pr-16">
               <div
                 ref={traceCanvasRef}
-                className="bg-surface-container/40 border border-outline rounded-tile p-8 relative min-h-[400px]"
+                className="bg-surface-container/40 border border-outline rounded-tile p-8 relative min-h-[420px]"
               >
                 <div className="flex items-center justify-end mb-7">
                   <h2 className="font-headline text-headline-md text-on-surface">
@@ -1424,25 +1603,43 @@ export function DesktopLandingStage({
                     className="pointer-events-none absolute inset-0 w-full h-full z-20"
                     aria-hidden="true"
                   >
-                    {tracePaths.map((p) => (
-                      <path
-                        key={p.id}
-                        data-draw-path
-                        d={p.d}
-                        fill="none"
-                        stroke={p.isVague ? '#F07030' : '#F5F5F5'}
-                        strokeWidth={p.isVague ? '1.75' : '1.15'}
-                        strokeLinecap="round"
-                        opacity={p.isVague ? '0.95' : '0.5'}
-                      />
-                    ))}
+                    <defs>
+                      <mask id="trace-text-shield-static">
+                        <rect width="100%" height="100%" fill="white" />
+                        {traceMasks.map((m, idx) => (
+                          <rect
+                            key={`tms-${idx}`}
+                            x={m.x.toFixed(1)}
+                            y={m.y.toFixed(1)}
+                            width={m.w.toFixed(1)}
+                            height={m.h.toFixed(1)}
+                            rx="3"
+                            fill="black"
+                          />
+                        ))}
+                      </mask>
+                    </defs>
+                    <g mask="url(#trace-text-shield-static)">
+                      {tracePaths.map((p) => (
+                        <path
+                          key={p.id}
+                          data-draw-path
+                          d={p.d}
+                          fill="none"
+                          stroke={p.isVague ? '#F07030' : '#F5F5F5'}
+                          strokeWidth={p.isVague ? '1.75' : '1.15'}
+                          strokeLinecap="round"
+                          opacity={p.isVague ? '0.95' : '0.5'}
+                        />
+                      ))}
+                    </g>
                   </svg>
                 )}
 
-                <div className="grid grid-cols-12 gap-8 items-start relative z-10">
-                  <div className="col-span-12 md:col-span-5 pt-2">
+                <div className="grid grid-cols-12 gap-6 items-start relative z-10">
+                  <div className="col-span-12 md:col-span-4 pt-2">
                     {reducedMotion ? (
-                      <div className="w-[348px] max-w-full">
+                      <div className="w-[330px] max-w-full">
                         <TravelingTile
                           text={text}
                           tokens={analysis.tokens}
@@ -1459,12 +1656,12 @@ export function DesktopLandingStage({
                           dockRefs.current.trace = el;
                         }}
                         aria-hidden="true"
-                        className="w-[348px] max-w-full min-h-[82px] pointer-events-none"
+                        className="w-[330px] max-w-full min-h-[120px] pointer-events-none"
                       />
                     )}
                   </div>
 
-                  <div className="col-span-12 md:col-span-7 flex flex-col justify-center gap-2.5 pl-6 min-h-[240px]">
+                  <div className="col-span-12 md:col-span-6 md:col-start-7 flex flex-col justify-center gap-2.5 min-h-[260px]">
                     {analysis.classifications.map((c) => (
                       <div
                         key={c.id}
@@ -1512,10 +1709,10 @@ export function DesktopLandingStage({
                 : 'absolute inset-0 flex items-center'
             }
           >
-            <div className="w-full max-w-4xl mx-auto xl:pr-12">
+            <div className="w-full max-w-5xl mx-auto xl:pr-16">
               <div
                 ref={questionsCanvasRef}
-                className="bg-surface-container/40 border border-outline rounded-tile p-8 relative min-h-[400px]"
+                className="bg-surface-container/40 border border-outline rounded-tile p-8 relative min-h-[420px]"
               >
                 <div className="flex items-center justify-end mb-7">
                   <h2 className="font-headline text-headline-md text-on-surface">
@@ -1530,25 +1727,43 @@ export function DesktopLandingStage({
                     className="pointer-events-none absolute inset-0 w-full h-full z-20"
                     aria-hidden="true"
                   >
-                    {questionsPaths.map((p) => (
-                      <path
-                        key={p.id}
-                        data-draw-path
-                        d={p.d}
-                        fill="none"
-                        stroke="#F07030"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                        opacity="0.95"
-                      />
-                    ))}
+                    <defs>
+                      <mask id="questions-text-shield-static">
+                        <rect width="100%" height="100%" fill="white" />
+                        {questionsMasks.map((m, idx) => (
+                          <rect
+                            key={`qms-${idx}`}
+                            x={m.x.toFixed(1)}
+                            y={m.y.toFixed(1)}
+                            width={m.w.toFixed(1)}
+                            height={m.h.toFixed(1)}
+                            rx="3"
+                            fill="black"
+                          />
+                        ))}
+                      </mask>
+                    </defs>
+                    <g mask="url(#questions-text-shield-static)">
+                      {questionsPaths.map((p) => (
+                        <path
+                          key={p.id}
+                          data-draw-path
+                          d={p.d}
+                          fill="none"
+                          stroke="#F07030"
+                          strokeWidth="1.75"
+                          strokeLinecap="round"
+                          opacity="0.95"
+                        />
+                      ))}
+                    </g>
                   </svg>
                 )}
 
-                <div className="grid grid-cols-12 gap-8 items-start relative z-10">
-                  <div className="col-span-12 md:col-span-5 pt-2">
+                <div className="grid grid-cols-12 gap-6 items-start relative z-10">
+                  <div className="col-span-12 md:col-span-4 pt-2">
                     {reducedMotion ? (
-                      <div className="w-[348px] max-w-full">
+                      <div className="w-[330px] max-w-full">
                         <TravelingTile
                           text={text}
                           tokens={analysis.tokens}
@@ -1565,12 +1780,12 @@ export function DesktopLandingStage({
                           dockRefs.current.questions = el;
                         }}
                         aria-hidden="true"
-                        className="w-[348px] max-w-full min-h-[82px] pointer-events-none"
+                        className="w-[330px] max-w-full min-h-[120px] pointer-events-none"
                       />
                     )}
                   </div>
 
-                  <div className="col-span-12 md:col-span-7 flex flex-col justify-center gap-3 pl-6">
+                  <div className="col-span-12 md:col-span-6 md:col-start-7 flex flex-col justify-center gap-3">
                     {vagueQuestions.length > 0 ? (
                       vagueQuestions.map((q) => (
                         <div

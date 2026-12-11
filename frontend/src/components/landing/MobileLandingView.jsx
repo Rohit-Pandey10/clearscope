@@ -75,9 +75,11 @@ export function MobileLandingView({
   const scrolledPastHeroRef = useRef(false);
   const autoTourRef = useRef({ active: false, tween: null, timer: null });
   const isBubbleAnimatingRef = useRef(false);
-  const heroNextBtnRef = useRef(null);
   const pinnedNextBtnRef = useRef(null);
   const bubbleRef = useRef(null);
+  const bubbleSphereRef = useRef(null);
+  const bubbleInnerRef = useRef(null);
+  const bubbleShadowRef = useRef(null);
   const nextAnimTlRef = useRef(null);
 
   targetPctRef.current = analysis.clarityPct;
@@ -253,9 +255,13 @@ export function MobileLandingView({
 
       const targetEl = document.getElementById(nextId);
       const targetY = Math.max(0, targetEl.getBoundingClientRect().top + curY - topOffset);
-      const activeSource = sourceBtn || pinnedNextBtnRef.current || heroNextBtnRef.current;
+      const activeSource = sourceBtn || pinnedNextBtnRef.current;
+      const bubble = bubbleRef.current;
+      const sphere = bubbleSphereRef.current;
+      const inner = bubbleInnerRef.current;
+      const shadow = bubbleShadowRef.current;
 
-      if (reducedMotion || !activeSource || !bubbleRef.current) {
+      if (reducedMotion || !activeSource || !bubble || !sphere || !inner) {
         isBubbleAnimatingRef.current = true;
         setIsBubbleAnimating(true);
         if (activeSource) {
@@ -272,8 +278,7 @@ export function MobileLandingView({
       isBubbleAnimatingRef.current = true;
       setIsBubbleAnimating(true);
 
-      const bubble = bubbleRef.current;
-      const bubbleRadius = 24; // 48x48 bubble
+      const bubbleRadius = 24; // 48x48 3D sphere
       const startRect = activeSource.getBoundingClientRect();
       const startX = startRect.left + startRect.width / 2 - bubbleRadius;
       const startY = startRect.top + startRect.height / 2 - bubbleRadius;
@@ -296,6 +301,8 @@ export function MobileLandingView({
         scaleY: 1,
         opacity: 1,
       });
+      gsap.set([sphere, inner], { rotationX: 0, rotationY: 0, scaleX: 1, scaleY: 1 });
+      if (shadow) gsap.set(shadow, { scale: 0.75, y: 0, opacity: 0.55 });
 
       const tlBtn = gsap.timeline({
         onComplete: () => {
@@ -307,17 +314,23 @@ export function MobileLandingView({
       });
       nextAnimTlRef.current = tlBtn;
 
-      // 1. Pop out like a bubble with slight overshoot (~1.15)
+      // 1. Pop out like a 3D bubble with overshoot (~1.15)
       tlBtn.to(bubble, { scale: 1.15, duration: 0.2, ease: 'back.out(2.2)' }, 0);
+      tlBtn.to(sphere, { rotationY: 14, rotationX: -10, duration: 0.22, ease: 'power2.out' }, 0);
+      tlBtn.to(inner, { rotationY: -14, rotationX: 10, duration: 0.22, ease: 'power2.out' }, 0);
+      if (shadow) tlBtn.to(shadow, { scale: 1.15, opacity: 0.75, duration: 0.22 }, 0);
 
       // 2. Float to right edge, vertically centered
       tlBtn.to(
         bubble,
-        { x: sideX, y: sideY, scale: 1, duration: 0.4, ease: 'power3.out' },
+        { x: sideX, y: sideY, scale: 1, scaleX: 1.07, scaleY: 0.94, duration: 0.4, ease: 'power3.out' },
         0.14
       );
+      tlBtn.to(sphere, { rotationY: 15, rotationX: -8, duration: 0.4, ease: 'power2.out' }, 0.14);
+      tlBtn.to(inner, { rotationY: -15, rotationX: 8, duration: 0.4, ease: 'power2.out' }, 0.14);
+      if (shadow) tlBtn.to(shadow, { scale: 0.9, y: 8, opacity: 0.5, duration: 0.4 }, 0.14);
 
-      // 2b. Gentle idle bob while scrolling smoothly with AUTO_SCROLL_DURATION & AUTO_SCROLL_EASE
+      // 2b. Gentle idle bob + 3D tilt while scrolling smoothly with AUTO_SCROLL_DURATION & AUTO_SCROLL_EASE
       tlBtn.to(
         scrollProxy,
         {
@@ -332,6 +345,8 @@ export function MobileLandingView({
         bubble,
         {
           y: sideY - 10,
+          scaleX: 0.96,
+          scaleY: 1.05,
           duration: bobDuration,
           ease: 'sine.inOut',
           yoyo: true,
@@ -339,32 +354,55 @@ export function MobileLandingView({
         },
         0.56
       );
+      tlBtn.to(
+        sphere,
+        { rotationY: -12, rotationX: 11, duration: bobDuration * 1.15, ease: 'sine.inOut', yoyo: true, repeat: 2 },
+        0.56
+      );
+      tlBtn.to(
+        inner,
+        { rotationY: 12, rotationX: -11, duration: bobDuration * 1.15, ease: 'sine.inOut', yoyo: true, repeat: 2 },
+        0.56
+      );
+      if (shadow) {
+        tlBtn.to(
+          shadow,
+          { scale: 0.72, opacity: 0.32, duration: bobDuration, ease: 'sine.inOut', yoyo: true, repeat: 3 },
+          0.56
+        );
+      }
 
       // 3. Fly back into the sticky tile button on the arrived slide with squash & settle
       tlBtn.to(
         bubble,
         {
           x: () => {
-            const targetBtn = pinnedNextBtnRef.current || heroNextBtnRef.current;
+            const targetBtn = pinnedNextBtnRef.current;
             const r = targetBtn?.getBoundingClientRect();
             return r ? r.left + r.width / 2 - bubbleRadius : sideX;
           },
           y: () => {
-            const targetBtn = pinnedNextBtnRef.current || heroNextBtnRef.current;
+            const targetBtn = pinnedNextBtnRef.current;
             const r = targetBtn?.getBoundingClientRect();
             return r ? r.top + r.height / 2 - bubbleRadius : sideY;
           },
           scale: 0.92,
+          scaleX: 1.06,
+          scaleY: 0.95,
           duration: 0.32,
           ease: 'power3.inOut',
         },
         arrivalTime
       );
+      tlBtn.to(sphere, { rotationY: -15, rotationX: 10, duration: 0.32, ease: 'power3.inOut' }, arrivalTime);
+      tlBtn.to(inner, { rotationY: 15, rotationX: -10, duration: 0.32, ease: 'power3.inOut' }, arrivalTime);
       tlBtn.to(
         bubble,
         { scaleX: 1.18, scaleY: 0.84, duration: 0.09, ease: 'power2.out' },
         arrivalTime + 0.32
       );
+      tlBtn.to([sphere, inner], { rotationY: 0, rotationX: 0, duration: 0.12, ease: 'power2.out' }, arrivalTime + 0.32);
+      if (shadow) tlBtn.to(shadow, { scale: 1.15, opacity: 0, duration: 0.14 }, arrivalTime + 0.32);
       tlBtn.to(
         bubble,
         {
@@ -375,7 +413,7 @@ export function MobileLandingView({
           ease: 'power2.inOut',
           onStart: () => {
             setNextBtnHidden(false);
-            const targetBtn = pinnedNextBtnRef.current || heroNextBtnRef.current;
+            const targetBtn = pinnedNextBtnRef.current;
             if (targetBtn) {
               gsap.fromTo(
                 targetBtn,
@@ -403,7 +441,7 @@ export function MobileLandingView({
       if (heroEl) {
         ScrollTrigger.create({
           trigger: heroEl,
-          start: 'bottom 110px',
+          start: 'bottom 240px',
           end: 'max',
           onEnter: () => {
             scrolledPastHeroRef.current = true;
@@ -518,18 +556,36 @@ export function MobileLandingView({
         </div>
       )}
 
-      {/* Mobile Bubble Overlay */}
+      {/* Mobile 3D Glossy Sphere Bubble Overlay */}
       {!reducedMotion && (
         <div
           id="mobile-next-slide-bubble"
           ref={bubbleRef}
           aria-hidden="true"
           style={{ willChange: 'transform, opacity' }}
-          className="fixed top-0 left-0 w-12 h-12 rounded-full bg-primary text-on-primary shadow-[0_0_28px_rgba(240,112,48,0.75)] ring-4 ring-primary/30 flex items-center justify-center pointer-events-none opacity-0 z-[45]"
+          className="fixed top-0 left-0 w-12 h-12 bubble-sphere-stage pointer-events-none opacity-0 z-[45]"
         >
-          <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-            arrow_downward
-          </span>
+          <div
+            ref={bubbleShadowRef}
+            style={{ willChange: 'transform, opacity' }}
+            className="absolute left-1/2 -bottom-2.5 -translate-x-1/2 w-10 h-3 rounded-full bubble-sphere-shadow pointer-events-none"
+          />
+          <div
+            ref={bubbleSphereRef}
+            style={{ willChange: 'transform' }}
+            className="relative w-12 h-12 rounded-full bubble-sphere-3d flex items-center justify-center overflow-hidden"
+          >
+            <span className="pointer-events-none absolute top-1 left-2 w-4 h-2.5 rounded-full -rotate-[32deg] bubble-sphere-gloss" />
+            <span
+              ref={bubbleInnerRef}
+              style={{ willChange: 'transform' }}
+              className="relative z-10 text-on-primary drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] flex items-center justify-center"
+            >
+              <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                arrow_downward
+              </span>
+            </span>
+          </div>
         </div>
       )}
 
@@ -671,37 +727,14 @@ export function MobileLandingView({
               aria-label="Original client message"
               className="w-full resize-none bg-transparent border-0 p-0 mb-gutter-md font-crimson-italic text-quote-md text-on-surface focus:ring-0 focus:outline-none"
             />
-            <div className="flex flex-col gap-2">
-              <button
-                id="mobile-analyse-btn"
-                type="button"
-                onClick={handleMobileAnalyse}
-                className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg"
-              >
-                <span>Analyse</span>
-              </button>
-              <div className="flex justify-end pt-1 border-t border-outline-variant/40">
-                <button
-                  ref={heroNextBtnRef}
-                  id="mobile-hero-next-btn"
-                  data-mobile-next-trigger
-                  type="button"
-                  disabled={isBubbleAnimating}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={(e) => handleMobileNextSlide(e.currentTarget)}
-                  style={{
-                    willChange: 'transform, opacity',
-                    opacity: nextBtnHidden ? 0 : 1,
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-primary text-on-primary font-label text-mono-xs hover:opacity-90 disabled:opacity-70 whitespace-nowrap"
-                >
-                  <span>Next slide</span>
-                  <span className="material-symbols-outlined text-body-xs" aria-hidden="true">
-                    arrow_downward
-                  </span>
-                </button>
-              </div>
-            </div>
+            <button
+              id="mobile-analyse-btn"
+              type="button"
+              onClick={handleMobileAnalyse}
+              className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg"
+            >
+              <span>Analyse</span>
+            </button>
           </article>
 
           <div
