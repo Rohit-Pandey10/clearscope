@@ -768,53 +768,6 @@ export function MobileLandingView({
                   </div>
                 </div>
               )}
-
-              <div className="flex items-center justify-end pt-1">
-                <button
-                  ref={pinnedNextBtnRef}
-                  id="mobile-pinned-next-btn"
-                  data-mobile-next-trigger
-                  type="button"
-                  disabled={isBubbleAnimating}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={
-                    activeStep >= 5
-                      ? scrollToHeroAndFocus
-                      : (e) => handleMobileNextSlide(e.currentTarget)
-                  }
-                  style={{
-                    willChange: 'transform, opacity',
-                    opacity: nextBtnHidden ? 0 : 1,
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary text-on-primary font-label text-mono-xs font-semibold hover:opacity-90 disabled:opacity-70 whitespace-nowrap shadow-[0_4px_14px_-4px_rgba(240,112,48,0.45)]"
-                >
-                  <span>{activeStep >= 5 ? 'Back to top' : 'Next slide'}</span>
-                  <svg
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    aria-hidden="true"
-                    className="w-3.5 h-3.5 shrink-0"
-                  >
-                    {activeStep >= 5 ? (
-                      <path
-                        d="M10 15.5V4.5M10 4.5L5.5 9M10 4.5L14.5 9"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    ) : (
-                      <path
-                        d="M10 4.5V15.5M10 15.5L5.5 11M10 15.5L14.5 11"
-                        stroke="currentColor"
-                        strokeWidth="2.2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    )}
-                  </svg>
-                </button>
-              </div>
             </div>
           </div>
         )}
@@ -1194,18 +1147,6 @@ export function MobileLandingView({
           data-mobile-step="5"
           className="pt-gutter-md pb-gutter-xl text-center space-y-gutter-lg"
         >
-          <div className="bg-surface-container border border-outline rounded-tile p-gutter-lg shadow-[0_0_48px_-10px_rgba(240,112,48,0.28)]">
-            <h2 className="font-headline text-headline-lg-mobile text-on-surface mb-gutter-sm">
-              Stop guessing what your client meant.
-            </h2>
-            <Link
-              to="/intake"
-              onClick={() => clearWorkspace({ silent: true })}
-              className="w-full inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg"
-            >
-              Try it with your own client message
-            </Link>
-          </div>
           <footer className="pt-gutter-md border-t border-outline-variant text-on-surface-variant">
             <span className="font-fragment text-mono-xs">
               ClearScope · Every requirement traced to the words that started it.

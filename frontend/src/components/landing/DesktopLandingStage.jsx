@@ -28,6 +28,17 @@ function badgeClasses(status) {
   return 'bg-error-container text-on-error-container';
 }
 
+// Deterministic per-prompt seed so sub-block placement feels organic & varied per message
+// without ever jumping during scroll/resize or causing cards/connectors to collide.
+function promptSeed(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
 export function DesktopLandingStage({
   text,
   analysis,
@@ -37,6 +48,7 @@ export function DesktopLandingStage({
   onChangeText,
   onSelectSample,
   onToggleAnswer,
+  onSetAnswer,
   onCopyBrief,
   onDownloadMd,
   onShareBrief,
@@ -60,6 +72,9 @@ export function DesktopLandingStage({
   const questionsCanvasRef = useRef(null);
   const questionsSvgWrapRef = useRef(null);
   const questionsSvgRef = useRef(null);
+  const baselineCanvasRef = useRef(null);
+  const baselineSvgWrapRef = useRef(null);
+  const baselineSvgRef = useRef(null);
   const ringCircleRef = useRef(null);
   const ringPctRef = useRef(null);
 
@@ -81,17 +96,24 @@ export function DesktopLandingStage({
   const [reducedMotion, setReducedMotion] = useState(false);
   const [tracePaths, setTracePaths] = useState([]);
   const [questionsPaths, setQuestionsPaths] = useState([]);
+  const [baselinePaths, setBaselinePaths] = useState([]);
   const [autoScrolling, setAutoScrolling] = useState(false);
   const [autoStageLabel, setAutoStageLabel] = useState('');
   const [isAtFinalSlide, setIsAtFinalSlide] = useState(false);
   const [isBubbleAnimating, setIsBubbleAnimating] = useState(false);
   const [nextBtnHidden, setNextBtnHidden] = useState(false);
+  const [allQuestionsOpen, setAllQuestionsOpen] = useState(false);
+  const [modalFilter, setModalFilter] = useState('all');
+  const allQuestionsOpenRef = useRef(false);
+  allQuestionsOpenRef.current = allQuestionsOpen;
   const pendingFocusRef = useRef(false);
   const targetPctRef = useRef(analysis.clarityPct);
   const currentTimeRef = useRef(0);
   const maxProgressSeenRef = useRef(0);
   const autoTourRef = useRef({ active: false, tween: null, timer: null });
   const programmaticLockUntilRef = useRef(0);
+  const snapTweenRef = useRef(null);
+  const scrollJumpTweenRef = useRef(null);
   const isBubbleAnimatingRef = useRef(false);
   const nextBtnRef = useRef(null);
   const bubbleRef = useRef(null);
@@ -200,6 +222,11 @@ export function DesktopLandingStage({
       questionsSvgWrapRef.current.style.opacity = showQSvg ? '1' : '0';
       questionsSvgWrapRef.current.style.visibility = showQSvg ? 'visible' : 'hidden';
     }
+    if (baselineSvgWrapRef.current) {
+      const showBSvg = time >= 3.18 && time <= 4.32;
+      baselineSvgWrapRef.current.style.opacity = showBSvg ? '1' : '0';
+      baselineSvgWrapRef.current.style.visibility = showBSvg ? 'visible' : 'hidden';
+    }
 
     // Sync Trace SVG connectors (draw in completely before t=1.50, retract cleanly during absorb)
     s1Paths.forEach((pEl, idx) => {
@@ -250,7 +277,35 @@ export function DesktopLandingStage({
       bubble.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0) scale(${(0.92 + 0.08 * appearProg).toFixed(3)})`;
     });
 
-    // 4. Step 3 (Baseline) Progress Ring (3.38 -> 3.83)
+    // 4. Step 3 (Baseline) Radial Connectors, Cards (enter + symmetric closing retract), and Progress Ring
+    const s3Paths = Array.from(baselineSvgRef.current?.querySelectorAll('path[data-draw-path]') || []);
+    const s3Cards = Array.from(frameRefs.current[3]?.querySelectorAll('[data-baseline-card]') || []);
+    const s3EdgeDist = (idx, total) => Math.min(idx, Math.max(0, total - 1 - idx));
+
+    s3Paths.forEach((pEl, idx) => {
+      const len = pEl.getTotalLength ? pEl.getTotalLength() : 160;
+      const enterStart = 3.28 + idx * 0.04;
+      const enterProg = clamp01((time - enterStart) / 0.28);
+      const exitStart = 4.02 + s3EdgeDist(idx, s3Paths.length) * 0.03;
+      const exitProg = clamp01((time - exitStart) / 0.24);
+      const visible = Math.max(0, enterProg * (1 - exitProg * exitProg));
+      pEl.style.strokeDasharray = `${len}`;
+      pEl.style.strokeDashoffset = `${(len * (1 - visible)).toFixed(2)}`;
+    });
+
+    s3Cards.forEach((card, idx) => {
+      const enterStart = 3.34 + idx * 0.05;
+      const enterProg = clamp01((time - enterStart) / 0.3);
+      const exitStart = 3.98 + s3EdgeDist(idx, s3Cards.length) * 0.035;
+      const exitProg = clamp01((time - exitStart) / 0.24);
+      const exitEase = exitProg * exitProg;
+      const opacity = Math.max(0, enterProg * (1 - exitEase));
+      const y = (1 - easeOutBack(enterProg)) * -16 + exitEase * -18;
+      const scale = 0.92 + 0.08 * enterProg - exitEase * 0.1;
+      card.style.opacity = opacity.toFixed(3);
+      card.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+    });
+
     const ringProg = clamp01((time - 3.38) / 0.45);
     const targetPct = targetPctRef.current;
     const curPct = Math.round(ringProg * targetPct);
@@ -294,29 +349,104 @@ export function DesktopLandingStage({
     setAutoStageLabel('');
   }, []);
 
-  // Cancel auto-scroll immediately if the user manually scrolls or uses navigation keys
+  // Cancel auto-scroll / active jump on user input, and always snap to nearest step once manual scrolling settles
   useEffect(() => {
+    let snapTimer = null;
+
+    const clearSnap = () => {
+      clearTimeout(snapTimer);
+      snapTimer = null;
+      snapTweenRef.current?.kill();
+      snapTweenRef.current = null;
+    };
+
+    const scheduleSnap = () => {
+      clearTimeout(snapTimer);
+      snapTimer = setTimeout(() => {
+        if (reducedMotion || autoTourRef.current.active || scrollJumpTweenRef.current || snapTweenRef.current) {
+          return;
+        }
+        const st = masterTlRef.current?.scrollTrigger;
+        if (!st) return;
+        const span = st.end - st.start;
+        if (span <= 0) return;
+
+        const p = Math.max(0, Math.min(1, (window.scrollY - st.start) / span));
+        let closest = STAGE_SNAP_PROGRESS[0];
+        let bestDist = Math.abs(p - closest);
+        for (const target of STAGE_SNAP_PROGRESS) {
+          const d = Math.abs(p - target);
+          if (d < bestDist) {
+            bestDist = d;
+            closest = target;
+          }
+        }
+        if (bestDist < 0.004) return;
+
+        const targetY = st.start + closest * span;
+        const proxy = { y: window.scrollY };
+        snapTweenRef.current = gsap.to(proxy, {
+          y: targetY,
+          duration: Math.max(0.24, Math.min(0.45, bestDist * 1.4)),
+          ease: 'power2.out',
+          onUpdate: () => window.scrollTo(0, proxy.y),
+          onComplete: () => {
+            snapTweenRef.current = null;
+          },
+          onInterrupt: () => {
+            snapTweenRef.current = null;
+          },
+        });
+      }, 140);
+    };
+
     const onUserInterrupt = () => {
+      if (allQuestionsOpenRef.current) return;
       if (autoTourRef.current.active) {
         stopAutoScroll();
       }
+      if (scrollJumpTweenRef.current) {
+        scrollJumpTweenRef.current.kill();
+        scrollJumpTweenRef.current = null;
+      }
+      programmaticLockUntilRef.current = 0;
+      clearSnap();
+      scheduleSnap();
     };
+
+    const onScroll = () => {
+      if (allQuestionsOpenRef.current || autoTourRef.current.active || scrollJumpTweenRef.current || snapTweenRef.current) {
+        return;
+      }
+      scheduleSnap();
+    };
+
     window.addEventListener('wheel', onUserInterrupt, { passive: true });
     window.addEventListener('touchstart', onUserInterrupt, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
     const onKey = (e) => {
+      if (e.key === 'Escape' && allQuestionsOpenRef.current) {
+        setAllQuestionsOpen(false);
+        return;
+      }
+      if (e.target?.closest?.('input, textarea')) return;
       if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Space', 'Home', 'End'].includes(e.code)) {
         onUserInterrupt();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => {
+      clearSnap();
+      scrollJumpTweenRef.current?.kill();
+      scrollJumpTweenRef.current = null;
       window.removeEventListener('wheel', onUserInterrupt);
       window.removeEventListener('touchstart', onUserInterrupt);
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('keydown', onKey);
       nextAnimTlRef.current?.kill();
       stopAutoScroll();
     };
-  }, [stopAutoScroll]);
+  }, [reducedMotion, stopAutoScroll]);
 
   const scrollToStepTime = useCallback(
     (targetTime, focusHero = false) => {
@@ -345,14 +475,21 @@ export function DesktopLandingStage({
       }
       const targetY =
         st.start + (targetTime / TOTAL_TIMELINE_UNITS) * (st.end - st.start);
+      snapTweenRef.current?.kill();
+      snapTweenRef.current = null;
+      scrollJumpTweenRef.current?.kill();
       const scrollProxy = { y: window.scrollY };
-      gsap.to(scrollProxy, {
+      scrollJumpTweenRef.current = gsap.to(scrollProxy, {
         y: targetY,
         duration: AUTO_SCROLL_DURATION * 0.65,
         ease: AUTO_SCROLL_EASE,
         onUpdate: () => window.scrollTo(0, scrollProxy.y),
         onComplete: () => {
+          scrollJumpTweenRef.current = null;
           if (focusHero) setTimeout(() => textareaRef.current?.focus(), 40);
+        },
+        onInterrupt: () => {
+          scrollJumpTweenRef.current = null;
         },
       });
     },
@@ -755,18 +892,16 @@ export function DesktopLandingStage({
     const stageRect = stageEl.getBoundingClientRect();
     const pinTop = 64;
     const baseWidth = TILE_BASE_WIDTH;
-    const measuredH = tileEl.offsetHeight || 124;
-    // Reserve the Trace/Brief bottom-padding & button height before hero lifts off so docks don't jump
-    const hasDockedFooter = Boolean(tileEl.querySelector('[data-next-slide-trigger]'));
-    const heroHeight = hasDockedFooter ? Math.max(120, measuredH - 92) : measuredH;
-    const dockedHeight = hasDockedFooter ? measuredH : measuredH + 92;
+    const measuredH = tileEl.offsetHeight || 100;
+    const heroHeight = measuredH;
+    const dockedHeight = measuredH;
 
     if (tileBackdropRef.current) {
       tileBackdropRef.current.style.height = `${measuredH}px`;
     }
 
     const next = {};
-    const keys = ['hero', 'trace', 'questions', 'baseline', 'brief', 'final'];
+    const keys = ['hero', 'trace', 'questions', 'baseline', 'brief'];
     for (const key of keys) {
       const dockEl = dockRefs.current[key];
       if (!dockEl) continue;
@@ -918,6 +1053,9 @@ export function DesktopLandingStage({
 
       const rawItems = cards.map((card, idx) => {
         const spanId = card.getAttribute('data-span-target');
+        const anchor = card.getAttribute('data-anchor') || '';
+        const anchorXAttr = card.getAttribute('data-anchor-x');
+        const statusAttr = card.getAttribute('data-status') || '';
         const cardRect = card.getBoundingClientRect();
         const x2 = cardRect.left - ox;
         const y2 = cardRect.top + cardRect.height / 2 - oy;
@@ -933,6 +1071,12 @@ export function DesktopLandingStage({
 
         return {
           idx,
+          anchor,
+          anchorX: anchorXAttr ? parseFloat(anchorXAttr) : null,
+          status: statusAttr,
+          cardRect,
+          cardCenterX,
+          cardCenterY,
           x1,
           y1,
           x2,
@@ -952,6 +1096,57 @@ export function DesktopLandingStage({
       const tileBottomScreen = Math.max(dRect.bottom - oy, quoteBottomScreen + 48);
       const safeFloorY = Math.max(tileBottomScreen + 16, btnScreen.bottom + 14);
       const pathsByIdx = new Array(rawItems.length);
+
+      // Radial anchor routing (top / right / bottom around centered main statement tile)
+      const radialItems = rawItems.filter((it) => it.anchor);
+      if (radialItems.length === rawItems.length && radialItems.length > 0) {
+        const tileTopY = dRect.top - oy;
+        const tileBottomY = dRect.bottom - oy;
+        const tileRightX = dRect.right - ox;
+        const tileMidY = (tileTopY + tileBottomY) / 2;
+
+        radialItems.forEach((item) => {
+          let d = '';
+          const explicitX =
+            item.anchorX !== null && !Number.isNaN(item.anchorX)
+              ? dRect.left - ox + dRect.width * item.anchorX
+              : item.x1;
+          if (item.anchor === 'top') {
+            const sx = Math.max(dRect.left - ox + 36, Math.min(tileRightX - 36, explicitX));
+            const sy = tileTopY;
+            const ex = item.cardCenterX;
+            const ey = item.cardRect.bottom - oy;
+            const midY = (sy + ey) / 2;
+            d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${sx.toFixed(1)} ${midY.toFixed(1)}, ${ex.toFixed(1)} ${midY.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+          } else if (item.anchor === 'right') {
+            const sx = tileRightX;
+            const sy = Math.max(tileTopY + 24, Math.min(tileBottomY - 24, item.cardCenterY || tileMidY));
+            const ex = item.cardRect.left - ox;
+            const ey = item.cardCenterY;
+            const midX = (sx + ex) / 2;
+            d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${midX.toFixed(1)} ${sy.toFixed(1)}, ${midX.toFixed(1)} ${ey.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+          } else {
+            // bottom
+            const sx = Math.max(dRect.left - ox + 36, Math.min(tileRightX - 36, explicitX));
+            const sy = tileBottomY;
+            const ex = item.cardCenterX;
+            const ey = item.cardRect.top - oy;
+            const midY = (sy + ey) / 2;
+            d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${sx.toFixed(1)} ${midY.toFixed(1)}, ${ex.toFixed(1)} ${midY.toFixed(1)}, ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+          }
+          pathsByIdx[item.idx] = {
+            id: `${prefix}-${item.idx}`,
+            d,
+            isVague: item.isVague,
+            status: item.status,
+          };
+        });
+
+        return {
+          paths: pathsByIdx,
+          vectors: rawItems.map((it) => ({ dx: it.dx, dy: it.dy })),
+        };
+      }
 
       // Partition: upper-line words (multi-line quotes) route through the empty inter-line corridor
       // so they NEVER drop across lower lines' letters or underlines; bottom-line words drop straight
@@ -1117,6 +1312,28 @@ export function DesktopLandingStage({
           : res.paths
       );
     }
+
+    // Step 3 (Baseline)
+    const s3Canvas = baselineCanvasRef.current;
+    const s3Dock = dockRefs.current.baseline;
+    if (s3Canvas && s3Dock) {
+      const bCards = Array.from(s3Canvas.querySelectorAll('[data-baseline-card]'));
+      const res = buildRoutes(
+        baselineSvgRef.current,
+        s3Canvas,
+        s3Dock,
+        bCards,
+        's3',
+        (c) => c.getAttribute('data-status') === 'Vague',
+        bCards
+      );
+      setBaselinePaths((prev) =>
+        prev.length === res.paths.length &&
+          prev.every((p, i) => p.d === res.paths[i].d && p.status === res.paths[i].status)
+          ? prev
+          : res.paths
+      );
+    }
   }, [reducedMotion]);
 
   // Recompute docks & connectors cleanly on window resize and tile size changes
@@ -1231,28 +1448,6 @@ export function DesktopLandingStage({
           pin: stage,
           anticipatePin: 1,
           invalidateOnRefresh: true,
-          snap: {
-            snapTo: (value) => {
-              // Skip snap while guided auto-scroll tour or programmatic rail/bubble jump is active
-              if (autoTourRef.current.active || Date.now() < programmaticLockUntilRef.current) {
-                return value;
-              }
-              let closest = STAGE_SNAP_PROGRESS[0];
-              let bestDist = Math.abs(value - closest);
-              for (const target of STAGE_SNAP_PROGRESS) {
-                const d = Math.abs(value - target);
-                if (d < bestDist) {
-                  bestDist = d;
-                  closest = target;
-                }
-              }
-              return closest;
-            },
-            duration: { min: 0.25, max: 0.55 },
-            delay: 0.16,
-            ease: 'power2.inOut',
-            inertia: false,
-          },
           onRefresh: (self) => {
             measureDocks();
             gsap.set(frames[0], { autoAlpha: 1, y: 0 });
@@ -1399,52 +1594,9 @@ export function DesktopLandingStage({
         3.05
       );
 
-      if (step3FanPaths?.length) {
-        tl.to(
-          step3FanPaths,
-          { strokeDashoffset: 0, stagger: 0.04, duration: 0.28, ease: 'power2.out' },
-          3.28
-        );
-      }
-      const statusCards = frames[3]?.querySelectorAll('[data-baseline-card]');
-      if (statusCards?.length) {
-        tl.fromTo(
-          statusCards,
-          { opacity: 0, y: -16, scale: 0.92 },
-          { opacity: 1, y: 0, scale: 1, stagger: 0.05, duration: 0.3, ease: 'back.out(1.3)' },
-          3.34
-        );
-      }
-
       // ---------------------------------------------------------
-      // STEP 3 -> STEP 4: CLOSING RETRACT + BECOMING THE BRIEF (t: 3.96 -> 5.0)
+      // STEP 3 -> STEP 4: CLOSING RETRACT + BECOMING THE BRIEF (t: 3.98 -> 5.0)
       // ---------------------------------------------------------
-      if (statusCards?.length) {
-        tl.to(
-          statusCards,
-          {
-            opacity: 0,
-            y: -18,
-            scale: 0.9,
-            stagger: { each: 0.035, from: 'edges' },
-            duration: 0.24,
-            ease: 'power2.in',
-          },
-          3.96
-        );
-      }
-      if (step3FanPaths?.length) {
-        tl.to(
-          step3FanPaths,
-          {
-            strokeDashoffset: 100,
-            stagger: { each: 0.03, from: 'edges' },
-            duration: 0.24,
-            ease: 'power2.in',
-          },
-          4.02
-        );
-      }
       tl.to(frames[3], { autoAlpha: 0, duration: 0.2 }, 4.2);
       tl.to(frames[4], { autoAlpha: 1, duration: 0.26 }, 4.24);
       tl.to(
@@ -1469,41 +1621,7 @@ export function DesktopLandingStage({
         );
       }
 
-      // ---------------------------------------------------------
-      // STEP 4 -> STEP 5: FINAL CTA (t: 5.0 -> 6.0)
-      // ---------------------------------------------------------
-      tl.to(frames[4], { autoAlpha: 0, duration: 0.22 }, 5.0);
-      tl.to(frames[5], { autoAlpha: 1, duration: 0.28 }, 5.1);
-      tl.to(
-        tileEls,
-        {
-          x: () => dockMetricsRef.current.final.x,
-          y: () => dockMetricsRef.current.final.y,
-          scale: () => dockMetricsRef.current.final.scale,
-          ease: 'power3.inOut',
-          duration: 0.38,
-        },
-        5.02
-      );
-      const finalFade = frames[5]?.querySelectorAll('[data-final-fade]');
-      if (finalFade?.length) {
-        tl.fromTo(
-          finalFade,
-          { opacity: 0 },
-          { opacity: 1, duration: 0.3, ease: 'power2.out' },
-          5.2
-        );
-      }
-      const finalParts = frames[5]?.querySelectorAll('[data-final-part]');
-      if (finalParts?.length) {
-        tl.fromTo(
-          finalParts,
-          { opacity: 0, y: 18 },
-          { opacity: 1, y: 0, stagger: 0.08, duration: 0.32, ease: 'power3.out' },
-          5.25
-        );
-      }
-      tl.to({}, { duration: 0.3 }, 5.7);
+      tl.to({}, { duration: 0.25 }, 4.75);
 
       if (document.fonts?.ready) {
         document.fonts.ready.then(() => {
@@ -1527,6 +1645,9 @@ export function DesktopLandingStage({
     RING_CIRCUMFERENCE - (analysis.clarityPct / 100) * RING_CIRCUMFERENCE;
 
   const vagueQuestions = analysis.questions.filter((q) => Boolean(q.vagueId));
+  const seed = promptSeed(text || '');
+  const baselineStaggers = [0, 18, 6, 22, 12];
+  const step3Offsets = analysis.baseline.map((_, i) => baselineStaggers[(i + (seed % 5)) % 5]);
 
   return (
     <div className="hidden md:block">
@@ -1581,13 +1702,13 @@ export function DesktopLandingStage({
             >
               Open Workspace
             </Link>
-            <Link
-              to="/intake"
-              onClick={() => clearWorkspace({ silent: true })}
+            <a
+              href="#hero"
+              onClick={handleReturnToHero}
               className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90 transition-opacity duration-150"
             >
               <span>Try ClearScope</span>
-            </Link>
+            </a>
           </nav>
         </div>
       </header>
@@ -1779,6 +1900,34 @@ export function DesktopLandingStage({
               ))}
             </svg>
           </div>
+          <div
+            ref={baselineSvgWrapRef}
+            aria-hidden="true"
+            className="fixed inset-0 pointer-events-none z-[29] opacity-0"
+          >
+            <svg ref={baselineSvgRef} className="w-full h-full">
+              {baselinePaths.map((p) => {
+                const stroke =
+                  p.status === 'Clear'
+                    ? '#22C55E'
+                    : p.status === 'Vague'
+                      ? '#F07030'
+                      : 'rgba(239, 68, 68, 0.72)';
+                return (
+                  <path
+                    key={p.id}
+                    data-draw-path
+                    d={p.d}
+                    fill="none"
+                    stroke={stroke}
+                    strokeWidth={p.status === 'Missing' ? '1.6' : '2'}
+                    strokeLinecap="round"
+                    opacity="0.95"
+                  />
+                );
+              })}
+            </svg>
+          </div>
         </>
       )}
 
@@ -1926,9 +2075,12 @@ export function DesktopLandingStage({
             <div className="w-full max-w-6xl mx-auto xl:pr-20">
               <div
                 ref={traceCanvasRef}
-                className="bg-surface-container/40 border border-outline rounded-tile p-9 pb-12 relative min-h-[540px]"
+                className="bg-surface-container/40 border border-outline rounded-tile p-8 pb-10 relative min-h-[600px] flex flex-col"
               >
-                <div className="flex items-center justify-end mb-6">
+                <div className="flex items-center justify-between gap-4 mb-4">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/30 font-fragment text-mono-xs text-primary tracking-wider">
+                    STEP 01 / 04
+                  </span>
                   <h2 className="font-headline text-headline-md text-on-surface">
                     Tracing the words
                   </h2>
@@ -1956,67 +2108,98 @@ export function DesktopLandingStage({
                   </svg>
                 )}
 
-                <div className="flex flex-col gap-8 relative z-10">
-                  <div className="w-[560px] max-w-full -mt-2">
-                    {reducedMotion ? (
-                      <div className="w-[560px] max-w-full">
-                        <TravelingTile
-                          text={text}
-                          tokens={analysis.tokens}
-                          isHeroEditable={false}
-                          activeStep={1}
-                          onNextSlide={() => scrollToStepTime(2.88, false)}
-                          isStaticFallback
-                        />
-                      </div>
-                    ) : (
-                      <div
-                        data-tile-dock="trace"
-                        ref={(el) => {
-                          dockRefs.current.trace = el;
-                        }}
-                        aria-hidden="true"
-                        className="w-[560px] max-w-full min-h-[164px] pointer-events-none"
-                      />
-                    )}
-                  </div>
-
-                  <div className="w-full max-w-[560px] ml-auto flex flex-col justify-center gap-3.5">
-                    {[...analysis.classifications].reverse().map((c, idx) => {
-                      const offsets = ['md:mr-6', 'md:mr-0', 'md:mr-10'];
-                      return (
-                        <div
-                          key={c.id}
-                          data-trace-card={c.id}
-                          data-span-target={c.spanId || ''}
-                          data-vague-target={c.vagueId || ''}
-                          className={`bg-surface-container border ${c.kind === 'vague' ? 'border-primary/50' : 'border-success/45'
-                            } rounded-md px-5 py-4 space-y-1 ${offsets[idx % offsets.length]}`}
+                {(() => {
+                  const topTrace = analysis.classifications[0] || null;
+                  const rightTrace = analysis.classifications[1] || null;
+                  const bottomTraces = analysis.classifications.slice(2);
+                  const renderTraceCard = (c, anchor, extraClass = '') => (
+                    <div
+                      key={c.id}
+                      data-trace-card={c.id}
+                      data-span-target={c.spanId || ''}
+                      data-vague-target={c.vagueId || ''}
+                      data-anchor={anchor}
+                      className={`bg-surface-container border ${c.kind === 'vague' ? 'border-primary/50' : 'border-success/45'
+                        } rounded-md px-5 py-4 space-y-1.5 ${extraClass}`}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span
+                          className={`font-crimson-italic text-[22px] leading-snug truncate ${c.kind === 'vague' ? 'text-primary' : 'text-on-surface'
+                            }`}
                         >
-                          <div className="flex items-center justify-between gap-3">
-                            <span
-                              className={`font-crimson-italic text-[22px] leading-snug truncate ${c.kind === 'vague' ? 'text-primary' : 'text-on-surface'
-                                }`}
-                            >
-                              “{c.word}”
-                            </span>
-                            <span
-                              className={`font-fragment text-xs shrink-0 ${c.kind === 'vague' ? 'text-primary' : 'text-on-success-container'
-                                }`}
-                            >
-                              {c.badge}
-                            </span>
-                          </div>
-                          <p className="text-xs text-on-surface-variant">
-                            {c.kind === 'vague'
-                              ? 'Subjective wording flagged by lexicon — needs a concrete client decision.'
-                              : 'Exact quote verified verbatim in code — never assumed or paraphrased.'}
-                          </p>
+                          “{c.word}”
+                        </span>
+                        <span
+                          className={`font-fragment text-xs shrink-0 ${c.kind === 'vague' ? 'text-primary' : 'text-on-success-container'
+                            }`}
+                        >
+                          {c.badge}
+                        </span>
+                      </div>
+                      <p className="text-xs leading-relaxed text-on-surface-variant">
+                        {c.kind === 'vague'
+                          ? 'Subjective wording flagged by lexicon — needs a concrete client decision.'
+                          : 'Exact quote verified verbatim in code — never assumed or paraphrased.'}
+                      </p>
+                    </div>
+                  );
+
+                  return (
+                    <div className="my-auto flex flex-col gap-10 relative z-10">
+                      {topTrace && (
+                        <div className="flex justify-center">
+                          {renderTraceCard(topTrace, 'top', 'w-full max-w-[460px]')}
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                      )}
+
+                      <div className="flex items-center justify-center gap-10">
+                        <div className="w-[500px] max-w-full shrink-0">
+                          {reducedMotion ? (
+                            <div className="w-[500px] max-w-full">
+                              <TravelingTile
+                                text={text}
+                                tokens={analysis.tokens}
+                                isHeroEditable={false}
+                                activeStep={1}
+                                onNextSlide={() => scrollToStepTime(2.88, false)}
+                                isStaticFallback
+                              />
+                            </div>
+                          ) : (
+                            <div
+                              data-tile-dock="trace"
+                              ref={(el) => {
+                                dockRefs.current.trace = el;
+                              }}
+                              aria-hidden="true"
+                              className="w-[500px] max-w-full min-h-[88px] pointer-events-none"
+                            />
+                          )}
+                        </div>
+
+                        {rightTrace && renderTraceCard(rightTrace, 'right', 'w-[280px] shrink-0 py-5')}
+                      </div>
+
+                      {bottomTraces.length > 0 && (
+                        <div
+                          className={
+                            bottomTraces.length === 1
+                              ? 'flex justify-center'
+                              : 'grid grid-cols-2 gap-4 w-full max-w-[820px] mx-auto'
+                          }
+                        >
+                          {bottomTraces.map((c) =>
+                            renderTraceCard(
+                              c,
+                              'bottom',
+                              bottomTraces.length === 1 ? 'w-full max-w-[460px]' : 'w-full'
+                            )
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </section>
@@ -2039,9 +2222,29 @@ export function DesktopLandingStage({
             <div className="w-full max-w-6xl mx-auto xl:pr-20">
               <div
                 ref={questionsCanvasRef}
-                className="bg-surface-container/40 border border-outline rounded-tile p-9 pb-12 relative min-h-[540px]"
+                className="bg-surface-container/40 border border-outline rounded-tile p-8 pb-10 relative min-h-[600px] flex flex-col"
               >
-                <div className="flex items-center justify-end mb-6">
+                <div className="flex items-center justify-between gap-4 mb-4">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/30 font-fragment text-mono-xs text-primary tracking-wider">
+                      STEP 02 / 04
+                    </span>
+                    <button
+                      id="answer-all-questions-btn"
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => {
+                        stopAutoScroll();
+                        setAllQuestionsOpen(true);
+                      }}
+                      className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md bg-primary text-on-primary font-label text-xs font-semibold hover:opacity-90 transition-opacity shadow-[0_6px_18px_-6px_rgba(240,112,48,0.65)]"
+                    >
+                      <span>Answer all questions</span>
+                      <span className="px-1.5 py-0.5 rounded bg-black/25 font-fragment text-[10px] leading-none">
+                        {(analysis.allQuestions || []).filter((q) => Boolean(selectedAnswers[q.id]?.trim?.())).length}/{(analysis.allQuestions || []).length}
+                      </span>
+                    </button>
+                  </div>
                   <h2 className="font-headline text-headline-md text-on-surface">
                     Questions on the tile
                   </h2>
@@ -2069,100 +2272,119 @@ export function DesktopLandingStage({
                   </svg>
                 )}
 
-                <div className="grid grid-cols-12 gap-6 items-start relative z-10">
-                  <div className="col-span-12 md:col-span-5 md:pt-12">
-                    {reducedMotion ? (
-                      <div className="w-[460px] max-w-full">
-                        <TravelingTile
-                          text={text}
-                          tokens={analysis.tokens}
-                          isHeroEditable={false}
-                          activeStep={2}
-                          onNextSlide={() => scrollToStepTime(3.88, false)}
-                          isStaticFallback
-                        />
-                      </div>
-                    ) : (
-                      <div
-                        data-tile-dock="questions"
-                        ref={(el) => {
-                          dockRefs.current.questions = el;
-                        }}
-                        aria-hidden="true"
-                        className="w-[460px] max-w-full min-h-[150px] pointer-events-none"
-                      />
-                    )}
-                  </div>
+                {(() => {
+                  const topQ = vagueQuestions[0] || null;
+                  const rightQ = vagueQuestions.length >= 3 ? vagueQuestions[2] : null;
+                  const bottomQs =
+                    vagueQuestions.length >= 2
+                      ? [vagueQuestions[1], ...vagueQuestions.slice(3)]
+                      : [];
 
-                  <div className="col-span-12 md:col-span-6 md:col-start-7 flex flex-col justify-center gap-4">
-                    {vagueQuestions.length > 0 ? (
-                      vagueQuestions.map((q, idx) => (
-                        <div
-                          key={q.id}
-                          data-question-bubble={q.id}
-                          data-span-target={q.spanId || ''}
-                          data-vague-target={q.vagueId || ''}
-                          className={`bg-surface-container border border-outline rounded-md p-5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)] ${idx % 2 === 1 ? 'md:ml-6' : 'md:mr-4'
-                            }`}
-                        >
-                          <header className="mb-2 flex items-center justify-between gap-2">
-                            <span className="font-fragment text-xs text-primary">
-                              FROM “{q.word.toUpperCase()}”
-                            </span>
-                            <span className="font-fragment text-xs text-on-surface-variant">
-                              {q.category}
-                            </span>
-                          </header>
-                          <p className="text-[16px] leading-snug text-on-surface mb-3 text-balance">
-                            {q.question}
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {q.chips.map((chip) => {
-                              const isSelected = selectedAnswers[q.id] === chip.label;
-                              return (
-                                <button
-                                  key={chip.label}
-                                  type="button"
-                                  onMouseDown={(e) => e.preventDefault()}
-                                  onClick={() => {
-                                    stopAutoScroll();
-                                    onToggleAnswer(q.id, chip.label);
-                                  }}
-                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border font-fragment text-mono-xs transition-colors ${isSelected
-                                    ? 'bg-primary/15 border-primary text-primary'
-                                    : 'bg-surface-container-high border-outline text-on-surface-variant hover:border-primary hover:text-on-surface'
-                                    }`}
-                                >
-                                  {chip.icon && (
-                                    <span
-                                      className="material-symbols-outlined text-body-sm text-primary"
-                                      aria-hidden="true"
-                                    >
-                                      {chip.icon}
-                                    </span>
-                                  )}
-                                  <span>{chip.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div
-                        data-question-bubble="none"
-                        className="bg-surface-container border border-outline rounded-md p-4"
-                      >
-                        <span className="font-fragment text-mono-xs text-on-success-container block mb-1">
-                          NO VAGUE PHRASES DETECTED
+                  const renderQuestionCard = (q, anchor, extraClass = '') => (
+                    <div
+                      key={q.id}
+                      data-question-bubble={q.id}
+                      data-span-target={q.spanId || ''}
+                      data-vague-target={q.vagueId || ''}
+                      data-anchor={anchor}
+                      className={`bg-surface-container border border-outline rounded-md p-4 px-5 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)] ${extraClass}`}
+                    >
+                      <header className="mb-1.5 flex items-center justify-between gap-2">
+                        <span className="font-fragment text-xs text-primary">
+                          FROM “{q.word.toUpperCase()}”
                         </span>
-                        <p className="text-body-sm text-on-surface-variant">
-                          All stated words in this message are concrete. Continue to Baseline check to inspect any missing project details.
-                        </p>
+                        <span className="font-fragment text-xs text-on-surface-variant">
+                          {q.category}
+                        </span>
+                      </header>
+                      <p className="text-[15px] leading-snug text-on-surface mb-3 text-balance">
+                        {q.question}
+                      </p>
+                      <input
+                        type="text"
+                        aria-label={`Answer for ${q.word}`}
+                        value={selectedAnswers[q.id] || ''}
+                        onFocus={() => stopAutoScroll()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        onChange={(e) => onSetAnswer?.(q.id, e.target.value)}
+                        placeholder="Type your answer..."
+                        className="w-full rounded border border-outline bg-surface-container-high/80 px-3 py-1.5 text-xs text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none transition-colors"
+                      />
+                    </div>
+                  );
+
+                  return (
+                    <div className="my-auto flex flex-col gap-10 relative z-10">
+                      {topQ && (
+                        <div className="flex justify-center">
+                          {renderQuestionCard(topQ, 'top', 'w-full max-w-[540px]')}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-center gap-10">
+                        <div className="w-[500px] max-w-full shrink-0">
+                          {reducedMotion ? (
+                            <div className="w-[500px] max-w-full">
+                              <TravelingTile
+                                text={text}
+                                tokens={analysis.tokens}
+                                isHeroEditable={false}
+                                activeStep={2}
+                                onNextSlide={() => scrollToStepTime(3.88, false)}
+                                isStaticFallback
+                              />
+                            </div>
+                          ) : (
+                            <div
+                              data-tile-dock="questions"
+                              ref={(el) => {
+                                dockRefs.current.questions = el;
+                              }}
+                              aria-hidden="true"
+                              className="w-[500px] max-w-full min-h-[88px] pointer-events-none"
+                            />
+                          )}
+                        </div>
+
+                        {rightQ && renderQuestionCard(rightQ, 'right', 'w-[320px] shrink-0')}
                       </div>
-                    )}
-                  </div>
-                </div>
+
+                      {bottomQs.length > 0 ? (
+                        <div
+                          className={
+                            bottomQs.length === 1
+                              ? 'flex justify-center'
+                              : 'grid grid-cols-2 gap-4 w-full max-w-[860px] mx-auto'
+                          }
+                        >
+                          {bottomQs.map((q) =>
+                            renderQuestionCard(
+                              q,
+                              'bottom',
+                              bottomQs.length === 1 ? 'w-full max-w-[540px]' : 'w-full'
+                            )
+                          )}
+                        </div>
+                      ) : (
+                        vagueQuestions.length === 0 && (
+                          <div className="flex justify-center">
+                            <div
+                              data-question-bubble="none"
+                              className="w-full max-w-[520px] bg-surface-container border border-outline rounded-md p-4"
+                            >
+                              <span className="font-fragment text-mono-xs text-on-success-container block mb-1">
+                                NO VAGUE PHRASES DETECTED
+                              </span>
+                              <p className="text-body-sm text-on-surface-variant">
+                                All stated words in this message are concrete. Continue to Baseline check to inspect any missing project details.
+                              </p>
+                            </div>
+                          </div>
+                        )
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </section>
@@ -2183,146 +2405,170 @@ export function DesktopLandingStage({
             }
           >
             <div className="w-full max-w-6xl mx-auto xl:pr-20">
-              <div className="bg-surface-container/40 border border-outline rounded-tile p-9 pb-12 relative min-h-[628px] flex flex-col">
-                <div className="flex items-center justify-end mb-6">
+              <div
+                ref={baselineCanvasRef}
+                className="bg-surface-container/40 border border-outline rounded-tile p-8 pb-10 relative min-h-[628px] flex flex-col"
+              >
+                <div className="flex items-center justify-between gap-4 mb-4">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/30 font-fragment text-mono-xs text-primary tracking-wider">
+                    STEP 03 / 04
+                  </span>
                   <h2 className="font-headline text-headline-md text-on-surface">
                     Baseline check
                   </h2>
                 </div>
 
-                <div className="my-auto">
-                <div className="flex flex-col items-center">
-                  {reducedMotion ? (
-                    <div className="w-[560px] max-w-full">
-                      <TravelingTile
-                        text={text}
-                        tokens={analysis.tokens}
-                        isHeroEditable={false}
-                        activeStep={3}
-                        onNextSlide={() => scrollToStepTime(4.88, false)}
-                        isStaticFallback
-                      />
-                    </div>
-                  ) : (
-                    <div
-                      data-tile-dock="baseline"
-                      ref={(el) => {
-                        dockRefs.current.baseline = el;
-                      }}
-                      aria-hidden="true"
-                      className="w-[560px] max-w-full min-h-[120px] pointer-events-none"
-                    />
-                  )}
-                </div>
+                {reducedMotion && (
+                  <svg
+                    ref={baselineSvgRef}
+                    className="pointer-events-none absolute inset-0 w-full h-full z-[5]"
+                    aria-hidden="true"
+                  >
+                    {baselinePaths.map((p) => {
+                      const stroke =
+                        p.status === 'Clear'
+                          ? '#22C55E'
+                          : p.status === 'Vague'
+                            ? '#F07030'
+                            : 'rgba(239, 68, 68, 0.72)';
+                      return (
+                        <path
+                          key={p.id}
+                          data-draw-path
+                          d={p.d}
+                          fill="none"
+                          stroke={stroke}
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          opacity="0.95"
+                        />
+                      );
+                    })}
+                  </svg>
+                )}
 
-                <div className="flex flex-col md:flex-row items-end gap-5">
-                  <div className="flex-1 w-full flex flex-col">
-                    <svg
-                      className="w-full h-14 block overflow-visible"
-                      viewBox="0 0 500 56"
-                      preserveAspectRatio="none"
-                      fill="none"
-                      aria-hidden="true"
-                    >
-                      {analysis.baseline.map((b, idx) => {
-                        const xs = [50, 150, 250, 350, 450];
-                        const x = xs[idx] ?? 250;
-                        const stroke =
-                          b.status === 'Clear'
-                            ? '#22C55E'
-                            : b.status === 'Vague'
-                              ? '#F07030'
-                              : 'rgba(239, 68, 68, 0.65)';
-                        return (
-                          <path
-                            key={b.key}
-                            data-draw-path
-                            pathLength="100"
-                            d={`M 250 0 C 250 28, ${x} 24, ${x} 56`}
-                            stroke={stroke}
-                            strokeWidth={b.status === 'Missing' ? '1.3' : '1.6'}
-                          />
-                        );
-                      })}
-                    </svg>
-                    <div className="grid grid-cols-5 gap-3 w-full">
-                      {analysis.baseline.map((b) => {
-                        const hints = {
-                          scope: 'Pages & core features',
-                          timeline: 'Target launch date',
-                          content: 'Copy, logo & assets',
-                          acceptance: 'Revisions & sign-off',
-                          budget: 'Price & constraints',
-                        };
-                        return (
-                          <div
-                            key={b.key}
-                            data-baseline-card
-                            className={`bg-surface-container border ${b.status === 'Clear'
-                              ? 'border-success/50'
-                              : b.status === 'Vague'
-                                ? 'border-primary/50'
-                                : 'border-error/40'
-                              } rounded-md p-4 flex flex-col justify-between gap-3 min-w-0 min-h-[124px]`}
-                          >
-                            <div>
-                              <span className="block text-[15.5px] font-medium text-on-surface leading-snug break-words">
-                                {b.label}
-                              </span>
-                              <span className="mt-1 block text-xs text-on-surface-variant leading-snug">
-                                {hints[b.key] || 'Checked in code'}
-                              </span>
+                {(() => {
+                  const hints = {
+                    scope: 'Pages & core features',
+                    timeline: 'Target launch date',
+                    content: 'Copy, logo & assets',
+                    acceptance: 'Revisions & sign-off',
+                    budget: 'Price & constraints',
+                  };
+                  const [bScope, bTimeline, bContent, bAcceptance, bBudget] = analysis.baseline;
+                  const renderBaselineCard = (b, anchor, anchorX, extraClass = '') => {
+                    if (!b) return null;
+                    return (
+                      <div
+                        key={b.key}
+                        data-baseline-card
+                        data-anchor={anchor}
+                        data-anchor-x={anchorX || ''}
+                        data-status={b.status}
+                        className={`bg-surface-container border ${b.status === 'Clear'
+                          ? 'border-success/50'
+                          : b.status === 'Vague'
+                            ? 'border-primary/50'
+                            : 'border-error/40'
+                          } rounded-md p-4 flex flex-col justify-between gap-2.5 min-w-0 ${extraClass}`}
+                      >
+                        <div>
+                          <span className="block text-[15px] font-medium text-on-surface leading-snug break-words">
+                            {b.label}
+                          </span>
+                          <span className="mt-1 block text-xs text-on-surface-variant leading-snug">
+                            {hints[b.key] || 'Checked in code'}
+                          </span>
+                        </div>
+                        <span
+                          role="status"
+                          className={`inline-flex self-start px-2.5 py-0.5 rounded-sm font-fragment text-xs ${badgeClasses(
+                            b.status
+                          )}`}
+                        >
+                          {b.status}
+                        </span>
+                      </div>
+                    );
+                  };
+
+                  return (
+                    <div className="my-auto flex flex-col gap-10 relative z-10">
+                      {/* Top row: 2 baseline cards above Main Request */}
+                      <div className="flex items-stretch justify-center gap-12 pr-24">
+                        {renderBaselineCard(bScope, 'top', '0.30', 'w-[260px]')}
+                        {renderBaselineCard(bTimeline, 'top', '0.72', 'w-[260px]')}
+                      </div>
+
+                      {/* Middle row: Main Request tile + right baseline card */}
+                      <div className="flex items-center justify-center gap-10">
+                        <div className="w-[500px] max-w-full shrink-0">
+                          {reducedMotion ? (
+                            <div className="w-[500px] max-w-full">
+                              <TravelingTile
+                                text={text}
+                                tokens={analysis.tokens}
+                                isHeroEditable={false}
+                                activeStep={3}
+                                isStaticFallback
+                              />
                             </div>
+                          ) : (
+                            <div
+                              data-tile-dock="baseline"
+                              ref={(el) => {
+                                dockRefs.current.baseline = el;
+                              }}
+                              aria-hidden="true"
+                              className="w-[500px] max-w-full min-h-[88px] pointer-events-none"
+                            />
+                          )}
+                        </div>
+                        {renderBaselineCard(bContent, 'right', '', 'w-[250px] shrink-0')}
+                      </div>
+
+                      {/* Bottom row: 2 baseline cards below Main Request + Percent checker on bottom-right */}
+                      <div className="flex items-stretch justify-center gap-8">
+                        {renderBaselineCard(bAcceptance, 'bottom', '0.28', 'w-[240px]')}
+                        {renderBaselineCard(bBudget, 'bottom', '0.72', 'w-[240px]')}
+                        <div className="w-[230px] shrink-0 bg-surface-container border border-outline rounded-md p-4 flex items-center gap-4">
+                          <svg
+                            className="w-16 h-16 -rotate-90 shrink-0"
+                            viewBox="0 0 64 64"
+                            aria-label={`${analysis.clarityPct}% baseline clarity`}
+                          >
+                            <circle cx="32" cy="32" r="26" stroke="#2A2A2A" strokeWidth="5" fill="none" />
+                            <circle
+                              ref={ringCircleRef}
+                              cx="32"
+                              cy="32"
+                              r="26"
+                              stroke="#F07030"
+                              strokeWidth="5"
+                              fill="none"
+                              strokeDasharray={RING_CIRCUMFERENCE.toFixed(2)}
+                              strokeDashoffset={
+                                reducedMotion ? targetDashOffset.toFixed(2) : RING_CIRCUMFERENCE.toFixed(2)
+                              }
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                          <div>
                             <span
-                              role="status"
-                              className={`inline-flex self-start px-2.5 py-0.5 rounded-sm font-fragment text-xs ${badgeClasses(
-                                b.status
-                              )}`}
+                              ref={ringPctRef}
+                              className="font-headline text-headline-sm text-on-surface tabular-nums block"
                             >
-                              {b.status}
+                              {analysis.clarityPct}%
+                            </span>
+                            <span className="font-fragment text-mono-xs text-on-surface-variant">
+                              {analysis.clearCount} / {analysis.baseline.length} CLEAR
                             </span>
                           </div>
-                        );
-                      })}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-
-                  <div className="bg-surface-container border border-outline rounded-md p-4 flex items-center gap-4 shrink-0">
-                    <svg
-                      className="w-16 h-16 -rotate-90"
-                      viewBox="0 0 64 64"
-                      aria-label={`${analysis.clarityPct}% baseline clarity`}
-                    >
-                      <circle cx="32" cy="32" r="26" stroke="#2A2A2A" strokeWidth="5" fill="none" />
-                      <circle
-                        ref={ringCircleRef}
-                        cx="32"
-                        cy="32"
-                        r="26"
-                        stroke="#F07030"
-                        strokeWidth="5"
-                        fill="none"
-                        strokeDasharray={RING_CIRCUMFERENCE.toFixed(2)}
-                        strokeDashoffset={
-                          reducedMotion ? targetDashOffset.toFixed(2) : RING_CIRCUMFERENCE.toFixed(2)
-                        }
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                    <div>
-                      <span
-                        ref={ringPctRef}
-                        className="font-headline text-headline-sm text-on-surface tabular-nums block"
-                      >
-                        {analysis.clarityPct}%
-                      </span>
-                      <span className="font-fragment text-mono-xs text-on-surface-variant">
-                        {analysis.clearCount} / {analysis.baseline.length} CLEAR
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                </div>
+                  );
+                })()}
               </div>
             </div>
           </section>
@@ -2344,7 +2590,10 @@ export function DesktopLandingStage({
           >
             <div className="w-full max-w-6xl mx-auto xl:pr-20">
               <div className="bg-surface-container/40 border border-outline rounded-tile p-9 pb-12 relative min-h-[628px] flex flex-col justify-between">
-                <div className="flex items-center justify-end mb-5">
+                <div className="flex items-center justify-between gap-4 mb-5">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/30 font-fragment text-mono-xs text-primary tracking-wider">
+                    STEP 04 / 04
+                  </span>
                   <h2 className="font-headline text-headline-md text-on-surface">
                     Becoming the brief
                   </h2>
@@ -2360,9 +2609,6 @@ export function DesktopLandingStage({
                         5 SECTIONS · TRACED TO SOURCE
                       </span>
                     </div>
-                    <span className="px-2.5 py-1 rounded-sm bg-primary-container text-on-primary-container font-fragment text-mono-xs">
-                      DRAFT v1.0
-                    </span>
                   </header>
 
                   <div className="space-y-3 mb-5">
@@ -2385,7 +2631,7 @@ export function DesktopLandingStage({
                             dockRefs.current.brief = el;
                           }}
                           aria-hidden="true"
-                          className="w-[700px] max-w-full mx-auto min-h-[120px] pointer-events-none"
+                          className="w-[700px] max-w-full mx-auto min-h-[88px] pointer-events-none"
                         />
                       )}
                     </div>
@@ -2477,122 +2723,136 @@ export function DesktopLandingStage({
               </div>
             </div>
           </section>
-
-          {/* =========================================================
-               FRAME 5: FINAL CTA (Centered Floating Brief + CTA)
-               ========================================================= */}
-          <section
-            id="final-cta"
-            data-step="5"
-            ref={(el) => {
-              frameRefs.current[5] = el;
-            }}
-            className={
-              reducedMotion
-                ? 'py-14 flex flex-col items-center text-center space-y-6'
-                : 'absolute inset-0 flex flex-col items-center justify-center text-center'
-            }
-          >
-            <div
-              data-final-fade
-              className="bg-surface-container border border-outline rounded-tile p-5 max-w-xl w-full shadow-[0_0_64px_-14px_rgba(240,112,48,0.22)] mb-5 text-left"
-            >
-              <div className="flex items-center justify-between mb-3 pb-2 border-b border-outline">
-                <span className="font-headline text-label-lg text-on-surface">Project Brief</span>
-                <span className="font-fragment text-mono-xs text-primary">
-                  {analysis.clarityPct}% CLARITY · {analysis.clearCount}/5 CLEAR
-                </span>
-              </div>
-
-              <div className="flex justify-center mb-4">
-                {reducedMotion ? (
-                  <div className="w-[395px] max-w-full">
-                    <TravelingTile
-                      text={text}
-                      tokens={analysis.tokens}
-                      isHeroEditable={false}
-                      activeStep={5}
-                      onBackToTop={handleBackToTopClick}
-                      isAtFinalSlide
-                      isStaticFallback
-                    />
-                  </div>
-                ) : (
-                  <div
-                    data-tile-dock="final"
-                    ref={(el) => {
-                      dockRefs.current.final = el;
-                    }}
-                    aria-hidden="true"
-                    className="w-[395px] max-w-full min-h-[84px] pointer-events-none"
-                  />
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-outline-variant">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={onCopyBrief}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm hover:border-primary transition-colors"
-                  >
-                    Copy Brief
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={onDownloadMd}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded bg-surface-container-high border border-outline text-on-surface font-label text-body-sm hover:border-primary transition-colors"
-                  >
-                    Download .md
-                  </button>
-                </div>
-                {feedbackMsg && (
-                  <span className="font-fragment text-mono-xs text-on-success-container">
-                    {feedbackMsg}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div
-              data-final-part
-              className="bg-surface-container border border-outline rounded-tile p-7 max-w-xl w-full shadow-[0_0_80px_-12px_rgba(240,112,48,0.28)] mb-5"
-            >
-              <span className="font-fragment text-mono-xs uppercase tracking-widest text-primary block mb-2">
-                READY TO TRACE
-              </span>
-              <h2 className="font-headline text-headline-lg text-on-surface text-balance mb-3">
-                Stop guessing what your client meant.
-              </h2>
-              <p className="text-body-md text-on-surface-variant mb-5 text-pretty">
-                Paste a real Slack message, email, or voice note and generate a traceable brief in seconds.
-              </p>
-              <Link
-                to="/intake"
-                id="final-try-btn"
-                onClick={() => clearWorkspace({ silent: true })}
-                className="inline-flex items-center justify-center gap-2 px-8 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90 transition-opacity"
-              >
-                <span>Try it with your own client message</span>
-              </Link>
-            </div>
-
-            <footer
-              data-final-part
-              className="w-full max-w-4xl pt-4 border-t border-outline-variant flex flex-col sm:flex-row items-center justify-between gap-4 text-on-surface-variant"
-            >
-              <span className="font-fragment text-mono-xs">
-                ClearScope
-              </span>
-              <span className="font-fragment text-mono-xs">
-                Every requirement traced to the words that started it.
-              </span>
-            </footer>
-          </section>
         </div>
       </main>
+
+      {/* Answer All Questions Popup Modal (mirrors Workspace Questions tab) */}
+      {allQuestionsOpen && (() => {
+        const allQs = analysis.allQuestions || [];
+        const answeredCount = allQs.filter((q) => Boolean(selectedAnswers[q.id]?.trim?.())).length;
+        const filteredQs = allQs.filter((q) => {
+          const isAnswered = Boolean(selectedAnswers[q.id]?.trim?.());
+          if (modalFilter === 'open') return !isAnswered;
+          if (modalFilter === 'answered') return isAnswered;
+          return true;
+        });
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="all-questions-modal-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setAllQuestionsOpen(false);
+            }}
+            onWheel={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-6"
+          >
+            <div className="w-full max-w-2xl max-h-[82vh] flex flex-col bg-[#141414]/95 border border-outline rounded-tile shadow-[0_24px_80px_-16px_rgba(0,0,0,0.85),0_0_48px_-12px_rgba(240,112,48,0.22)] overflow-hidden">
+              <header className="px-6 py-4 border-b border-outline flex items-center justify-between gap-4 shrink-0">
+                <div>
+                  <h3 id="all-questions-modal-title" className="font-headline text-headline-sm text-on-surface">
+                    Questions to Clarify
+                  </h3>
+                  <p className="text-xs text-on-surface-variant mt-0.5">
+                    Answer all vague phrases and missing baseline areas ({answeredCount} of {allQs.length} answered) — updates your brief live.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close questions modal"
+                  onClick={() => setAllQuestionsOpen(false)}
+                  className="w-8 h-8 rounded-md border border-outline bg-surface-container-high text-on-surface-variant hover:text-on-surface hover:border-primary flex items-center justify-center transition-colors shrink-0"
+                >
+                  ✕
+                </button>
+              </header>
+
+              <div className="px-6 pt-3 border-b border-outline flex items-center gap-5 shrink-0">
+                {[
+                  { id: 'all', label: `All (${allQs.length})` },
+                  { id: 'open', label: `Open (${allQs.length - answeredCount})` },
+                  { id: 'answered', label: `Confirmed (${answeredCount})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setModalFilter(tab.id)}
+                    className={`pb-2.5 text-xs font-medium border-b-2 -mb-px transition-colors ${
+                      modalFilter === tab.id
+                        ? 'border-primary text-on-surface'
+                        : 'border-transparent text-on-surface-variant hover:text-on-surface'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex-1 overflow-y-auto divide-y divide-outline/60 px-6">
+                {filteredQs.length === 0 ? (
+                  <div className="py-10 text-center text-sm text-on-surface-variant">
+                    No questions in this view.
+                  </div>
+                ) : (
+                  filteredQs.map((q, idx) => {
+                    const val = selectedAnswers[q.id] || '';
+                    const isAnswered = Boolean(val.trim());
+                    return (
+                      <div key={q.id} className="py-4 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-fragment text-xs text-primary shrink-0">
+                              {idx + 1}.
+                            </span>
+                            <span className="font-fragment text-[11px] text-primary truncate">
+                              {q.word ? `FROM “${q.word.toUpperCase()}”` : `MISSING BASELINE · ${q.category}`}
+                            </span>
+                          </div>
+                          <span
+                            className={`font-fragment text-[11px] shrink-0 ${
+                              isAnswered ? 'text-on-success-container' : 'text-primary'
+                            }`}
+                          >
+                            {isAnswered ? 'Confirmed' : 'Open'}
+                          </span>
+                        </div>
+
+                        <p className="text-sm text-on-surface leading-snug">
+                          {q.question}
+                        </p>
+
+                        <input
+                          type="text"
+                          aria-label={`Answer for question ${idx + 1}`}
+                          value={val}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          onChange={(e) => onSetAnswer?.(q.id, e.target.value)}
+                          placeholder="Type the client's answer..."
+                          className="w-full rounded-md border border-outline bg-surface-container-high/80 px-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none transition-colors"
+                        />
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <footer className="px-6 py-3.5 border-t border-outline flex items-center justify-between gap-4 shrink-0 bg-surface-container/60">
+                <span className="font-fragment text-mono-xs text-on-surface-variant">
+                  CLARITY: {analysis.clarityPct}% ({analysis.clearCount}/5 CLEAR)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAllQuestionsOpen(false)}
+                  className="px-5 py-1.5 rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90 transition-opacity"
+                >
+                  Done
+                </button>
+              </footer>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

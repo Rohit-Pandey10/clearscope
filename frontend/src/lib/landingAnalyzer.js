@@ -485,14 +485,64 @@ export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
   });
 }
 
+const BASELINE_MISSING_QUESTIONS = {
+  scope: {
+    category: 'SCOPE',
+    question: 'What exact pages, screens, or core features are in scope for launch?',
+    chips: [{ label: '5-page marketing site' }, { label: 'Landing + checkout' }],
+  },
+  timeline: {
+    category: 'TIMELINE',
+    question: 'What exact target launch date are you aiming for, and is anything driving it?',
+    chips: [{ label: 'In 4 weeks', icon: 'calendar_today' }, { label: 'End of next month', icon: 'calendar_today' }],
+  },
+  content: {
+    category: 'CONTENT & ASSETS',
+    question: 'Who is providing the copy, logo, brand assets, and photography — and when will they be ready?',
+    chips: [{ label: 'Client provides all copy & assets' }, { label: 'Need copywriting included' }],
+  },
+  acceptance: {
+    category: 'DEFINITION OF DONE',
+    question: 'How many revision rounds are included, and who gives final sign-off before launch?',
+    chips: [{ label: '2 revision rounds · founder sign-off' }, { label: '1 round · team review' }],
+  },
+  budget: {
+    category: 'BUDGET',
+    question: 'What is the target budget range or hard ceiling for this project?',
+    chips: [{ label: '$3k – $5k' }, { label: '$5k – $10k' }],
+  },
+};
+
 function assembleLandingResult({ text, tokens, kept, questions, selectedAnswers, sourceMode }) {
   const clearItems = kept.filter((s) => s.kind === 'clear');
   const vagueItems = kept.filter((s) => s.kind === 'vague');
 
   const hasClear = (key) => clearItems.some((i) => i.baseline === key);
   const hasVague = (key) => vagueItems.some((i) => i.baseline === key);
+
+  const missingQuestions = ['scope', 'timeline', 'content', 'acceptance', 'budget']
+    .filter((key) => !hasClear(key) && !hasVague(key))
+    .map((key) => {
+      const id = `baseline-${key}`;
+      const meta = BASELINE_MISSING_QUESTIONS[key];
+      return {
+        id,
+        spanId: null,
+        vagueId: null,
+        word: null,
+        category: meta.category,
+        baseline: key,
+        question: meta.question,
+        chips: meta.chips,
+        defaultResolution: null,
+        selectedAnswer: selectedAnswers[id] || null,
+      };
+    });
+
+  const allQuestions = [...questions, ...missingQuestions];
+
   const hasAnswered = (key) =>
-    questions.some((q) => q.baseline === key && Boolean(selectedAnswers[q.id]));
+    allQuestions.some((q) => q.baseline === key && Boolean(selectedAnswers[q.id]?.trim?.()));
 
   const statusFor = (key) => {
     if (hasClear(key) || hasAnswered(key)) return 'Clear';
@@ -578,6 +628,7 @@ ${brief.openGaps.length ? brief.openGaps.map((g) => `- ${g}`).join('\n') : '- No
     tokens,
     classifications,
     questions,
+    allQuestions,
     baseline,
     clearCount,
     clarityPct,

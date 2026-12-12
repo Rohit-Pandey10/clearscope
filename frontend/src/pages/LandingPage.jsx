@@ -113,6 +113,18 @@ export default function LandingPage() {
     setHeroCopyHidden(false);
   }, []);
 
+  const handleSetAnswer = useCallback((questionId, answerValue) => {
+    setSelectedAnswers((prev) => {
+      const next = { ...prev };
+      if (!answerValue) {
+        delete next[questionId];
+      } else {
+        next[questionId] = answerValue;
+      }
+      return next;
+    });
+  }, []);
+
   const handleToggleAnswer = useCallback((questionId, answerLabel) => {
     setSelectedAnswers((prev) => {
       const next = { ...prev };
@@ -189,6 +201,7 @@ export default function LandingPage() {
         onChangeText={handleChangeText}
         onSelectSample={handleSelectSample}
         onToggleAnswer={handleToggleAnswer}
+        onSetAnswer={handleSetAnswer}
         onCopyBrief={handleCopyBrief}
         onDownloadMd={handleDownloadMd}
         onShareBrief={handleShareBrief}
@@ -204,6 +217,7 @@ export default function LandingPage() {
         onChangeText={handleChangeText}
         onSelectSample={handleSelectSample}
         onToggleAnswer={handleToggleAnswer}
+        onSetAnswer={handleSetAnswer}
         onCopyBrief={handleCopyBrief}
         onDownloadMd={handleDownloadMd}
         onShareBrief={handleShareBrief}

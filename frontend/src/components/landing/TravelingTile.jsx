@@ -215,53 +215,6 @@ export const TravelingTile = forwardRef(function TravelingTile(
             </button>
           </div>
         </div>
-
-        {/* In-tile bottom-right Next slide / Back to top button (hidden on Hero, visible from Trace to end) */}
-        {!isHeroEditable && (onNextSlide || onBackToTop) && (
-          <div className="mt-14 flex items-center justify-end">
-            <button
-              ref={nextBtnRef}
-              id={isStaticFallback ? undefined : 'next-slide-btn'}
-              data-next-slide-trigger
-              type="button"
-              disabled={isBubbleAnimating}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={isAtFinalSlide ? onBackToTop : onNextSlide}
-              style={{
-                willChange: 'transform, opacity',
-                opacity: nextBtnHidden ? 0 : 1,
-                pointerEvents: nextBtnHidden || isBubbleAnimating ? 'none' : 'auto',
-              }}
-              className="relative z-20 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-md bg-primary text-on-primary font-label text-[13.5px] leading-none font-semibold tracking-wide transition-opacity duration-150 hover:opacity-90 disabled:opacity-70 whitespace-nowrap shadow-[0_6px_18px_-4px_rgba(240,112,48,0.5)]"
-            >
-              <span>{isAtFinalSlide ? 'Back to top' : 'Next slide'}</span>
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                aria-hidden="true"
-                className="w-3.5 h-3.5 shrink-0"
-              >
-                {isAtFinalSlide ? (
-                  <path
-                    d="M10 15.5V4.5M10 4.5L5.5 9M10 4.5L14.5 9"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                ) : (
-                  <path
-                    d="M10 4.5V15.5M10 15.5L5.5 11M10 15.5L14.5 11"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                )}
-              </svg>
-            </button>
-          </div>
-        )}
       </div>
     </article>
   );
