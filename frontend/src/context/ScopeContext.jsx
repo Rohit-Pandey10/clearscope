@@ -384,6 +384,21 @@ export function ScopeProvider({ children }) {
     notify,
   ]);
 
+  const clearWorkspace = useCallback((opts = {}) => {
+    localStorage.removeItem(STORAGE_KEY);
+    setRequestTitle('New request');
+    setBrief('');
+    setAnalysisResult(null);
+    setQuestions([]);
+    setGaps([]);
+    setRecommendations([]);
+    setChecklist([]);
+    setBriefValues({});
+    setAnalyzeError('');
+    setActiveHighlightId(null);
+    if (!opts?.silent) notify('Workspace cleared');
+  }, [notify]);
+
   const resetDemoState = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY);
     setRequestTitle(INITIAL_TITLE);
@@ -444,6 +459,7 @@ export function ScopeProvider({ children }) {
     applyRecommendations,
     toggleChecklistItem,
     saveShareableDraft,
+    clearWorkspace,
     resetDemoState,
   };
 

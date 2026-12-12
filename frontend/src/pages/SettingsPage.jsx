@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.
 import { useScope } from '../context/ScopeContext.jsx';
 
 export default function SettingsPage() {
-  const { requestTitle, setRequestTitle, serverHealth, saveShareableDraft, resetDemoState } =
+  const { requestTitle, setRequestTitle, serverHealth, saveShareableDraft, clearWorkspace } =
     useScope();
 
   return (
@@ -67,9 +67,9 @@ export default function SettingsPage() {
               Save Shareable Link
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={resetDemoState}>
+          <Button variant="outline" size="sm" onClick={clearWorkspace}>
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset to Sample Request
+            Reset Workspace
           </Button>
         </CardContent>
       </Card>

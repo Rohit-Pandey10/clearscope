@@ -16,6 +16,7 @@ import {
   TOTAL_TIMELINE_UNITS,
 } from './scrollConfig.js';
 import { SAMPLE_CHIPS } from '../../lib/landingAnalyzer.js';
+import { useScope } from '../../context/ScopeContext.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -42,6 +43,7 @@ export function DesktopLandingStage({
   feedbackMsg,
   onAnalyseTrigger,
 }) {
+  const { clearWorkspace } = useScope();
   const stageWrapRef = useRef(null);
   const stageRef = useRef(null);
   const tileRef = useRef(null);
@@ -1506,13 +1508,13 @@ export function DesktopLandingStage({
             >
               Open Workspace
             </Link>
-            <button
-              type="button"
-              onClick={handleReturnToHero}
+            <Link
+              to="/intake"
+              onClick={() => clearWorkspace({ silent: true })}
               className="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90 transition-opacity duration-150"
             >
               <span>Try ClearScope</span>
-            </button>
+            </Link>
           </nav>
         </div>
       </header>
@@ -2138,11 +2140,26 @@ export function DesktopLandingStage({
                   )}
 
                   <svg className="w-full max-w-lg h-10 mt-1" viewBox="0 0 480 40" fill="none" aria-hidden="true">
-                    <path data-draw-path d="M 240 0 L 48 38" stroke="#2A2A2A" strokeWidth="1.2" />
-                    <path data-draw-path d="M 240 0 L 144 38" stroke="#F07030" strokeWidth="1.2" strokeDasharray="3 3" />
-                    <path data-draw-path d="M 240 0 L 240 38" stroke="#2A2A2A" strokeWidth="1.2" />
-                    <path data-draw-path d="M 240 0 L 336 38" stroke="#2A2A2A" strokeWidth="1.2" />
-                    <path data-draw-path d="M 240 0 L 432 38" stroke="#2A2A2A" strokeWidth="1.2" />
+                    {analysis.baseline.map((b, idx) => {
+                      const xs = [48, 144, 240, 336, 432];
+                      const x = xs[idx] ?? 240;
+                      const stroke =
+                        b.status === 'Clear'
+                          ? '#22C55E'
+                          : b.status === 'Vague'
+                            ? '#F07030'
+                            : 'rgba(239, 68, 68, 0.55)';
+                      return (
+                        <path
+                          key={b.key}
+                          data-draw-path
+                          d={`M 240 0 L ${x} 38`}
+                          stroke={stroke}
+                          strokeWidth={b.status === 'Missing' ? '1.2' : '1.4'}
+                          strokeDasharray={b.status === 'Vague' ? '3 3' : undefined}
+                        />
+                      );
+                    })}
                   </svg>
                 </div>
 
@@ -2153,7 +2170,11 @@ export function DesktopLandingStage({
                         key={b.key}
                         data-baseline-card
                         className={`bg-surface-container border ${
-                          b.status === 'Vague' ? 'border-primary/50' : 'border-outline'
+                          b.status === 'Clear'
+                            ? 'border-success/50'
+                            : b.status === 'Vague'
+                              ? 'border-primary/50'
+                              : 'border-error/40'
                         } rounded-md p-3 flex flex-col justify-between gap-3 min-w-0`}
                       >
                         <span className="text-label-md text-on-surface leading-snug break-words">
@@ -2458,14 +2479,14 @@ export function DesktopLandingStage({
               <p className="text-body-md text-on-surface-variant mb-5 text-pretty">
                 Paste a real Slack message, email, or voice note and generate a traceable brief in seconds.
               </p>
-              <a
-                href="#hero"
+              <Link
+                to="/intake"
                 id="final-try-btn"
-                onClick={handleReturnToHero}
+                onClick={() => clearWorkspace({ silent: true })}
                 className="inline-flex items-center justify-center gap-2 px-8 py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90 transition-opacity"
               >
                 <span>Try it with your own client message</span>
-              </a>
+              </Link>
             </div>
 
             <footer

@@ -50,51 +50,46 @@ export const TravelingTile = forwardRef(function TravelingTile(
         isStaticFallback
           ? undefined
           : {
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              width: `${baseWidth}px`,
-              transformOrigin: 'top left',
-              willChange: 'transform, opacity',
-              zIndex: 30,
-            }
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            width: `${baseWidth}px`,
+            transformOrigin: 'top left',
+            willChange: 'transform, opacity',
+            zIndex: 30,
+          }
       }
       className={isHeroEditable ? 'pointer-events-auto' : 'pointer-events-none'}
     >
       <div
         data-tile-pulse
         style={{ willChange: 'transform' }}
-        className={`${
-          hasSeparateBackdrop
-            ? 'bg-transparent border border-transparent shadow-none'
-            : `prompt-tile-glass border ${
-                activeStep >= 4 ? 'border-primary/40' : 'border-outline'
-              }`
-        } rounded-tile px-6 pt-5 pb-6 text-left transition-colors duration-150`}
+        className={`${hasSeparateBackdrop
+          ? 'bg-transparent border border-transparent shadow-none'
+          : `prompt-tile-glass border ${activeStep >= 4 ? 'border-primary/40' : 'border-outline'
+          }`
+          } rounded-tile px-6 pt-5 pb-6 text-left transition-colors duration-150`}
       >
         <header className="flex items-center justify-between gap-gutter-sm mb-3">
           <span
-            className={`font-fragment text-mono-xs uppercase tracking-wider ${
-              activeStep >= 4 ? 'text-primary' : 'text-on-surface-variant'
-            }`}
+            className={`font-fragment text-mono-xs uppercase tracking-wider ${activeStep >= 4 ? 'text-primary' : 'text-on-surface-variant'
+              }`}
           >
             {headerTitle}
           </span>
         </header>
 
         <div
-          className={`relative flex items-center justify-between ${
-            isHeroEditable ? 'gap-4' : 'gap-0'
-          }`}
+          className={`relative flex items-center justify-between ${isHeroEditable ? 'gap-4' : 'gap-0'
+            }`}
         >
           <div className="flex-1 min-w-0 grid">
             {/* Editable Hero Input (visible at Step 0) */}
             <div
-              className={`col-start-1 row-start-1 flex items-center gap-1 transition-opacity duration-150 ${
-                isHeroEditable
-                  ? 'opacity-100 pointer-events-auto'
-                  : 'opacity-0 pointer-events-none'
-              }`}
+              className={`group col-start-1 row-start-1 flex items-center gap-1 transition-opacity duration-150 ${isHeroEditable
+                ? 'opacity-100 pointer-events-auto'
+                : 'opacity-0 pointer-events-none'
+                }`}
               aria-hidden={!isHeroEditable}
             >
               <label htmlFor="hero-prompt-input" className="sr-only">
@@ -108,17 +103,17 @@ export const TravelingTile = forwardRef(function TravelingTile(
                 value={text}
                 onChange={(e) => onChangeText(e.target.value)}
                 onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
                     onAnalyse();
                   }
                 }}
                 placeholder="Type a client message..."
                 aria-label="Original client message"
-                className="w-full resize-none bg-transparent border-0 p-0 font-crimson-italic text-[25px] leading-[34px] tracking-[-0.2px] text-on-surface focus:ring-0 focus:outline-none placeholder:text-on-surface-variant/60"
+                className="w-full resize-none bg-transparent border-0 p-0 font-crimson-italic text-[25px] leading-[34px] tracking-[-0.2px] text-on-surface caret-primary focus:ring-0 focus:outline-none placeholder:text-on-surface-variant/60"
               />
               <span
-                className="w-0.5 h-7 bg-primary blink-cursor shrink-0"
+                className="w-0.5 h-7 bg-primary blink-cursor shrink-0 group-focus-within:hidden"
                 aria-hidden="true"
               />
             </div>
@@ -127,11 +122,9 @@ export const TravelingTile = forwardRef(function TravelingTile(
             <p
               data-tile-quote-text
               aria-hidden={isHeroEditable}
-              className={`col-start-1 row-start-1 font-crimson-italic text-[25px] ${
-                isHeroEditable ? 'leading-[34px]' : 'leading-[52px]'
-              } tracking-[-0.2px] text-on-surface break-words transition-opacity duration-150 ${
-                isHeroEditable ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'
-              }`}
+              className={`col-start-1 row-start-1 font-crimson-italic text-[25px] ${isHeroEditable ? 'leading-[34px]' : 'leading-[52px]'
+                } tracking-[-0.2px] text-on-surface break-words transition-opacity duration-150 ${isHeroEditable ? 'opacity-0 pointer-events-none select-none' : 'opacity-100'
+                }`}
             >
               “
               {tokens.map((tok) => {
@@ -201,11 +194,10 @@ export const TravelingTile = forwardRef(function TravelingTile(
 
           {/* Analyse button in Hero (fades out cleanly once tile lifts off) */}
           <div
-            className={`shrink-0 transition-opacity duration-150 ${
-              isHeroEditable
-                ? 'opacity-100 pointer-events-auto'
-                : 'opacity-0 pointer-events-none w-0 overflow-hidden'
-            }`}
+            className={`shrink-0 transition-opacity duration-150 ${isHeroEditable
+              ? 'opacity-100 pointer-events-auto'
+              : 'opacity-0 pointer-events-none w-0 overflow-hidden'
+              }`}
           >
             <button
               id="analyse-btn"

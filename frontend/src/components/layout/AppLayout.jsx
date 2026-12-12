@@ -18,7 +18,9 @@ const PAGE_TITLES = [
 ];
 
 export default function AppLayout() {
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const [query, setQuery] = useState('');
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
@@ -98,14 +100,28 @@ export default function AppLayout() {
   };
 
   return (
-    <div className="flex h-dvh w-full overflow-hidden bg-[#0A0A0A] font-sans text-[#F3EFE8]">
-      <Sidebar mobileOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
-      <div className="flex flex-1 flex-col overflow-hidden min-w-0">
-        <TopBar onOpenMobileNav={() => setMobileNavOpen(true)} />
-        <main className="flex-1 overflow-y-auto scroll-pt-6 p-4 sm:p-6 lg:p-8">
-          <Outlet />
-        </main>
-      </div>
+    <div className="relative flex min-h-dvh w-full flex-col bg-[#0A0A0A] font-sans text-[#F5F5F5]">
+      {/* Front-page matched dot grid + warm ambient glow */}
+      <div className="fixed inset-0 bg-dot-grid pointer-events-none z-0" aria-hidden="true" />
+      <div
+        className="fixed top-0 left-1/2 -translate-x-1/2 w-[780px] h-[540px] workspace-ambient-glow pointer-events-none z-0"
+        aria-hidden="true"
+      />
+
+      <TopBar
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((v) => !v)}
+      />
+
+      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+
+      <main
+        className={`relative z-10 flex-1 scroll-pt-6 p-4 sm:p-6 lg:py-8 lg:pr-8 transition-[padding] duration-200 ease-out ${
+          sidebarOpen ? 'lg:pl-[280px]' : 'lg:pl-8'
+        }`}
+      >
+        <Outlet />
+      </main>
 
       {/* Quick Search (⌘K) */}
       <Modal

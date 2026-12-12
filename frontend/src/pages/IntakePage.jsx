@@ -46,7 +46,7 @@ export default function IntakePage() {
     updateQuestionPrompt,
     answerQuestion,
     reopenQuestion,
-    resetDemoState,
+    clearWorkspace,
     notify,
   } = useScope();
 
@@ -67,9 +67,19 @@ export default function IntakePage() {
   const missingItems = gaps.filter((g) => g.status !== 'resolved' && g.baselineStatus === 'missing');
   const briefSections = analysisResult?.brief?.sections || [];
 
+  const isLockedAfterAnalyze = Boolean(analysisResult) && showHighlights;
+
   const handleAnalyzeClick = async () => {
+    if (analyzing || !brief.trim() || isLockedAfterAnalyze) return;
     const res = await runLiveAnalysis(brief);
     if (res) setShowHighlights(true);
+  };
+
+  const handleReset = () => {
+    clearWorkspace();
+    setDraftInputs({});
+    setShowHighlights(false);
+    setTimeout(() => briefInputRef.current?.focus(), 0);
   };
 
   const handleCopyAllQuestions = async () => {
@@ -115,14 +125,14 @@ export default function IntakePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button variant="outline" size="sm" onClick={resetDemoState}>
+          <Button variant="outline" size="sm" onClick={handleReset}>
             <RotateCcw className="h-3.5 w-3.5" />
-            {analysisResult ? 'Reset sample' : 'Load sample'}
+            Reset
           </Button>
           <Button
             variant="primary"
             size="sm"
-            disabled={analyzing || !brief.trim()}
+            disabled={analyzing || !brief.trim() || isLockedAfterAnalyze}
             onClick={handleAnalyzeClick}
           >
             {analyzing && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -168,8 +178,12 @@ export default function IntakePage() {
                 {segments && (
                   <button
                     type="button"
-                    onClick={() => setShowHighlights((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-[6px] border border-[#2B2B2B] bg-[#1C1C1C] px-2.5 py-0.5 text-[#FF6A1A] hover:border-[#3D3D3D] ml-1"
+                    onClick={() => {
+                      const next = !showHighlights;
+                      setShowHighlights(next);
+                      if (!next) setTimeout(() => briefInputRef.current?.focus(), 0);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-[6px] border border-[#2B2B2B] bg-[#1C1C1C] px-2.5 py-0.5 text-[#F07030] hover:border-[#3D3D3D] ml-1"
                   >
                     {showHighlights ? <Edit3 className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                     <span>{showHighlights ? 'Edit message' : 'Show highlights'}</span>
@@ -234,18 +248,25 @@ export default function IntakePage() {
                         setRequestTitle(
                           selectedSample.name === 'One-liner' ? INITIAL_TITLE : selectedSample.name
                         );
+                        return;
+                      }
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleAnalyzeClick();
                       }
                     }}
                     rows={4}
                     maxLength={5000}
                     placeholder={selectedSample.text}
-                    className="w-full resize-none rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] p-4 font-serif text-[16px] leading-[1.75] text-[#F3EFE8] placeholder:text-[#757068] focus:border-[#FF6A1A] focus:outline-none"
+                    className="w-full resize-none rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] p-4 font-serif text-[16px] leading-[1.75] text-[#F3EFE8] placeholder:text-[#757068] focus:border-[#F07030] focus:outline-none"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#757068]">
                     <span>
                       English and Hinglish both work.
-                      {!brief.trim() && (
+                      {!brief.trim() ? (
                         <span className="text-[#A39E96]"> · Press Tab to fill sample</span>
+                      ) : (
+                        <span className="text-[#A39E96]"> · Press Enter to analyse</span>
                       )}
                     </span>
                     <span>{brief.length} / 5,000 characters</span>
@@ -277,7 +298,7 @@ export default function IntakePage() {
               {/* 3-Column Findings */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
             {/* Stated clearly */}
-            <div className="min-w-0 rounded-[12px] border border-[#2B2B2B] bg-[#131313] p-4 flex flex-col justify-between gap-3">
+            <div className="workspace-glass min-w-0 rounded-[14px] border border-white/[0.08] p-4 flex flex-col justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#F3EFE8]">
                   <span>Stated clearly</span>
@@ -314,7 +335,7 @@ export default function IntakePage() {
             </div>
 
             {/* Vague wording */}
-            <div className="min-w-0 rounded-[12px] border border-[#2B2B2B] border-l-2 border-l-[#FF6A1A] bg-[#131313] p-4 flex flex-col justify-between gap-3">
+            <div className="workspace-glass min-w-0 rounded-[14px] border border-white/[0.08] border-l-2 border-l-[#F07030] p-4 flex flex-col justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#FF6A1A]">
                   <span>Vague wording</span>
@@ -349,7 +370,7 @@ export default function IntakePage() {
             </div>
 
             {/* Not mentioned */}
-            <div className="min-w-0 rounded-[12px] border border-[#2B2B2B] border-l-2 border-l-[#FF6A1A] bg-[#131313] p-4 flex flex-col justify-between gap-3">
+            <div className="workspace-glass min-w-0 rounded-[14px] border border-white/[0.08] border-l-2 border-l-[#F07030] p-4 flex flex-col justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#A39E96]">
                   <span>Not mentioned</span>

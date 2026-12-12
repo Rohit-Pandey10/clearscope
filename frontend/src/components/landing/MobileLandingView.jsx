@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { AUTO_SCROLL_DURATION, AUTO_SCROLL_EASE } from './scrollConfig.js';
 import { SAMPLE_CHIPS } from '../../lib/landingAnalyzer.js';
+import { useScope } from '../../context/ScopeContext.jsx';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -57,6 +58,7 @@ export function MobileLandingView({
   feedbackMsg,
   onAnalyseTrigger,
 }) {
+  const { clearWorkspace } = useScope();
   const rootRef = useRef(null);
   const inputRef = useRef(null);
   const ringCircleRef = useRef(null);
@@ -844,12 +846,12 @@ export function MobileLandingView({
             </p>
           </div>
 
-          <article className="prompt-tile-glass border border-outline rounded-tile p-gutter-md text-left mb-gutter-md">
+          <article className="group prompt-tile-glass border border-outline rounded-tile p-gutter-md text-left mb-gutter-md">
             <header className="mb-gutter-xs flex items-center justify-between">
               <span className="font-fragment text-mono-xs uppercase tracking-wider text-on-surface-variant">
                 Original client message
               </span>
-              <span className="w-0.5 h-4 bg-primary blink-cursor" aria-hidden="true" />
+              <span className="w-0.5 h-4 bg-primary blink-cursor group-focus-within:hidden" aria-hidden="true" />
             </header>
             <label htmlFor="mobile-prompt-input" className="sr-only">
               Original client message
@@ -860,9 +862,15 @@ export function MobileLandingView({
               rows={2}
               value={text}
               onChange={(e) => onChangeText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleMobileAnalyse();
+                }
+              }}
               placeholder="Type a client message..."
               aria-label="Original client message"
-              className="w-full resize-none bg-transparent border-0 p-0 mb-gutter-md font-crimson-italic text-quote-md text-on-surface focus:ring-0 focus:outline-none"
+              className="w-full resize-none bg-transparent border-0 p-0 mb-gutter-md font-crimson-italic text-quote-md text-on-surface caret-primary focus:ring-0 focus:outline-none"
             />
             <button
               id="mobile-analyse-btn"
@@ -922,19 +930,17 @@ export function MobileLandingView({
               {analysis.classifications.map((c) => (
                 <div
                   key={c.id}
-                  className={`flex justify-between gap-2 p-gutter-xs rounded bg-surface-container border ${
-                    c.kind === 'vague' ? 'border-primary/40' : 'border-outline'
-                  }`}
+                  className={`flex justify-between gap-2 p-gutter-xs rounded bg-surface-container border ${c.kind === 'vague' ? 'border-primary/40' : 'border-outline'
+                    }`}
                 >
                   <span className={`${c.kind === 'vague' ? 'text-primary' : 'text-on-surface'} truncate`}>
                     “{c.word}”
                   </span>
                   <span
-                    className={`shrink-0 ${
-                      c.kind === 'vague'
-                        ? 'text-primary'
-                        : 'text-on-success-container'
-                    }`}
+                    className={`shrink-0 ${c.kind === 'vague'
+                      ? 'text-primary'
+                      : 'text-on-success-container'
+                      }`}
                   >
                     {c.badge}
                   </span>
@@ -984,11 +990,10 @@ export function MobileLandingView({
                             stopAutoScroll();
                             onToggleAnswer(q.id, chip.label);
                           }}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${
-                            isSelected
-                              ? 'bg-primary/15 border-primary text-primary'
-                              : 'bg-surface-container-high border-outline text-on-surface-variant'
-                          }`}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded border transition-colors ${isSelected
+                            ? 'bg-primary/15 border-primary text-primary'
+                            : 'bg-surface-container-high border-outline text-on-surface-variant'
+                            }`}
                         >
                           {chip.icon && (
                             <span
@@ -1075,9 +1080,8 @@ export function MobileLandingView({
             {analysis.baseline.map((b) => (
               <div
                 key={b.key}
-                className={`bg-surface-container border ${
-                  b.status === 'Vague' ? 'border-primary/40' : 'border-outline'
-                } rounded-md p-gutter-sm flex items-center justify-between`}
+                className={`bg-surface-container border ${b.status === 'Vague' ? 'border-primary/40' : 'border-outline'
+                  } rounded-md p-gutter-sm flex items-center justify-between`}
               >
                 <span className="text-label-md text-on-surface">{b.label}</span>
                 <span
@@ -1194,13 +1198,13 @@ export function MobileLandingView({
             <h2 className="font-headline text-headline-lg-mobile text-on-surface mb-gutter-sm">
               Stop guessing what your client meant.
             </h2>
-            <a
-              href="#mobile-hero"
-              onClick={scrollToHeroAndFocus}
+            <Link
+              to="/intake"
+              onClick={() => clearWorkspace({ silent: true })}
               className="w-full inline-flex items-center justify-center px-gutter-md py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg"
             >
               Try it with your own client message
-            </a>
+            </Link>
           </div>
           <footer className="pt-gutter-md border-t border-outline-variant text-on-surface-variant">
             <span className="font-fragment text-mono-xs">

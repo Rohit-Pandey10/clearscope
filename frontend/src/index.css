@@ -18,7 +18,7 @@
   --text-soft: #a39e96;
   --text-muted: #757068;
 
-  --accent: #ff6a1a;
+  --accent: #f07030;
   --accent-hover: #ff8240;
 }
 
@@ -52,6 +52,31 @@
 }
 
 @layer components {
+  /* Landing-matched dot grid, ambient glow, and glassy block finish */
+  .bg-dot-grid {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  .workspace-ambient-glow {
+    background: radial-gradient(
+      circle,
+      rgba(240, 112, 48, 0.14) 0%,
+      rgba(240, 112, 48, 0.04) 45%,
+      transparent 70%
+    );
+    pointer-events: none;
+  }
+
+  .workspace-glass {
+    background-color: rgba(20, 20, 20, 0.82);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow:
+      0 0 44px -16px rgba(240, 112, 48, 0.18),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+  }
+
   .textlink {
     @apply text-soft underline decoration-rule underline-offset-4 transition-colors hover:text-ink hover:decoration-accent;
   }
