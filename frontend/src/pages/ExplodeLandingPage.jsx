@@ -860,17 +860,9 @@ export default function ExplodeLandingPage() {
         {phase === EXPLODE_STATES.IDLE && (
           <main className="relative z-10 my-auto py-4">
             <article className="relative explode-glass border border-white/15 rounded-xl p-5 text-left">
-              <span aria-hidden="true" className="absolute -top-1.5 -left-1.5 w-3 h-3 border-t border-l border-primary/80" />
-              <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 w-3 h-3 border-t border-r border-primary/80" />
-              <span aria-hidden="true" className="absolute -bottom-1.5 -left-1.5 w-3 h-3 border-b border-l border-primary/80" />
-              <span aria-hidden="true" className="absolute -bottom-1.5 -right-1.5 w-3 h-3 border-b border-r border-primary/80" />
-
               <header className="flex items-center justify-between mb-2.5">
                 <span className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-on-surface-variant">
                   ORIGINAL CLIENT MESSAGE
-                </span>
-                <span className="font-mono-stitch text-[10px] tracking-widest text-primary/85">
-                  READY // SCAN
                 </span>
               </header>
 
@@ -1112,6 +1104,7 @@ export default function ExplodeLandingPage() {
         onToggleSound={handleToggleSound}
         onGenerateBrief={handleGenerateBrief}
         onResetToStart={handleReassemble}
+        showBottomDock={showBottomDock}
       />
 
       {/* =====================================================================
@@ -1121,18 +1114,9 @@ export default function ExplodeLandingPage() {
         <main className="fixed inset-0 z-20 flex flex-col items-center justify-center px-8">
           <div className="w-[740px] max-w-[84vw]">
             <article className="relative explode-glass border border-white/15 rounded-xl p-7 text-left">
-              {/* Viewfinder corner brackets on the prompt bar */}
-              <span aria-hidden="true" className="absolute -top-1.5 -left-1.5 w-3.5 h-3.5 border-t border-l border-primary/80" />
-              <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 border-t border-r border-primary/80" />
-              <span aria-hidden="true" className="absolute -bottom-1.5 -left-1.5 w-3.5 h-3.5 border-b border-l border-primary/80" />
-              <span aria-hidden="true" className="absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 border-b border-r border-primary/80" />
-
               <header className="flex items-center justify-between mb-3">
                 <span className="font-mono-stitch text-[11px] uppercase tracking-[0.16em] text-on-surface-variant">
                   ORIGINAL CLIENT MESSAGE
-                </span>
-                <span className="font-mono-stitch text-[10px] tracking-widest text-primary/85">
-                  READY // SCAN
                 </span>
               </header>
 
@@ -1254,7 +1238,7 @@ export default function ExplodeLandingPage() {
                 ? 'border-on-success-container'
                 : 'border-white/50';
 
-            const bracketOffset = isHovered ? '2px' : '-4px';
+            const bracketOffset = isHovered ? '-8px' : '-13px';
 
             return (
               <div
@@ -1324,34 +1308,38 @@ export default function ExplodeLandingPage() {
                         />
                       )}
 
-                      {/* Tightening tracking corner brackets */}
+                      {/* Hover-only curved outer corner brackets (concentric with rounded-md card) */}
                       <span
                         aria-hidden="true"
                         style={{
+                          opacity: isHovered ? 1 : 0,
                           transform: `translate3d(${bracketOffset}, ${bracketOffset}, 0)`,
                         }}
-                        className={`explode-bracket-corner pointer-events-none absolute top-0 left-0 w-2.5 h-2.5 border-t-[1.5px] border-l-[1.5px] ${bracketColor}`}
+                        className={`explode-bracket-corner pointer-events-none absolute top-0 left-0 w-4 h-4 rounded-tl-[14px] border-t-[1.5px] border-l-[1.5px] ${bracketColor}`}
                       />
                       <span
                         aria-hidden="true"
                         style={{
+                          opacity: isHovered ? 1 : 0,
                           transform: `translate3d(calc(-1 * ${bracketOffset}), ${bracketOffset}, 0)`,
                         }}
-                        className={`explode-bracket-corner pointer-events-none absolute top-0 right-0 w-2.5 h-2.5 border-t-[1.5px] border-r-[1.5px] ${bracketColor}`}
+                        className={`explode-bracket-corner pointer-events-none absolute top-0 right-0 w-4 h-4 rounded-tr-[14px] border-t-[1.5px] border-r-[1.5px] ${bracketColor}`}
                       />
                       <span
                         aria-hidden="true"
                         style={{
+                          opacity: isHovered ? 1 : 0,
                           transform: `translate3d(${bracketOffset}, calc(-1 * ${bracketOffset}), 0)`,
                         }}
-                        className={`explode-bracket-corner pointer-events-none absolute bottom-0 left-0 w-2.5 h-2.5 border-b-[1.5px] border-l-[1.5px] ${bracketColor}`}
+                        className={`explode-bracket-corner pointer-events-none absolute bottom-0 left-0 w-4 h-4 rounded-bl-[14px] border-b-[1.5px] border-l-[1.5px] ${bracketColor}`}
                       />
                       <span
                         aria-hidden="true"
                         style={{
+                          opacity: isHovered ? 1 : 0,
                           transform: `translate3d(calc(-1 * ${bracketOffset}), calc(-1 * ${bracketOffset}), 0)`,
                         }}
-                        className={`explode-bracket-corner pointer-events-none absolute bottom-0 right-0 w-2.5 h-2.5 border-b-[1.5px] border-r-[1.5px] ${bracketColor}`}
+                        className={`explode-bracket-corner pointer-events-none absolute bottom-0 right-0 w-4 h-4 rounded-br-[14px] border-b-[1.5px] border-r-[1.5px] ${bracketColor}`}
                       />
 
                       {/* Mono ID Tag row */}
@@ -1407,34 +1395,7 @@ export default function ExplodeLandingPage() {
       )}
 
       {/* =====================================================================
-          3. BOTTOM-CENTER SHRUNK DOCK ("ORIGINAL MESSAGE" -> click reassembles)
-         ===================================================================== */}
-      {showBottomDock && (
-        <div className="fixed bottom-7 left-1/2 -translate-x-1/2 z-30">
-          <button
-            id="explode-dock-btn"
-            type="button"
-            disabled={isTransitioning}
-            onClick={handleReassemble}
-            className="explode-hud-chip group inline-flex items-center gap-3 px-4 py-2 rounded-md border border-white/15 hover:border-primary/70 disabled:opacity-50 transition-colors max-w-[360px]"
-            title="Click to re-assemble parts back into the prompt bar"
-          >
-            <span className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-primary shrink-0">
-              ORIGINAL MESSAGE
-            </span>
-            <span className="w-px h-3.5 bg-white/15 shrink-0" aria-hidden="true" />
-            <span className="font-quote italic text-[14px] text-on-surface/90 truncate">
-              “{model.text}”
-            </span>
-            <span className="font-mono-stitch text-[10px] text-on-surface-variant group-hover:text-primary shrink-0">
-              ↺
-            </span>
-          </button>
-        </div>
-      )}
-
-      {/* =====================================================================
-          4. ZOOMED-IN FOCUS INSPECTOR PANEL
+          3. ZOOMED-IN FOCUS INSPECTOR PANEL
          ===================================================================== */}
       {phase === EXPLODE_STATES.FOCUSED && focusedPart && (
         <ExplodeFocusPanel

@@ -104,30 +104,9 @@ export default function AuthPage() {
           aria-label={authenticated ? 'Account sign out' : 'Sign in or guest mode'}
           className="liquid-glass-panel explode-glass relative w-full max-w-[440px] rounded-xl border border-white/15 p-6 sm:p-8"
         >
-          {/* Signature orange corner brackets matching the Home prompt card */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-1.5 -left-1.5 h-3.5 w-3.5 border-t border-l border-primary/85"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-1.5 -right-1.5 h-3.5 w-3.5 border-t border-r border-primary/85"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-1.5 -left-1.5 h-3.5 w-3.5 border-b border-l border-primary/85"
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 border-b border-r border-primary/85"
-          />
-
-          <div className="mb-6 flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="mb-6 border-b border-white/10 pb-3">
             <span className="font-mono-stitch text-[10px] uppercase tracking-[0.16em] text-on-surface-variant">
               ACCOUNT ACCESS
-            </span>
-            <span className="font-mono-stitch text-[10px] tracking-widest text-primary/90">
-              {authenticated ? 'SYNCED // CLOUD' : 'GUEST // GOOGLE'}
             </span>
           </div>
 
