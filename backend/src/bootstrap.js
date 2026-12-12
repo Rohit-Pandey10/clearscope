@@ -1,6 +1,6 @@
 import { createApp } from './app.js';
 import { makeExtractor } from './extractors/index.js';
-import { connectDrafts } from './db.js';
+import { connectDatabase } from './db.js';
 
 export async function buildApp({ env = process.env, staticDir = '' } = {}) {
   const extract = makeExtractor({
@@ -11,12 +11,24 @@ export async function buildApp({ env = process.env, staticDir = '' } = {}) {
     timeoutMs: Number(env.LLM_TIMEOUT_MS) || 15000,
   });
 
-  let drafts = null;
+  let models = null;
   try {
-    drafts = await connectDrafts({ uri: env.MONGODB_URI, dbName: env.MONGODB_DB || 'clearscope' });
+    models = await connectDatabase({
+      uri: env.MONGODB_URI,
+      dbName: env.MONGODB_DB || 'clearscope',
+      adminEmails: env.ADMIN_EMAILS || '',
+    });
   } catch (e) {
-    console.warn('MongoDB unavailable, drafts disabled:', e.message);
+    console.warn('MongoDB unavailable, falling back to local/in-memory mode:', e.message);
   }
 
-  return createApp({ extract, drafts, corsOrigin: env.CORS_ORIGIN || '', staticDir });
+  return createApp({
+    extract,
+    drafts: models ? models.drafts : null,
+    models,
+    env,
+    corsOrigin: env.CORS_ORIGIN || '',
+    staticDir,
+  });
 }
+

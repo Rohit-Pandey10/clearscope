@@ -12,6 +12,7 @@ import {
 import { AutoTextarea } from '../components/ui/AutoTextarea.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { EmptyAnalysisState } from '../components/ui/EmptyAnalysisState.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 import { SPEC_SECTIONS } from '../data/defaultScope.js';
 import { copyText } from '../lib/export.js';
@@ -21,6 +22,8 @@ export default function DeliverablesPage() {
   const {
     requestTitle,
     setRequestTitle,
+    brief,
+    gaps,
     markdownSpec,
     followUpMessage,
     metrics,
@@ -38,9 +41,29 @@ export default function DeliverablesPage() {
   const [copied, setCopied] = useState(false);
   const [copiedFollowUp, setCopiedFollowUp] = useState(false);
 
+  if (!analysisResult) {
+    return (
+      <EmptyAnalysisState
+        title="Project Brief"
+        description="Analyse a client request to generate and edit a structured project brief."
+      />
+    );
+  }
+
+  const originalQuote = String(analysisResult.source || brief || '').trim();
   const wordCount = markdownSpec.trim().split(/\s+/).filter(Boolean).length;
   const completedTasks = checklist.filter((t) => t.done).length;
   const briefSections = analysisResult?.brief?.sections || [];
+
+  const getSectionStatusLabel = (sec) => {
+    const gapMatch = gaps.find((g) => g.key === sec.key);
+    const baselineMatch = (analysisResult.baseline || []).find((b) => b.key === sec.key);
+    const status = gapMatch?.baselineStatus || baselineMatch?.status || sec.status;
+    if (gapMatch?.status === 'resolved' || status === 'covered') return 'Covered';
+    if (status === 'partial') return 'Partial';
+    if (status === 'unclear') return 'Unclear';
+    return 'Missing';
+  };
 
   const downloadMarkdown = () => {
     const blob = new Blob([markdownSpec], { type: 'text/markdown;charset=utf-8' });
@@ -65,7 +88,10 @@ export default function DeliverablesPage() {
   };
 
   const copyChecklist = async () => {
-    const lines = checklist.map((t) => `- [${t.done ? 'x' : ' '}] ${t.title}`);
+    const lines = checklist
+      .map((t) => ({ ...t, text: String(t?.text ?? t?.title ?? '').trim() }))
+      .filter((t) => t.text.length > 0)
+      .map((t) => `- [${t.done ? 'x' : ' '}] ${t.text}`);
     const ok = await copyText(lines.join('\n'));
     notify(ok ? 'Checklist copied' : 'Could not copy checklist');
   };
@@ -107,24 +133,41 @@ export default function DeliverablesPage() {
         </Button>
       </div>
 
+      {/* Original Request Quote at the top */}
+      {originalQuote && (
+        <section
+          aria-label="Original request quote"
+          className="rounded-[10px] border border-[#2B2B2B] bg-[#131313] px-4 py-3.5 space-y-1.5"
+        >
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#FF6A1A]">
+            Original Request
+          </div>
+          <blockquote className="font-serif text-[16px] leading-relaxed text-[#F3EFE8] break-words">
+            “{originalQuote}”
+          </blockquote>
+        </section>
+      )}
+
       {/* Readiness Gate */}
-      <div
-        className={cn(
-          'rounded-[10px] border px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2',
-          metrics.readiness?.ready
-            ? 'border-[#2B2B2B] bg-[#131313] text-[#F3EFE8]'
-            : 'border-[#2B2B2B] border-l-2 border-l-[#FF6A1A] bg-[#131313] text-[#F3EFE8]'
-        )}
-      >
-        <span className="font-semibold tracking-wide">
-          {metrics.readiness?.banner}
-        </span>
-        <span className="text-xs text-[#A39E96]">
-          {metrics.readiness?.ready
-            ? 'All 5 baseline areas verified from client statements.'
-            : 'Do not assume unconfirmed items — send the follow-up message first.'}
-        </span>
-      </div>
+      {metrics.readiness && (
+        <div
+          className={cn(
+            'rounded-[10px] border px-4 py-3 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2',
+            metrics.allBaselineCovered
+              ? 'border-[#2B2B2B] bg-[#131313] text-[#F3EFE8]'
+              : 'border-[#2B2B2B] border-l-2 border-l-[#FF6A1A] bg-[#131313] text-[#F3EFE8]'
+          )}
+        >
+          <span className="font-semibold tracking-wide">
+            {metrics.readiness.banner}
+          </span>
+          <span className="text-xs text-[#A39E96]">
+            {metrics.allBaselineCovered
+              ? 'All baseline areas covered from client statements.'
+              : 'Do not assume unconfirmed items — send the follow-up message first.'}
+          </span>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex items-center gap-6 border-b border-[#2B2B2B] overflow-x-auto">
@@ -297,11 +340,7 @@ export default function DeliverablesPage() {
                           {sec.label}
                         </label>
                         <span className="shrink-0 text-[11px] text-[#757068]">
-                          {sec.status === 'covered'
-                            ? 'Clear'
-                            : sec.status === 'unclear'
-                              ? 'Vague'
-                              : 'Missing'}
+                          {getSectionStatusLabel(sec)}
                         </span>
                       </div>
                       <AutoTextarea
@@ -331,7 +370,7 @@ export default function DeliverablesPage() {
                           <Square className="h-4 w-4 shrink-0 text-[#757068] mt-0.5" />
                         )}
                         <span className={cn('min-w-0 break-words leading-relaxed', t.done ? 'line-through text-[#757068]' : 'text-[#F3EFE8]')}>
-                          {t.title}
+                          {t.text ?? t.title}
                         </span>
                       </span>
                       <span className="shrink-0 text-xs text-[#757068]">{t.kind}</span>

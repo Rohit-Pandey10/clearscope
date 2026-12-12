@@ -50,9 +50,22 @@ afterEach(() => {
 });
 
 describe('KineticIntro', () => {
-  it('plays on first visit to "/", locks scroll, renders 3D triangles behind CLEARSCOPE, and unmounts on completion', () => {
+  it('does not block normal visits to "/" so paste box and Analyse button appear immediately', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+    expect(screen.getByLabelText(/original client message/i, { selector: 'textarea' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /analyse/i })).toBeTruthy();
+  });
+
+  it('plays when ?intro=1 is present, locks scroll, renders 3D triangles behind CLEARSCOPE, and unmounts on completion', () => {
+    render(
+      <MemoryRouter initialEntries={['/?intro=1']}>
         <AppRoutes />
       </MemoryRouter>
     );
@@ -79,31 +92,6 @@ describe('KineticIntro', () => {
 
     expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
     expect(document.body.style.overflow).toBe('');
-  });
-
-  it('skips the intro on repeat visits within the same session', () => {
-    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
-
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <AppRoutes />
-      </MemoryRouter>
-    );
-
-    expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
-    expect(document.body.style.overflow).toBe('');
-  });
-
-  it('force-replays the intro when ?intro=1 is present', () => {
-    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
-
-    render(
-      <MemoryRouter initialEntries={['/?intro=1']}>
-        <AppRoutes />
-      </MemoryRouter>
-    );
-
-    expect(screen.getByTestId('kinetic-intro-overlay')).toBeTruthy();
   });
 
   it('never mounts on non-landing routes like /intake or /dashboard', () => {

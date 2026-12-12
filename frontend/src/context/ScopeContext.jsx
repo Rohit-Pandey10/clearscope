@@ -1,5 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { analyze as apiAnalyze, health as apiHealth, loadDraft, saveDraft } from '../api.js';
+import {
+  analyze as apiAnalyze,
+  deleteCloudWorkspace,
+  getCloudWorkspace,
+  health as apiHealth,
+  loadDraft,
+  saveCloudWorkspace,
+  saveDraft,
+} from '../api.js';
+import { useAuth } from './AuthContext.jsx';
 import { verifyAnswer } from '../lib/answerCheck.js';
 import { buildFollowUpMessage } from '../lib/export.js';
 import {
@@ -21,17 +30,52 @@ const STORAGE_KEY = 'clearscope_workspace_v3';
 
 const ScopeContext = createContext(null);
 
+function normalizeChecklistItems(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((c, idx) => ({
+      id: c?.id || `task-${idx + 1}`,
+      text: String(c?.text ?? c?.title ?? '').trim(),
+      done: Boolean(c?.done),
+      kind: c?.kind || (c?.done ? 'Confirmed' : 'Needs answer'),
+    }))
+    .filter((c) => c.text.length > 0);
+}
+
 function loadPersistedState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.analysisResult || !Array.isArray(parsed.analysisResult.baseline)) {
+      localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    return {
+      ...parsed,
+      checklist: normalizeChecklistItems(parsed.checklist),
+    };
   } catch {
     return null;
   }
 }
 
+function clearAllStoredWorkspaceState() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('clearscope_workspace')) {
+        localStorage.removeItem(k);
+      }
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
 export function ScopeProvider({ children }) {
+  const { authenticated, user, loading: authLoading, hasPermission } = useAuth();
   const saved = useMemo(() => loadPersistedState(), []);
 
   const [requestTitle, setRequestTitle] = useState(saved?.requestTitle ?? 'New request');
@@ -47,12 +91,27 @@ export function ScopeProvider({ children }) {
   const [slowAnalyze, setSlowAnalyze] = useState(false);
   const [analyzeError, setAnalyzeError] = useState('');
   const [serverHealth, setServerHealth] = useState({ ok: false, drafts: false, checked: false });
+  const [cloudSyncStatus, setCloudSyncStatus] = useState('local');
   const [toast, setToast] = useState('');
   const [commandOpen, setCommandOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [activeHighlightId, setActiveHighlightId] = useState(null);
 
   const toastTimer = useRef(null);
+  const prevAuthUserIdRef = useRef(null);
+  const cloudHydratedRef = useRef(false);
+  const lastSavedCloudJsonRef = useRef('');
+  const latestWorkspaceRef = useRef(null);
+  latestWorkspaceRef.current = {
+    requestTitle,
+    brief,
+    questions,
+    gaps,
+    recommendations,
+    checklist,
+    briefValues,
+    analysisResult,
+  };
 
   const notify = useCallback((msg) => {
     setToast(msg);
@@ -74,7 +133,7 @@ export function ScopeProvider({ children }) {
           if (payload?.questions) setQuestions(payload.questions);
           if (payload?.gaps) setGaps(payload.gaps);
           if (payload?.recommendations) setRecommendations(payload.recommendations);
-          if (payload?.checklist) setChecklist(payload.checklist);
+          if (payload?.checklist) setChecklist(normalizeChecklistItems(payload.checklist));
           if (payload?.briefValues) setBriefValues(payload.briefValues);
           if (payload?.analysisResult) setAnalysisResult(payload.analysisResult);
           notify('Loaded shared draft');
@@ -83,25 +142,173 @@ export function ScopeProvider({ children }) {
     }
   }, [notify]);
 
+  // Handle auth state transitions: hydrate from MongoDB on sign-in, reset to local guest state on sign-out
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          requestTitle,
-          brief,
-          questions,
-          gaps,
-          recommendations,
-          checklist,
-          briefValues,
-          analysisResult,
-        })
-      );
-    } catch {
-      /* ignore quota errors */
+    if (authLoading) return undefined;
+    const currentUserId = authenticated && user?.id ? user.id : null;
+    const prevUserId = prevAuthUserIdRef.current;
+
+    if (currentUserId === prevUserId) return undefined;
+    prevAuthUserIdRef.current = currentUserId;
+
+    // Signed out: clear authenticated workspace from memory so private cloud data isn't left on screen
+    if (!currentUserId) {
+      cloudHydratedRef.current = false;
+      lastSavedCloudJsonRef.current = '';
+      setCloudSyncStatus('local');
+      const localState = loadPersistedState();
+      if (localState) {
+        setRequestTitle(localState.requestTitle ?? 'New request');
+        setBrief(localState.brief ?? '');
+        setAnalysisResult(localState.analysisResult ?? null);
+        setQuestions(localState.questions ?? []);
+        setGaps(localState.gaps ?? []);
+        setRecommendations(localState.recommendations ?? []);
+        setChecklist(localState.checklist ?? []);
+        setBriefValues(localState.briefValues ?? {});
+      } else {
+        setRequestTitle('New request');
+        setBrief('');
+        setAnalysisResult(null);
+        setQuestions([]);
+        setGaps([]);
+        setRecommendations([]);
+        setChecklist([]);
+        setBriefValues({});
+      }
+      return undefined;
     }
-  }, [requestTitle, brief, questions, gaps, recommendations, checklist, briefValues, analysisResult]);
+
+    // Signed in: hydrate workspace from MongoDB (never leak cloud data to localStorage)
+    let cancelled = false;
+    cloudHydratedRef.current = false;
+    setCloudSyncStatus('loading');
+
+    getCloudWorkspace()
+      .then(async ({ workspace }) => {
+        if (cancelled) return;
+        if (workspace && workspace.analysisResult && Array.isArray(workspace.analysisResult.baseline)) {
+          const normalizedChecklist = normalizeChecklistItems(workspace.checklist);
+          const hydratedPayload = {
+            requestTitle: workspace.requestTitle ?? 'New request',
+            brief: workspace.brief ?? '',
+            questions: workspace.questions ?? [],
+            gaps: workspace.gaps ?? [],
+            recommendations: workspace.recommendations ?? [],
+            checklist: normalizedChecklist,
+            briefValues: workspace.briefValues ?? {},
+            analysisResult: workspace.analysisResult,
+          };
+          lastSavedCloudJsonRef.current = JSON.stringify(hydratedPayload);
+          clearAllStoredWorkspaceState();
+          setRequestTitle(hydratedPayload.requestTitle);
+          setBrief(hydratedPayload.brief);
+          setQuestions(hydratedPayload.questions);
+          setGaps(hydratedPayload.gaps);
+          setRecommendations(hydratedPayload.recommendations);
+          setChecklist(hydratedPayload.checklist);
+          setBriefValues(hydratedPayload.briefValues);
+          setAnalysisResult(hydratedPayload.analysisResult);
+          cloudHydratedRef.current = true;
+          setCloudSyncStatus('synced');
+          return;
+        }
+
+        // No cloud workspace yet: if the user already analysed something as a guest, migrate it to MongoDB
+        const currentLocal = latestWorkspaceRef.current;
+        if (currentLocal?.analysisResult && hasPermission('workspace:write')) {
+          try {
+            await saveCloudWorkspace(currentLocal);
+            if (cancelled) return;
+            lastSavedCloudJsonRef.current = JSON.stringify(currentLocal);
+            clearAllStoredWorkspaceState();
+            cloudHydratedRef.current = true;
+            setCloudSyncStatus('synced');
+            notify('Synced local workspace to your MongoDB account');
+            return;
+          } catch {
+            if (cancelled) return;
+            cloudHydratedRef.current = true;
+            setCloudSyncStatus('error');
+            return;
+          }
+        }
+
+        cloudHydratedRef.current = true;
+        setCloudSyncStatus('synced');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        cloudHydratedRef.current = true;
+        setCloudSyncStatus('error');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, authenticated, user?.id, hasPermission, notify]);
+
+  // Persist workspace: browser localStorage for unauthenticated guests, MongoDB for authenticated users
+  useEffect(() => {
+    const payload = {
+      requestTitle,
+      brief,
+      questions,
+      gaps,
+      recommendations,
+      checklist,
+      briefValues,
+      analysisResult,
+    };
+
+    if (!authenticated) {
+      try {
+        if (!analysisResult) {
+          localStorage.removeItem(STORAGE_KEY);
+          return undefined;
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch {
+        /* ignore quota errors */
+      }
+      return undefined;
+    }
+
+    // Authenticated mode: never write workspace to localStorage
+    if (!cloudHydratedRef.current || !analysisResult || !hasPermission('workspace:write')) {
+      return undefined;
+    }
+
+    const serialized = JSON.stringify(payload);
+    if (serialized === lastSavedCloudJsonRef.current) {
+      return undefined;
+    }
+
+    setCloudSyncStatus('saving');
+    const timer = setTimeout(() => {
+      saveCloudWorkspace(payload)
+        .then(() => {
+          lastSavedCloudJsonRef.current = serialized;
+          setCloudSyncStatus('synced');
+        })
+        .catch(() => {
+          setCloudSyncStatus('error');
+        });
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [
+    authenticated,
+    hasPermission,
+    requestTitle,
+    brief,
+    questions,
+    gaps,
+    recommendations,
+    checklist,
+    briefValues,
+    analysisResult,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -114,10 +321,38 @@ export function ScopeProvider({ children }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Metrics derived strictly from the 5 baseline areas and questions (zero invented numbers)
+  // Metrics derived strictly from the analysed result's baseline areas and questions (zero invented numbers)
   const metrics = useMemo(() => {
-    const totalBaseline = gaps.length || 5;
-    const coveredCount = gaps.filter((g) => g.status === 'resolved').length;
+    if (!analysisResult) {
+      return {
+        hasResult: false,
+        totalBaseline: 0,
+        coveredCount: 0,
+        partialCount: 0,
+        unclearCount: 0,
+        missingCount: 0,
+        openGapsCount: 0,
+        clarityPct: 0,
+        allBaselineCovered: false,
+        readiness: null,
+        totalQuestions: 0,
+        resolvedQuestions: 0,
+        pendingQuestions: 0,
+        radar: {
+          scope: 0,
+          timeline: 0,
+          content: 0,
+          acceptance: 0,
+          budget: 0,
+        },
+      };
+    }
+
+    const resultBaseline = Array.isArray(analysisResult.baseline) ? analysisResult.baseline : [];
+    const totalBaseline = gaps.length || resultBaseline.length;
+    const coveredCount = gaps.filter(
+      (g) => g.status === 'resolved' || g.baselineStatus === 'covered'
+    ).length;
     const partialCount = gaps.filter(
       (g) => g.status !== 'resolved' && g.baselineStatus === 'partial'
     ).length;
@@ -128,10 +363,13 @@ export function ScopeProvider({ children }) {
       (g) => g.status !== 'resolved' && g.baselineStatus !== 'unclear' && g.baselineStatus !== 'partial'
     ).length;
 
-    const clarityPct = Math.round((coveredCount / Math.max(1, totalBaseline)) * 100);
+    const clarityPct = totalBaseline > 0 ? Math.round((coveredCount / totalBaseline) * 100) : 0;
     const qTotal = questions.length;
     const qResolved = questions.filter((q) => q.status === 'resolved').length;
     const readiness = computeReadiness(gaps);
+    const allBaselineCovered =
+      resultBaseline.length === 5 &&
+      resultBaseline.filter((b) => b.status === 'covered').length === 5;
 
     const axisValue = (key) => {
       const gap = gaps.find((g) => g.key === key);
@@ -142,6 +380,7 @@ export function ScopeProvider({ children }) {
     };
 
     return {
+      hasResult: true,
       totalBaseline,
       coveredCount,
       partialCount,
@@ -149,6 +388,7 @@ export function ScopeProvider({ children }) {
       missingCount,
       openGapsCount: partialCount + unclearCount + missingCount,
       clarityPct,
+      allBaselineCovered,
       readiness,
       totalQuestions: qTotal,
       resolvedQuestions: qResolved,
@@ -161,7 +401,7 @@ export function ScopeProvider({ children }) {
         budget: axisValue('budget'),
       },
     };
-  }, [gaps, questions]);
+  }, [analysisResult, gaps, questions]);
 
   const markdownSpec = useMemo(
     () =>
@@ -178,9 +418,34 @@ export function ScopeProvider({ children }) {
   );
 
   const followUpMessage = useMemo(
-    () => buildFollowUpMessage({ title: requestTitle, questions }),
-    [requestTitle, questions]
+    () => (analysisResult ? buildFollowUpMessage({ title: requestTitle, questions }) : ''),
+    [analysisResult, requestTitle, questions]
   );
+
+  const syncAnalysisBaseline = useCallback((baselineKey, nextStatus, nextValue) => {
+    setAnalysisResult((prev) => {
+      if (!prev) return prev;
+      const nextBaseline = Array.isArray(prev.baseline)
+        ? prev.baseline.map((b) => (b.key === baselineKey ? { ...b, status: nextStatus } : b))
+        : prev.baseline;
+      const nextSections = Array.isArray(prev.brief?.sections)
+        ? prev.brief.sections.map((s) =>
+            s.key === baselineKey
+              ? {
+                  ...s,
+                  status: nextStatus,
+                  ...(nextValue !== undefined ? { value: nextValue } : {}),
+                }
+              : s
+          )
+        : prev.brief?.sections;
+      return {
+        ...prev,
+        baseline: nextBaseline,
+        brief: prev.brief ? { ...prev.brief, sections: nextSections } : prev.brief,
+      };
+    });
+  }, []);
 
   const runLiveAnalysis = useCallback(
     async (customText, customTitle) => {
@@ -253,6 +518,7 @@ export function ScopeProvider({ children }) {
               g.key === linkedKey ? { ...g, status: 'resolved', baselineStatus: 'covered' } : g
             )
           );
+          syncAnalysisBaseline(linkedKey, 'covered', cleaned);
           setRecommendations((prev) =>
             prev.map((r) => (r.gapId === `gap-${linkedKey}` ? { ...r, applied: true } : r))
           );
@@ -268,6 +534,7 @@ export function ScopeProvider({ children }) {
               g.key === linkedKey ? { ...g, status: 'open', baselineStatus: 'partial' } : g
             )
           );
+          syncAnalysisBaseline(linkedKey, 'unclear', cleaned);
           setRecommendations((prev) =>
             prev.map((r) => (r.gapId === `gap-${linkedKey}` ? { ...r, applied: false } : r))
           );
@@ -277,12 +544,18 @@ export function ScopeProvider({ children }) {
             )
           );
         } else {
-          // Unresolved / non-answer: refuse to mark covered or overwrite brief with junk
+          // Unresolved / non-answer ("idk", vague wording): never mark covered or overwrite brief
+          const targetGap = gaps.find((g) => g.key === linkedKey);
+          const revertedStatus =
+            targetGap?.originalBaselineStatus && targetGap.originalBaselineStatus !== 'covered'
+              ? targetGap.originalBaselineStatus
+              : 'missing';
           setGaps((prev) =>
             prev.map((g) =>
-              g.key === linkedKey ? { ...g, status: 'open', baselineStatus: 'unclear' } : g
+              g.key === linkedKey ? { ...g, status: 'open', baselineStatus: revertedStatus } : g
             )
           );
+          syncAnalysisBaseline(linkedKey, revertedStatus);
           setRecommendations((prev) =>
             prev.map((r) => (r.gapId === `gap-${linkedKey}` ? { ...r, applied: false } : r))
           );
@@ -302,28 +575,58 @@ export function ScopeProvider({ children }) {
         notify('Flagged as Unresolved — non-answer or vague wording detected');
       }
     },
-    [questions, notify]
+    [questions, gaps, syncAnalysisBaseline, notify]
   );
 
-  const reopenQuestion = useCallback((questionId) => {
-    setQuestions((prev) =>
-      prev.map((q) => (q.id === questionId ? { ...q, status: 'pending' } : q))
-    );
-  }, []);
+  const reopenQuestion = useCallback(
+    (questionId) => {
+      const targetQuestion = questions.find((q) => q.id === questionId);
+      const linkedKey = targetQuestion?.baselineKey ?? null;
+      setQuestions((prev) =>
+        prev.map((q) => (q.id === questionId ? { ...q, status: 'pending' } : q))
+      );
+      if (linkedKey) {
+        const targetGap = gaps.find((g) => g.key === linkedKey);
+        const revertedStatus =
+          targetGap?.originalBaselineStatus && targetGap.originalBaselineStatus !== 'covered'
+            ? targetGap.originalBaselineStatus
+            : 'missing';
+        setGaps((prev) =>
+          prev.map((g) =>
+            g.key === linkedKey ? { ...g, status: 'open', baselineStatus: revertedStatus } : g
+          )
+        );
+        syncAnalysisBaseline(linkedKey, revertedStatus);
+        setRecommendations((prev) =>
+          prev.map((r) => (r.gapId === `gap-${linkedKey}` ? { ...r, applied: false } : r))
+        );
+        setChecklist((prev) =>
+          prev.map((t) =>
+            t.id === `c-${linkedKey}` ? { ...t, done: false, kind: 'Needs answer' } : t
+          )
+        );
+      }
+    },
+    [questions, gaps, syncAnalysisBaseline]
+  );
 
   const resolveGap = useCallback(
     (gapId) => {
+      const targetGap = gaps.find((g) => g.id === gapId);
       setGaps((prev) =>
         prev.map((g) =>
           g.id === gapId ? { ...g, status: 'resolved', baselineStatus: 'covered' } : g
         )
       );
+      if (targetGap?.key) {
+        syncAnalysisBaseline(targetGap.key, 'covered');
+      }
       setRecommendations((prev) =>
         prev.map((r) => (r.gapId === gapId ? { ...r, applied: true } : r))
       );
       notify('Baseline area marked as covered');
     },
-    [notify]
+    [gaps, syncAnalysisBaseline, notify]
   );
 
   const applyRecommendations = useCallback(() => {
@@ -343,8 +646,13 @@ export function ScopeProvider({ children }) {
         targetGapIds.has(g.id) ? { ...g, status: 'resolved', baselineStatus: 'covered' } : g
       )
     );
+    gaps.forEach((g) => {
+      if (targetGapIds.has(g.id)) {
+        syncAnalysisBaseline(g.key, 'covered');
+      }
+    });
     notify(`Marked ${unapplied.length} baseline items as covered`);
-  }, [recommendations, notify]);
+  }, [recommendations, gaps, syncAnalysisBaseline, notify]);
 
   const toggleChecklistItem = useCallback((taskId) => {
     setChecklist((prev) =>
@@ -385,7 +693,8 @@ export function ScopeProvider({ children }) {
   ]);
 
   const clearWorkspace = useCallback((opts = {}) => {
-    localStorage.removeItem(STORAGE_KEY);
+    clearAllStoredWorkspaceState();
+    lastSavedCloudJsonRef.current = '';
     setRequestTitle('New request');
     setBrief('');
     setAnalysisResult(null);
@@ -396,11 +705,16 @@ export function ScopeProvider({ children }) {
     setBriefValues({});
     setAnalyzeError('');
     setActiveHighlightId(null);
+    if (authenticated && hasPermission('workspace:write')) {
+      deleteCloudWorkspace()
+        .then(() => setCloudSyncStatus('synced'))
+        .catch(() => setCloudSyncStatus('error'));
+    }
     if (!opts?.silent) notify('Workspace cleared');
-  }, [notify]);
+  }, [authenticated, hasPermission, notify]);
 
   const resetDemoState = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
+    clearAllStoredWorkspaceState();
     setRequestTitle(INITIAL_TITLE);
     setBrief(INITIAL_BRIEF);
     setAnalysisResult(INITIAL_ANALYSIS_RESULT);
@@ -439,6 +753,7 @@ export function ScopeProvider({ children }) {
     analyzeError,
     setAnalyzeError,
     serverHealth,
+    cloudSyncStatus,
     metrics,
     markdownSpec,
     followUpMessage,

@@ -624,7 +624,6 @@ export function MobileLandingView({
 
   return (
     <div ref={rootRef} className="md:hidden relative overflow-x-clip">
-      <div className="fixed inset-0 bg-dot-grid pointer-events-none z-0" aria-hidden="true" />
 
       {/* Optional Auto-scroll Status / Pause badge (only during Analyse auto-tour) */}
       {autoScrolling && (
@@ -1104,7 +1103,9 @@ export function MobileLandingView({
               <p className="text-body-sm text-on-surface-variant">
                 {analysis.brief.openGaps.length
                   ? analysis.brief.openGaps.join(', ')
-                  : 'All 5 baseline areas confirmed'}
+                  : analysis.clearCount === 5
+                    ? 'All 5 baseline areas confirmed'
+                    : 'No missing areas — clarify remaining vague details'}
               </p>
             </div>
             <footer className="flex flex-wrap items-center gap-gutter-xs pt-gutter-sm border-t border-outline">

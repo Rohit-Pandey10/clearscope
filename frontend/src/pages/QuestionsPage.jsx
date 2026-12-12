@@ -4,12 +4,14 @@ import { AlertCircle, ArrowRight, Check, CheckCircle2, Copy } from 'lucide-react
 import { AutoTextarea } from '../components/ui/AutoTextarea.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { EmptyAnalysisState } from '../components/ui/EmptyAnalysisState.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 import { copyText, questionsText } from '../lib/export.js';
 import { cn } from '../lib/utils.js';
 
 export default function QuestionsPage() {
   const {
+    analysisResult,
     requestTitle,
     questions,
     updateQuestionPrompt,
@@ -20,6 +22,15 @@ export default function QuestionsPage() {
   const [filter, setFilter] = useState('all');
   const [inputs, setInputs] = useState({});
   const [copiedAll, setCopiedAll] = useState(false);
+
+  if (!analysisResult) {
+    return (
+      <EmptyAnalysisState
+        title="Questions to Clarify"
+        description="Analyse a client request to generate clarifying questions for vague or missing details."
+      />
+    );
+  }
 
   const visible = questions.filter((q) => {
     if (filter === 'pending') return q.status !== 'resolved';

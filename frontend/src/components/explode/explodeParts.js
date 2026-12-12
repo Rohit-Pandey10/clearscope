@@ -1,4 +1,5 @@
 import { analyzeLandingLocally, mapApiResultToLanding } from '../../lib/landingAnalyzer.js';
+import { verifyAnswer } from '../../lib/answerCheck.js';
 import { MAX_TOTAL_PARTS } from './explodeConfig.js';
 
 const BASELINE_META = {
@@ -32,7 +33,7 @@ const BASELINE_META = {
     vagueReason: 'approval process not concretely bounded',
     clearReason: 'sign-off and revision expectations confirmed',
     question: 'How many revision rounds are included and who gives final sign-off?',
-    chips: ['2 revision rounds', 'Staging link approval', 'Weekly milestone sign-off'],
+    chips: ['2 revision rounds · founder sign-off', '1 round · staging approval', '2 rounds · weekly sign-off'],
   },
   budget: {
     code: 'BASE 05',
@@ -178,7 +179,22 @@ export function buildExplodedModel({
     const linkedQ = questionBySpan.get(item.spanId) || null;
     const answerKey = item.vagueId || item.id;
     const answerText = (wordAnswers[answerKey] || '').trim();
-    const isAnswered = Boolean(answerText);
+    const effectiveBaselineKey =
+      linkedQ?.baseline && linkedQ.baseline !== 'none'
+        ? linkedQ.baseline
+        : category === 'TIMELINE'
+          ? 'timeline'
+          : category === 'BUDGET'
+            ? 'budget'
+            : category === 'CONTENT'
+              ? 'content'
+              : category === 'SCOPE'
+                ? 'scope'
+                : null;
+    const verification = answerText
+      ? verifyAnswer({ answerText, baselineKey: effectiveBaselineKey })
+      : null;
+    const isAnswered = Boolean(answerText) && verification?.status === 'resolved';
     const originallyVague = item.kind === 'vague';
     const status = originallyVague && !isAnswered ? 'VAGUE' : 'CLEAR';
     const vagueness = isAnswered
@@ -200,6 +216,7 @@ export function buildExplodedModel({
       originallyVague,
       answered: isAnswered,
       answer: answerText,
+      verification,
       vagueness,
       baselineKey: linkedQ?.baseline || null,
       reason: isAnswered
@@ -219,13 +236,16 @@ export function buildExplodedModel({
     };
   });
 
-  // Build 5 baseline parts (live status combines analysis.baseline + wordAnswers + baselineAnswers)
+  // Build 5 baseline parts (live status combines analysis.baseline + verified wordAnswers + verified baselineAnswers)
   const baselineParts = analysis.baseline.map((b, idx) => {
     const meta = BASELINE_META[b.key] || BASELINE_META.scope;
     const answerText = (baselineAnswers[b.key] || '').trim();
-    const isAnswered = Boolean(answerText);
+    const verification = answerText
+      ? verifyAnswer({ answerText, baselineKey: b.key })
+      : null;
+    const isAnswered = Boolean(answerText) && verification?.status === 'resolved';
 
-    // Also check if a vague word mapped to this baseline was answered
+    // Also check if a vague word mapped to this baseline was verified as answered
     const linkedWordAnswered = wordParts.some(
       (w) => w.baselineKey === b.key && w.answered
     );
@@ -233,7 +253,7 @@ export function buildExplodedModel({
     const statusUpper =
       isAnswered || linkedWordAnswered || b.status === 'Clear'
         ? 'CLEAR'
-        : b.status === 'Vague'
+        : b.status === 'Vague' || verification?.status === 'partial'
           ? 'VAGUE'
           : 'MISSING';
 
@@ -253,6 +273,7 @@ export function buildExplodedModel({
       originallyVague: b.status !== 'Clear',
       answered: isAnswered || linkedWordAnswered,
       answer: answerText,
+      verification,
       vagueness,
       baselineKey: b.key,
       reason: isAnswered
@@ -294,7 +315,7 @@ export function buildExplodedModel({
         answer: w.answer,
       })),
     ...baselineParts
-      .filter((b) => Boolean(b.answer))
+      .filter((b) => b.answered && Boolean(b.answer))
       .map((b) => ({
         id: b.id,
         source: `${b.label} (Baseline)`,

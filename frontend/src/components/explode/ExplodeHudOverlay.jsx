@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { EXPLODE_STATES } from './explodeConfig.js';
 
 /**
@@ -28,8 +29,12 @@ export function ExplodeHudOverlay({
     phase === EXPLODE_STATES.FOCUSED ||
     phase === EXPLODE_STATES.ZOOMING_OUT;
 
+  const { authenticated, user } = useAuth();
   const isFocused = phase === EXPLODE_STATES.FOCUSED || phase === EXPLODE_STATES.ZOOMING;
   const activeTelemetryPart = hoveredPart || focusedPart || null;
+  const authLabel = authenticated && user
+    ? (user.name || user.email || 'ACCOUNT').split(' ')[0].toUpperCase()
+    : 'SIGN IN';
 
   return (
     <>
@@ -90,14 +95,15 @@ export function ExplodeHudOverlay({
         )}
       </div>
 
-      {/* Top-Right: Workspace link in IDLE state */}
+      {/* Top-Right: Sign-In chip in IDLE state */}
       {phase === EXPLODE_STATES.IDLE && (
         <div className="fixed top-7 right-8 z-30 flex items-center gap-2">
           <Link
-            to="/intake"
-            className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+            to="/auth"
+            data-testid="home-auth-btn"
+            className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors"
           >
-            WORKSPACE ↗
+            {authLabel}
           </Link>
         </div>
       )}
@@ -142,10 +148,10 @@ export function ExplodeHudOverlay({
           </button>
 
           <Link
-            to="/intake"
-            className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+            to="/auth"
+            className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors"
           >
-            WORKSPACE ↗
+            {authLabel}
           </Link>
         </div>
       )}

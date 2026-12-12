@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import gsap from 'gsap';
 import { useScope } from '../context/ScopeContext.jsx';
-import { analyze as apiAnalyze } from '../api.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { analyze as apiAnalyze, getCloudWorkspace, saveCloudWorkspace } from '../api.js';
 import { copyText } from '../lib/export.js';
 import {
   COLLAPSE_TIME,
@@ -32,9 +33,41 @@ import { KineticIntro, shouldPlayIntro } from '../components/KineticIntro.jsx';
 import { ParticleWaveBackground } from '../components/ParticleWaveBackground.jsx';
 import '../styles/explode.css';
 
+const EXPLODE_STORAGE_KEY = 'clearscope_explode_v1';
+
+function readGuestExplodeState() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(EXPLODE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      text: typeof parsed.text === 'string' && parsed.text.trim() ? parsed.text : EXPLODE_DEFAULT_MESSAGE,
+      wordAnswers: parsed.wordAnswers && typeof parsed.wordAnswers === 'object' ? parsed.wordAnswers : {},
+      baselineAnswers: parsed.baselineAnswers && typeof parsed.baselineAnswers === 'object' ? parsed.baselineAnswers : {},
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeGuestExplodeState(payload) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(EXPLODE_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
 export default function ExplodeLandingPage() {
   const { serverHealth } = useScope();
+  const { authenticated, user, loading: authLoading } = useAuth();
   const location = useLocation();
+  const mobileAuthLabel = authenticated && user
+    ? (user.name || user.email || 'ACCOUNT').split(' ')[0].toUpperCase()
+    : 'SIGN IN';
 
   // First-visit GSAP kinetic intro (replays on ?intro=1)
   const prevSearchRef = useRef(location.search);
@@ -63,10 +96,11 @@ export default function ExplodeLandingPage() {
   const [reducedMotion, setReducedMotion] = useState(false);
 
   // Prompt & dynamic analysis answers
-  const [text, setText] = useState(EXPLODE_DEFAULT_MESSAGE);
+  const initialGuest = useMemo(() => readGuestExplodeState(), []);
+  const [text, setText] = useState(() => initialGuest?.text ?? EXPLODE_DEFAULT_MESSAGE);
   const [rawApiData, setRawApiData] = useState(null);
-  const [wordAnswers, setWordAnswers] = useState({});
-  const [baselineAnswers, setBaselineAnswers] = useState({});
+  const [wordAnswers, setWordAnswers] = useState(() => initialGuest?.wordAnswers ?? {});
+  const [baselineAnswers, setBaselineAnswers] = useState(() => initialGuest?.baselineAnswers ?? {});
 
   // State machine
   const [phase, setPhase] = useState(EXPLODE_STATES.IDLE);
@@ -85,6 +119,9 @@ export default function ExplodeLandingPage() {
   const audioRef = useRef(null);
   const abortRef = useRef(null);
   const feedbackTimerRef = useRef(null);
+  const saveTimerRef = useRef(null);
+  const hydratedForRef = useRef(null);
+  const hasEditedRef = useRef(false);
   const phaseRef = useRef(phase);
   const hoveredIdRef = useRef(hoveredPartId);
 
@@ -137,8 +174,80 @@ export default function ExplodeLandingPage() {
       audioRef.current?.dispose();
       abortRef.current?.abort();
       clearTimeout(feedbackTimerRef.current);
+      clearTimeout(saveTimerRef.current);
     };
   }, []);
+
+  // Hydrate prompt & answers from MongoDB when signed in, or browser localStorage in guest mode
+  useEffect(() => {
+    if (authLoading) return;
+    let cancelled = false;
+
+    if (authenticated && user?.id) {
+      try {
+        window.localStorage.removeItem(EXPLODE_STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
+      if (hydratedForRef.current === user.id) return;
+      hydratedForRef.current = user.id;
+
+      getCloudWorkspace()
+        .then((res) => {
+          if (cancelled) return;
+          const ws = res?.workspace;
+          if (ws && typeof ws.brief === 'string' && ws.brief.trim()) {
+            setText(ws.brief);
+            setRawApiData(ws.analysisResult || null);
+            setWordAnswers(ws.briefValues?._explodeWordAnswers || {});
+            setBaselineAnswers(ws.briefValues?._explodeBaselineAnswers || {});
+          }
+        })
+        .catch(() => {
+          /* keep current in-memory state if cloud fetch is temporarily unavailable */
+        });
+    } else if (hydratedForRef.current !== 'guest') {
+      hydratedForRef.current = 'guest';
+      const guest = readGuestExplodeState();
+      if (guest) {
+        setText(guest.text);
+        setWordAnswers(guest.wordAnswers);
+        setBaselineAnswers(guest.baselineAnswers);
+      }
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, authenticated, user?.id]);
+
+  // Persist changes to browser localStorage (guest) or MongoDB (authenticated)
+  useEffect(() => {
+    if (authLoading || !hasEditedRef.current) return;
+
+    if (!authenticated) {
+      writeGuestExplodeState({ text, wordAnswers, baselineAnswers });
+      return;
+    }
+
+    if (!user?.id || hydratedForRef.current !== user.id) return;
+    clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      saveCloudWorkspace({
+        requestTitle: text.trim().slice(0, 80) || 'New request',
+        brief: text,
+        analysisResult: rawApiData,
+        briefValues: {
+          _explodeWordAnswers: wordAnswers,
+          _explodeBaselineAnswers: baselineAnswers,
+        },
+      }).catch(() => {
+        /* ignore transient network errors during background sync */
+      });
+    }, 500);
+
+    return () => clearTimeout(saveTimerRef.current);
+  }, [authLoading, authenticated, user?.id, text, rawApiData, wordAnswers, baselineAnswers]);
 
   // Resize listener (recomputes layout & keeps camera centered if focused)
   useEffect(() => {
@@ -246,6 +355,7 @@ export default function ExplodeLandingPage() {
   );
 
   const handleChangeText = useCallback((val) => {
+    hasEditedRef.current = true;
     setText(val);
     setRawApiData(null);
     setWordAnswers({});
@@ -253,6 +363,7 @@ export default function ExplodeLandingPage() {
   }, []);
 
   const handleSelectSample = useCallback((sample) => {
+    hasEditedRef.current = true;
     setText(sample);
     setRawApiData(null);
     setWordAnswers({});
@@ -568,6 +679,7 @@ export default function ExplodeLandingPage() {
 
   // Save an answer for either a Word part or Baseline part (updates V score, gauge & counters live)
   const handleSaveAnswer = useCallback((part, answerValue) => {
+    hasEditedRef.current = true;
     const clean = (answerValue || '').trim();
     if (part.kind === 'word') {
       setWordAnswers((prev) => {
@@ -686,10 +798,29 @@ export default function ExplodeLandingPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleZoomOut, triggerExplode, handleStepNeighbor]);
 
-  // Desktop-only guard (< MIN_DESKTOP_WIDTH)
+  const handleMobileAnalyse = () => {
+    const clean = text.trim();
+    if (!clean) return;
+    runLiveBackendCheck(clean);
+    setHoveredPartId(null);
+    setFocusedPartId(null);
+    setPhase(EXPLODE_STATES.EXPLODED);
+  };
+
+  const handleMobileStepNeighbor = (delta) => {
+    if (!model.parts.length) return;
+    const curIdx = model.parts.findIndex((p) => p.id === focusedPartId);
+    const nextIdx = (curIdx + delta + model.parts.length) % model.parts.length;
+    setFocusedPartId(model.parts[nextIdx].id);
+  };
+
+  // Responsive mobile/tablet view (< MIN_DESKTOP_WIDTH): fully self-contained main view
   if (!isDesktopWide) {
     return (
-      <div className="explode-root relative min-h-dvh flex items-center justify-center p-6 text-center overflow-hidden">
+      <div
+        data-explode-phase={phase}
+        className="explode-root relative min-h-dvh flex flex-col justify-between p-4 sm:p-6 overflow-x-clip"
+      >
         {showIntro && (
           <KineticIntro
             key={introRunKey}
@@ -697,35 +828,242 @@ export default function ExplodeLandingPage() {
           />
         )}
         <ParticleWaveBackground />
-        <div aria-hidden="true" className="fixed inset-0 explode-dot-grid pointer-events-none z-[1]" />
-        <div className="relative z-10 explode-glass border border-white/15 rounded-xl p-8 max-w-md space-y-4">
-          <div className="inline-flex items-center gap-2 justify-center">
-            <span className="w-2.5 h-2.5 rounded-sm bg-primary inline-block" aria-hidden="true" />
-            <span className="font-headline text-[16px] font-semibold text-on-surface">
+        <div aria-hidden="true" className="fixed inset-0 explode-vignette pointer-events-none z-[1]" />
+
+        <header className="relative z-20 flex items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              setFocusedPartId(null);
+              setPhase(EXPLODE_STATES.IDLE);
+            }}
+            className="inline-flex items-center gap-2 shrink-0 text-left"
+          >
+            <span
+              className="w-2.5 h-2.5 rounded-sm bg-primary inline-block shadow-[0_0_10px_#F07030]"
+              aria-hidden="true"
+            />
+            <span className="font-headline text-[15px] font-semibold tracking-tight text-on-surface">
               ClearScope
             </span>
-          </div>
-          <h1 className="font-headline text-[24px] font-bold text-on-surface">
-            Best viewed on desktop
-          </h1>
-          <p className="text-[14px] leading-[22px] text-on-surface-variant">
-            The Exploded Prompt HUD is designed for desktop screens {MIN_DESKTOP_WIDTH}px and wider.
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <Link
-              to="/classic"
-              className="inline-flex items-center justify-center px-5 py-2.5 rounded bg-primary text-on-primary font-label text-[14px] font-semibold"
+          </button>
+
+          <Link
+            to="/auth"
+            data-testid="home-auth-btn"
+            className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors shrink-0"
+          >
+            {mobileAuthLabel}
+          </Link>
+        </header>
+
+        {phase === EXPLODE_STATES.IDLE && (
+          <main className="relative z-10 my-auto py-4">
+            <article className="relative explode-glass border border-white/15 rounded-xl p-5 text-left">
+              <span aria-hidden="true" className="absolute -top-1.5 -left-1.5 w-3 h-3 border-t border-l border-primary/80" />
+              <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 w-3 h-3 border-t border-r border-primary/80" />
+              <span aria-hidden="true" className="absolute -bottom-1.5 -left-1.5 w-3 h-3 border-b border-l border-primary/80" />
+              <span aria-hidden="true" className="absolute -bottom-1.5 -right-1.5 w-3 h-3 border-b border-r border-primary/80" />
+
+              <header className="flex items-center justify-between mb-2.5">
+                <span className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-on-surface-variant">
+                  ORIGINAL CLIENT MESSAGE
+                </span>
+                <span className="font-mono-stitch text-[10px] tracking-widest text-primary/85">
+                  READY // SCAN
+                </span>
+              </header>
+
+              <label htmlFor="explode-prompt-input" className="sr-only">
+                Original client message
+              </label>
+              <textarea
+                ref={promptInputRef}
+                id="explode-prompt-input"
+                rows={3}
+                value={text}
+                onChange={(e) => handleChangeText(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                    e.preventDefault();
+                    handleMobileAnalyse();
+                  }
+                }}
+                placeholder="Paste any client message to analyse it..."
+                className="w-full resize-none bg-transparent border-0 p-0 mb-4 font-quote italic text-[20px] leading-[28px] text-on-surface focus:ring-0 focus:outline-none placeholder:text-on-surface-variant/55"
+              />
+
+              <div className="space-y-3 pt-3 border-t border-white/10">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="font-mono-stitch text-[10px] text-on-surface-variant mr-1">
+                    Samples:
+                  </span>
+                  {EXPLODE_SAMPLES.map((s) => (
+                    <button
+                      key={s.label}
+                      type="button"
+                      onClick={() => handleSelectSample(s.sample)}
+                      className="px-2.5 py-1 rounded border border-white/12 bg-white/[0.03] font-mono-stitch text-[11px] text-on-surface-variant hover:border-primary/70 hover:text-on-surface transition-colors"
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  id="explode-analyse-btn"
+                  type="button"
+                  disabled={!text.trim()}
+                  onClick={handleMobileAnalyse}
+                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-primary text-on-primary font-label text-[14px] font-semibold hover:opacity-90 disabled:opacity-45 transition-opacity shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
+                >
+                  <span>Analyse</span>
+                  <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
+                    <path
+                      d="M4.5 10H15.5M15.5 10L11 5.5M15.5 10L11 14.5"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </article>
+          </main>
+        )}
+
+        {phase === EXPLODE_STATES.EXPLODED && (
+          <main className="relative z-10 flex-1 py-4 space-y-4">
+            {/* Compact Mobile Telemetry Strip */}
+            <div className="explode-glass rounded-xl border border-white/15 p-4 flex items-center justify-between gap-3">
+              <div>
+                <div className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-primary">
+                  CLARITY SCORE
+                </div>
+                <div className="font-mono-stitch text-[24px] font-bold text-on-surface tabular-nums leading-tight">
+                  {model.clarityScore}%
+                </div>
+                <div className="mt-1 font-mono-stitch text-[10px] text-on-surface-variant">
+                  <span className="text-primary">{model.counts.vague} vague</span> ·{' '}
+                  <span className="text-on-success-container">{model.counts.clear} clear</span> ·{' '}
+                  <span>{model.counts.missing} missing</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPhase(EXPLODE_STATES.IDLE)}
+                className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors shrink-0"
+              >
+                Edit ↺
+              </button>
+            </div>
+
+            {/* Interactive Extracted Parts */}
+            <div className="space-y-2.5" data-testid="mobile-exploded-parts">
+              {model.parts.map((part) => {
+                const isVague = part.status === 'VAGUE';
+                const isClear = part.status === 'CLEAR';
+                const borderStyle = isVague
+                  ? 'border-primary/70'
+                  : isClear
+                    ? 'border-white/30'
+                    : 'border-white/25 border-dashed';
+                return (
+                  <button
+                    key={part.id}
+                    type="button"
+                    data-explode-part={part.id}
+                    onClick={() => {
+                      setFocusedPartId(part.id);
+                      setPhase(EXPLODE_STATES.FOCUSED);
+                    }}
+                    className={`w-full explode-glass rounded-lg border px-4 py-3 text-left transition-colors hover:border-primary ${borderStyle}`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span
+                        className={`font-mono-stitch text-[10px] tracking-wider ${
+                          isVague
+                            ? 'text-primary'
+                            : isClear
+                              ? 'text-on-success-container'
+                              : 'text-on-surface-variant'
+                        }`}
+                      >
+                        {part.tag} · {part.category}
+                      </span>
+                      <span className="font-mono-stitch text-[10px] uppercase text-on-surface-variant">
+                        {part.answered ? 'LOCKED' : part.status}
+                      </span>
+                    </div>
+                    <div
+                      className={
+                        part.kind === 'word'
+                          ? 'font-quote italic text-[19px] leading-[24px] text-on-surface'
+                          : 'font-headline text-[15px] font-semibold text-on-surface'
+                      }
+                    >
+                      {part.kind === 'word' ? `“${part.label}”` : part.label}
+                    </div>
+                    <p className="mt-1 text-[12px] text-on-surface-variant line-clamp-1">
+                      {part.reason}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              id="explode-generate-brief-btn"
+              type="button"
+              onClick={() => setPhase(EXPLODE_STATES.BRIEF)}
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-[14px] font-semibold hover:opacity-90 transition-opacity shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
             >
-              Open Standard Landing
-            </Link>
-            <Link
-              to="/intake"
-              className="inline-flex items-center justify-center px-4 py-2.5 rounded border border-white/15 bg-white/[0.04] text-on-surface font-label text-[14px] font-medium"
-            >
-              Workspace
-            </Link>
-          </div>
-        </div>
+              <span>Generate brief</span>
+              <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
+                <path
+                  d="M4.5 10H15.5M15.5 10L11 5.5M15.5 10L11 14.5"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </main>
+        )}
+
+        {phase === EXPLODE_STATES.FOCUSED && focusedPart && (
+          <ExplodeFocusPanel
+            part={focusedPart}
+            partIndex={focusedPartIndex}
+            totalParts={model.parts.length}
+            onSaveAnswer={handleSaveAnswer}
+            onZoomOut={() => {
+              setFocusedPartId(null);
+              setPhase(EXPLODE_STATES.EXPLODED);
+            }}
+            onPrevPart={() => handleMobileStepNeighbor(-1)}
+            onNextPart={() => handleMobileStepNeighbor(1)}
+            disabled={false}
+          />
+        )}
+
+        {phase === EXPLODE_STATES.BRIEF && (
+          <ExplodeBriefCard
+            model={model}
+            feedbackMsg={feedbackMsg}
+            onCopyBrief={handleCopyBrief}
+            onDownloadMd={handleDownloadMd}
+            onBackToExploded={() => setPhase(EXPLODE_STATES.EXPLODED)}
+            onStartOver={() => {
+              setFocusedPartId(null);
+              setPhase(EXPLODE_STATES.IDLE);
+            }}
+          />
+        )}
+
+        <div aria-hidden="true" className="h-2" />
       </div>
     );
   }
@@ -759,9 +1097,8 @@ export default function ExplodeLandingPage() {
         />
       )}
 
-      {/* Background: 3D particle wave mesh + faint precision dot grid + subtle optical vignette */}
+      {/* Background: 3D particle wave mesh + subtle optical vignette */}
       <ParticleWaveBackground />
-      <div aria-hidden="true" className="fixed inset-0 explode-dot-grid pointer-events-none z-[1]" />
       <div aria-hidden="true" className="fixed inset-0 explode-vignette pointer-events-none z-[1]" />
 
       {/* Technical HUD Framing & Live Overlays */}

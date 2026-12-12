@@ -14,19 +14,33 @@ const PAGE_TITLES = [
   ['/gap-radar', 'Baseline Coverage — ClearScope'],
   ['/deliverables', 'Project Brief — ClearScope'],
   ['/integrations', 'Export & Sharing — ClearScope'],
+  ['/auth', 'Sign in — ClearScope'],
   ['/settings', 'Settings — ClearScope'],
 ];
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : false
   );
   const [query, setQuery] = useState('');
   const [copied, setCopied] = useState(false);
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleResize = () => {
+      if (window.innerWidth < 1024) {
+        setSidebarOpen(false);
+      }
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   const {
+    analysisResult,
     commandOpen,
     setCommandOpen,
     exportOpen,
@@ -56,28 +70,34 @@ export default function AppLayout() {
       { id: 'nav-gap', title: 'Baseline Coverage', kind: 'Page', to: '/gap-radar' },
       { id: 'nav-deliv', title: 'Project Brief', kind: 'Page', to: '/deliverables' },
       { id: 'nav-int', title: 'Export & Sharing', kind: 'Page', to: '/integrations' },
+      { id: 'nav-auth', title: 'Sign in / Guest mode', kind: 'Page', to: '/auth' },
       { id: 'nav-set', title: 'Settings', kind: 'Page', to: '/settings' },
     ];
-    const qEntries = questions.map((q) => ({
-      id: q.id,
-      title: `${q.title}: ${q.prompt}`,
-      kind: q.status === 'resolved' ? 'Answered' : 'Open',
-      to: '/intake',
-    }));
-    const gEntries = gaps.map((g) => ({
-      id: g.id,
-      title: g.title,
-      kind: g.status === 'resolved' ? 'Covered' : g.baselineStatus === 'unclear' ? 'Unclear' : 'Missing',
-      to: '/gap-radar',
-    }));
+    const qEntries = analysisResult
+      ? questions.map((q) => ({
+          id: q.id,
+          title: `${q.title}: ${q.prompt}`,
+          kind: q.status === 'resolved' ? 'Answered' : 'Open',
+          to: '/intake',
+        }))
+      : [];
+    const gEntries = analysisResult
+      ? gaps.map((g) => ({
+          id: g.id,
+          title: g.title,
+          kind: g.status === 'resolved' ? 'Covered' : g.baselineStatus === 'unclear' ? 'Unclear' : 'Missing',
+          to: '/gap-radar',
+        }))
+      : [];
     const q = query.trim().toLowerCase();
     const all = [...routes, ...qEntries, ...gEntries];
     return q
       ? all.filter((item) => item.title.toLowerCase().includes(q) || item.kind.toLowerCase().includes(q))
       : all.slice(0, 10);
-  }, [query, questions, gaps]);
+  }, [query, questions, gaps, analysisResult]);
 
   const downloadMarkdown = () => {
+    if (!markdownSpec) return;
     const blob = new Blob([markdownSpec], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -89,6 +109,7 @@ export default function AppLayout() {
   };
 
   const copyMarkdown = async () => {
+    if (!markdownSpec) return;
     try {
       await navigator.clipboard.writeText(markdownSpec);
       setCopied(true);
@@ -100,9 +121,8 @@ export default function AppLayout() {
   };
 
   return (
-    <div className="relative flex min-h-dvh w-full flex-col bg-[#0A0A0A] font-sans text-[#F5F5F5]">
-      {/* Front-page matched dot grid + warm ambient glow */}
-      <div className="fixed inset-0 bg-dot-grid pointer-events-none z-0" aria-hidden="true" />
+    <div className="relative flex min-h-dvh w-full flex-col overflow-x-clip bg-[#0A0A0A] font-sans text-[#F5F5F5]">
+      {/* Warm ambient glow */}
       <div
         className="fixed top-0 left-1/2 -translate-x-1/2 w-[780px] h-[540px] workspace-ambient-glow pointer-events-none z-0"
         aria-hidden="true"
@@ -173,45 +193,67 @@ export default function AppLayout() {
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title="Export Brief"
-        subtitle={`${requestTitle} · ${checklist.length} checklist items`}
+        subtitle={
+          analysisResult
+            ? `${requestTitle} · ${checklist.length} checklist items`
+            : 'Analyse a request first'
+        }
         maxWidth="max-w-2xl"
       >
-        <div className="p-5 space-y-4">
-          <div className="rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] p-4 max-h-64 overflow-y-auto">
-            <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[#A39E96] font-sans">
-              {markdownSpec}
-            </pre>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="primary" size="sm" onClick={downloadMarkdown}>
-                <Download className="h-3.5 w-3.5" />
-                Download Brief
-              </Button>
-              <Button variant="secondary" size="sm" onClick={copyMarkdown}>
-                {copied ? <Check className="h-3.5 w-3.5 text-[#FF6A1A]" /> : <Copy className="h-3.5 w-3.5" />}
-                {copied ? 'Copied' : 'Copy Brief'}
-              </Button>
-              {serverHealth.drafts && (
-                <Button variant="secondary" size="sm" onClick={saveShareableDraft}>
-                  <Share2 className="h-3.5 w-3.5" />
-                  Copy Share Link
-                </Button>
-              )}
-            </div>
+        {!analysisResult ? (
+          <div className="p-6 text-center space-y-4">
+            <p className="text-sm text-[#A39E96]">
+              Analyse a client request first to generate an exportable project brief.
+            </p>
             <Button
-              variant="outline"
+              variant="primary"
               size="sm"
               onClick={() => {
                 setExportOpen(false);
-                navigate('/deliverables');
+                navigate('/intake');
               }}
             >
-              <FileText className="h-3.5 w-3.5" />
-              Open Project Brief
+              Analyse a request
             </Button>
           </div>
-        </div>
+        ) : (
+          <div className="p-5 space-y-4">
+            <div className="rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] p-4 max-h-64 overflow-y-auto">
+              <pre className="whitespace-pre-wrap break-words text-xs leading-relaxed text-[#A39E96] font-sans">
+                {markdownSpec}
+              </pre>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="primary" size="sm" onClick={downloadMarkdown}>
+                  <Download className="h-3.5 w-3.5" />
+                  Download Brief
+                </Button>
+                <Button variant="secondary" size="sm" onClick={copyMarkdown}>
+                  {copied ? <Check className="h-3.5 w-3.5 text-[#FF6A1A]" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? 'Copied' : 'Copy Brief'}
+                </Button>
+                {serverHealth.drafts && (
+                  <Button variant="secondary" size="sm" onClick={saveShareableDraft}>
+                    <Share2 className="h-3.5 w-3.5" />
+                    Copy Share Link
+                  </Button>
+                )}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setExportOpen(false);
+                  navigate('/deliverables');
+                }}
+              >
+                <FileText className="h-3.5 w-3.5" />
+                Open Project Brief
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Toast */}

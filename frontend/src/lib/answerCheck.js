@@ -1,12 +1,15 @@
 // Deterministic Zero-Assumption verification for client answers.
 // Mirrors backend/src/lib/answerCheck.js so UI verification works synchronously without inventing scope.
 
-const NON_ANSWER_PATTERNS = [
-  /^(idk|i\s*don'?t\s*know|don'?t\s*know|no\s*idea|no\s*clue|not\s*sure|unsure|pata\s*nahi|malum\s*nahi)$/i,
-  /^(idk\s+all\s+that|all\s+that|whatever|anything|anything\s+works|up\s+to\s+you|you\s+decide|you\s+tell\s+me|your\s+call)$/i,
-  /^(tbd|to\s+be\s+decided|to\s+be\s+determined|later|will\s+tell\s+later|decide\s+later|we'?ll\s+see|dekh\s+lenge|baad\s+mein)$/i,
-  /^(n\/?a|none|nothing|skip|pass|maybe|depends|not\s+decided|ok|okay|yes|no|hmm+|idk\.+)$/i,
+const NON_ANSWER_EXACT_PATTERNS = [
+  /^(idk|i\.?d\.?k\.?|dunno|i\s+dunno|i\s*don'?t\s*know|don'?t\s*know|no\s*idea|no\s*clue|not\s*sure|unsure|pata\s*nahi|malum\s*nahi|kuch\s*nahi\s*pata)(\s+(yet|honestly|really|man|bro|sir|all\s+that|about\s+that|about\s+it|about\s+this|right\s+now|for\s+now|at\s+all|maybe|later|still|tbh|lol|sorry))*$/i,
+  /^(idk\s+all\s+that|all\s+that|whatever|anything|anything\s+works|up\s+to\s+you|you\s+decide|you\s+tell\s+me|your\s+call|surprise\s+me)(\s+(honestly|really|man|bro|later|tbh))*$/i,
+  /^(tbd|to\s+be\s+decided|to\s+be\s+determined|haven'?t\s+decided|not\s+decided|undecided|later|will\s+tell\s+later|decide\s+later|we'?ll\s+see|dekh\s+lenge|baad\s+mein|will\s+let\s+you\s+know|let\s+you\s+know\s+later)(\s+(yet|later|soon|for\s+now))*$/i,
+  /^(n\/?a|none|nothing|skip|pass|maybe|depends|ok|okay|yes|no|hmm+|uh+|um+|nope|nah)$/i,
 ];
+
+const NON_ANSWER_PREFIX_RE =
+  /^(idk|i\.?d\.?k\.?|dunno|i\s+dunno|i\s*don'?t\s*know|don'?t\s*know|no\s*idea|no\s*clue|not\s*sure|unsure|pata\s*nahi|malum\s*nahi|haven'?t\s*decided|not\s*decided|tbd|whatever|up\s+to\s+you|you\s+decide)\b/i;
 
 const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
 const DATE_RE = new RegExp(
@@ -32,12 +35,35 @@ const VAGUE_RE = new RegExp(`(?<![\\p{L}\\p{N}])(${VAGUE_TERMS.map(esc).join('|'
 const COPY_RE = /\b(copy|copywriting|written|write|text|wording|content\s+writing)\b/i;
 const IMAGES_RE = /\b(images?|photos?|pictures?|pics|videos?|media|illustrations?|photography)\b/i;
 const LOGO_RE = /\b(logo|logos|brand|branding|brand\s*kit|colou?rs?|fonts?|guidelines?|visual\s+identity)\b/i;
-const ALL_ASSETS_RE = /\b(everything|all\s+assets|all\s+content|full\s+content|copy,?\s*images?,?\s*(and\s+)?logo)\b/i;
+const ALL_ASSETS_RE = /\b(everything|all\s+assets|all\s+content|full\s+content|client\s+provides?\s+all|copy,?\s*images?,?\s*(and\s+)?logo)\b/i;
 
 const REVISIONS_RE = /\b(\d+\s*(revisions?|rounds?)|unlimited\s+revisions?|no\s+revisions?|revision\s+rounds?)\b/i;
 const SIGNOFF_RE = /\b(sign[- ]?off|approv\w*|accept\w*|review|stakeholder|founder|owner|manager|client|i\s+will|we\s+will|my\s+team)\b/i;
 
 const GENERIC_SCOPE_RE = /^(a\s+)?(website|site|app|mobile\s+app|web\s+app|platform|page|landing\s+page)$/i;
+
+export function isNonAnswer(answerText) {
+  const cleaned = String(answerText ?? '').trim().replace(/\s+/g, ' ');
+  const stripped = cleaned.replace(/[.!?,;:'"`~-]+/g, '').trim();
+  if (!stripped || stripped.length < 2) return true;
+  for (const re of NON_ANSWER_EXACT_PATTERNS) {
+    if (re.test(stripped)) return true;
+  }
+  if (NON_ANSWER_PREFIX_RE.test(stripped)) {
+    const hasConcreteSignal =
+      DATE_RE.test(cleaned) ||
+      BUDGET_RE.test(cleaned) ||
+      NO_DEADLINE_RE.test(cleaned) ||
+      URL_OR_REF_RE.test(cleaned) ||
+      REVISIONS_RE.test(cleaned) ||
+      COPY_RE.test(cleaned) ||
+      IMAGES_RE.test(cleaned) ||
+      LOGO_RE.test(cleaned) ||
+      /\d/.test(cleaned);
+    if (!hasConcreteSignal) return true;
+  }
+  return false;
+}
 
 export function verifyAnswer({ answerText, baselineKey = null } = {}) {
   const cleaned = String(answerText ?? '').trim().replace(/\s+/g, ' ');
@@ -52,15 +78,13 @@ export function verifyAnswer({ answerText, baselineKey = null } = {}) {
     };
   }
 
-  for (const re of NON_ANSWER_PATTERNS) {
-    if (re.test(stripped)) {
-      return {
-        status: 'unresolved',
-        reason: `"${cleaned}" is a non-answer and does not establish concrete criteria.`,
-        confirmedParts: [],
-        missingParts: [],
-      };
-    }
+  if (isNonAnswer(cleaned)) {
+    return {
+      status: 'unresolved',
+      reason: `"${cleaned}" is a non-answer and does not establish concrete criteria.`,
+      confirmedParts: [],
+      missingParts: [],
+    };
   }
 
   const vagueMatch = cleaned.match(VAGUE_RE);

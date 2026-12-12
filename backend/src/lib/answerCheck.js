@@ -1,12 +1,15 @@
 import { BUDGET_RE, DATE_RE } from './baseline.js';
 import { vagueTermIn } from './lexicon.js';
 
-const NON_ANSWER_PATTERNS = [
-  /^(idk|i\s*don'?t\s*know|don'?t\s*know|no\s*idea|no\s*clue|not\s*sure|unsure|pata\s*nahi|malum\s*nahi)$/i,
-  /^(idk\s+all\s+that|all\s+that|whatever|anything|anything\s+works|up\s+to\s+you|you\s+decide|you\s+tell\s+me|your\s+call)$/i,
-  /^(tbd|to\s+be\s+decided|to\s+be\s+determined|later|will\s+tell\s+later|decide\s+later|we'?ll\s+see|dekh\s+lenge|baad\s+mein)$/i,
-  /^(n\/?a|none|nothing|skip|pass|maybe|depends|not\s+decided|ok|okay|yes|no|hmm+|idk\.+)$/i,
+const NON_ANSWER_EXACT_PATTERNS = [
+  /^(idk|i\.?d\.?k\.?|dunno|i\s+dunno|i\s*don'?t\s*know|don'?t\s*know|no\s*idea|no\s*clue|not\s*sure|unsure|pata\s*nahi|malum\s*nahi|kuch\s*nahi\s*pata)(\s+(yet|honestly|really|man|bro|sir|all\s+that|about\s+that|about\s+it|about\s+this|right\s+now|for\s+now|at\s+all|maybe|later|still|tbh|lol|sorry))*$/i,
+  /^(idk\s+all\s+that|all\s+that|whatever|anything|anything\s+works|up\s+to\s+you|you\s+decide|you\s+tell\s+me|your\s+call|surprise\s+me)(\s+(honestly|really|man|bro|later|tbh))*$/i,
+  /^(tbd|to\s+be\s+decided|to\s+be\s+determined|haven'?t\s+decided|not\s+decided|undecided|later|will\s+tell\s+later|decide\s+later|we'?ll\s+see|dekh\s+lenge|baad\s+mein|will\s+let\s+you\s+know|let\s+you\s+know\s+later)(\s+(yet|later|soon|for\s+now))*$/i,
+  /^(n\/?a|none|nothing|skip|pass|maybe|depends|ok|okay|yes|no|hmm+|uh+|um+|nope|nah)$/i,
 ];
+
+const NON_ANSWER_PREFIX_RE =
+  /^(idk|i\.?d\.?k\.?|dunno|i\s+dunno|i\s*don'?t\s*know|don'?t\s*know|no\s*idea|no\s*clue|not\s*sure|unsure|pata\s*nahi|malum\s*nahi|haven'?t\s*decided|not\s*decided|tbd|whatever|up\s+to\s+you|you\s+decide)\b/i;
 
 const NO_DEADLINE_RE = /\b(no\s+(hard\s+)?deadline|flexible\s+(timeline|date)|no\s+rush|whenever\s+ready|open\s+timeline)\b/i;
 const URL_OR_REF_RE = /\b([a-z0-9-]+\.(com|io|co|org|net|app|dev|in|ai)|https?:\/\/|like\s+[A-Z][a-zA-Z0-9]+)\b/;
@@ -20,6 +23,29 @@ const REVISIONS_RE = /\b(\d+\s*(revisions?|rounds?)|unlimited\s+revisions?|no\s+
 const SIGNOFF_RE = /\b(sign[- ]?off|approv\w*|accept\w*|review|stakeholder|founder|owner|manager|client|i\s+will|we\s+will|my\s+team)\b/i;
 
 const GENERIC_SCOPE_RE = /^(a\s+)?(website|site|app|mobile\s+app|web\s+app|platform|page|landing\s+page)$/i;
+
+export function isNonAnswer(answerText) {
+  const cleaned = String(answerText ?? '').trim().replace(/\s+/g, ' ');
+  const stripped = cleaned.replace(/[.!?,;:'"`~-]+/g, '').trim();
+  if (!stripped || stripped.length < 2) return true;
+  for (const re of NON_ANSWER_EXACT_PATTERNS) {
+    if (re.test(stripped)) return true;
+  }
+  if (NON_ANSWER_PREFIX_RE.test(stripped)) {
+    const hasConcreteSignal =
+      DATE_RE.test(cleaned) ||
+      BUDGET_RE.test(cleaned) ||
+      NO_DEADLINE_RE.test(cleaned) ||
+      URL_OR_REF_RE.test(cleaned) ||
+      REVISIONS_RE.test(cleaned) ||
+      COPY_RE.test(cleaned) ||
+      IMAGES_RE.test(cleaned) ||
+      LOGO_RE.test(cleaned) ||
+      /\d/.test(cleaned);
+    if (!hasConcreteSignal) return true;
+  }
+  return false;
+}
 
 /**
  * Deterministic Zero-Assumption verification for a client's answer to a clarifying question.
@@ -38,15 +64,13 @@ export function verifyAnswer({ answerText, baselineKey = null } = {}) {
     };
   }
 
-  for (const re of NON_ANSWER_PATTERNS) {
-    if (re.test(stripped)) {
-      return {
-        status: 'unresolved',
-        reason: `"${cleaned}" is a non-answer and does not establish concrete criteria.`,
-        confirmedParts: [],
-        missingParts: [],
-      };
-    }
+  if (isNonAnswer(cleaned)) {
+    return {
+      status: 'unresolved',
+      reason: `"${cleaned}" is a non-answer and does not establish concrete criteria.`,
+      confirmedParts: [],
+      missingParts: [],
+    };
   }
 
   const vague = vagueTermIn(cleaned);

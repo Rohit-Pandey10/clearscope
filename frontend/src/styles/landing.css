@@ -28,19 +28,6 @@
   vertical-align: middle;
 }
 
-/* Background dot grid with scroll parallax hook */
-.bg-dot-grid {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-  background-size: 28px 28px;
-  background-position: 0px var(--grid-offset, 0px);
-}
-
-@media (max-width: 767px) {
-  .bg-dot-grid {
-    background-size: 24px 24px;
-  }
-}
-
 /* Prompt Tile glass (#141414 at 85% opacity) + soft orange glow */
 .prompt-tile-glass {
   background-color: rgba(20, 20, 20, 0.85);

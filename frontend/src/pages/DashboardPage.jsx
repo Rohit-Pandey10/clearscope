@@ -2,12 +2,22 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2, FileText, HelpCircle, Plus } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { EmptyAnalysisState } from '../components/ui/EmptyAnalysisState.jsx';
 import { Progress } from '../components/ui/Progress.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 import { cn } from '../lib/utils.js';
 
 export default function DashboardPage() {
-  const { requestTitle, brief, metrics, questions, gaps, checklist } = useScope();
+  const { analysisResult, requestTitle, brief, metrics, questions, gaps, checklist } = useScope();
+
+  if (!analysisResult) {
+    return (
+      <EmptyAnalysisState
+        title="Overview"
+        description="Analyse a client request to see baseline coverage, open questions, and checklist progress."
+      />
+    );
+  }
 
   const doneCount = checklist.filter((c) => c.done).length;
 
@@ -41,7 +51,9 @@ export default function DashboardPage() {
             </div>
             <Progress value={metrics.clarityPct} />
             <p className="text-xs text-[#757068]">
-              {metrics.coveredCount} clear · {metrics.unclearCount} vague · {metrics.missingCount} not mentioned
+              {metrics.coveredCount} covered
+              {metrics.partialCount > 0 ? ` · ${metrics.partialCount} partial` : ''} ·{' '}
+              {metrics.unclearCount} unclear · {metrics.missingCount} missing
             </p>
           </CardContent>
         </Card>
@@ -88,6 +100,14 @@ export default function DashboardPage() {
             <div className="border-t border-[#2B2B2B] pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
               {gaps.map((g) => {
                 const isOpen = g.status !== 'resolved';
+                const statusLabel =
+                  g.status === 'resolved' || g.baselineStatus === 'covered'
+                    ? 'Covered'
+                    : g.baselineStatus === 'partial'
+                      ? 'Partial'
+                      : g.baselineStatus === 'unclear'
+                        ? 'Unclear'
+                        : 'Missing';
                 return (
                   <div
                     key={g.id}
@@ -98,7 +118,7 @@ export default function DashboardPage() {
                   >
                     <span className="min-w-0 truncate text-[#F3EFE8]">{g.title}</span>
                     <span className={cn('shrink-0', isOpen ? 'text-[#FF6A1A]' : 'text-[#A39E96]')}>
-                      {g.status === 'resolved' ? 'Clear' : g.baselineStatus === 'unclear' ? 'Vague' : 'Missing'}
+                      {statusLabel}
                     </span>
                   </div>
                 );

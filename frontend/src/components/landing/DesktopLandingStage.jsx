@@ -61,7 +61,6 @@ export function DesktopLandingStage({
   const tileRef = useRef(null);
   const tileBackdropRef = useRef(null);
   const textareaRef = useRef(null);
-  const gridRef = useRef(null);
   const glowRef = useRef(null);
 
   const frameRefs = useRef({});
@@ -1493,10 +1492,6 @@ export function DesktopLandingStage({
 
             syncDynamicEffects(time);
 
-            if (gridRef.current) {
-              gridRef.current.style.setProperty('--grid-offset', `${-(p * 320).toFixed(1)}px`);
-            }
-
             if (glowRef.current) {
               const curX = Number(gsap.getProperty(tile, 'x')) || 0;
               const curY = Number(gsap.getProperty(tile, 'y')) || 0;
@@ -1651,13 +1646,7 @@ export function DesktopLandingStage({
 
   return (
     <div className="hidden md:block">
-      {/* Background parallax dot grid & tile-following ambient glow */}
-      <div
-        id="parallax-grid"
-        ref={gridRef}
-        className="fixed inset-0 bg-dot-grid pointer-events-none z-0"
-        aria-hidden="true"
-      />
+      {/* Tile-following ambient glow */}
       <div
         id="ambient-glow"
         ref={glowRef}
@@ -2664,7 +2653,9 @@ export function DesktopLandingStage({
                         <p className="text-body-sm text-on-surface-variant">
                           {analysis.brief.openGaps.length
                             ? analysis.brief.openGaps.join(', ')
-                            : 'All 5 baseline areas confirmed'}
+                            : analysis.clearCount === 5
+                              ? 'All 5 baseline areas confirmed'
+                              : 'No missing areas — clarify remaining vague details'}
                         </p>
                       </div>
                     </div>

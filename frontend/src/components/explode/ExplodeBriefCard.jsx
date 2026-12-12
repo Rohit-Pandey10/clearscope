@@ -19,8 +19,8 @@ export function ExplodeBriefCard({
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-6 pointer-events-none">
-      <div className="pointer-events-auto relative w-[800px] max-w-[92vw]">
+    <div className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 pointer-events-none">
+      <div className="pointer-events-auto relative w-[800px] max-w-[94vw]">
         <span aria-hidden="true" className="absolute -top-1.5 -left-1.5 w-4 h-4 border-t-2 border-l-2 border-primary pointer-events-none z-10" />
         <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 w-4 h-4 border-t-2 border-r-2 border-primary pointer-events-none z-10" />
         <span aria-hidden="true" className="absolute -bottom-1.5 -left-1.5 w-4 h-4 border-b-2 border-l-2 border-primary pointer-events-none z-10" />
@@ -62,7 +62,7 @@ export function ExplodeBriefCard({
               </p>
             </section>
 
-            <div className="grid grid-cols-2 gap-3.5 mb-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-3.5">
               {/* 2. Clarified Answers */}
               <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
                 <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-success-container block mb-2">
