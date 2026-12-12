@@ -3,7 +3,15 @@ import { makeVerifier } from './lib/verifier.js';
 import { BASELINE, guardFor } from './lib/baseline.js';
 import { vagueTermIn } from './lib/lexicon.js';
 import { normalizeWithMap } from './lib/normalize.js';
-import { buildQuestionContext, questionForMissing, questionForUnclear } from './lib/questions.js';
+import {
+  buildQuestionContext,
+  detectContradictions,
+  detectMissingNumberQuestions,
+  finalizeQuestions,
+  pickAnchorQuote,
+  questionsForMissing,
+  questionsForUnclear,
+} from './lib/questions.js';
 
 const VERSION = 1;
 
@@ -49,55 +57,186 @@ export async function analyze(rawText, { extract }) {
     return { key: b.key, label: b.label, status, itemIds: [...conf, ...unc].map((i) => i.id) };
   });
 
-  // 4) Questions: each one is linked to a verified unclear quote or missing baseline field.
-  // Prefer validated LLM-tailored questions for the exact prompt, falling back to context-aware builders.
+  // 4) Questions: 2-3 distinct questions per vague span + missing baseline/number detectors + contradictions.
+  // Every single question MUST reference a literal substring of `source` as `verbatimQuote`.
   const norm = (s) => normalizeWithMap(s).text.trim();
   const llmQuestions = Array.isArray(ex.questions) ? ex.questions : [];
   const ctx = buildQuestionContext(source, items);
+  const anchorQuote = pickAnchorQuote(source, items);
   const draft = [];
+  const droppedLlmQuestions = [];
 
-  for (const b of baseline) {
-    if (b.status === 'missing') {
-      const def = BASELINE.find((x) => x.key === b.key);
-      const llmMatch = llmQuestions.find((q) => q.targetType === 'missing' && q.key === b.key);
-      const text = llmMatch?.text || questionForMissing(b.key, ctx);
-      draft.push({ text, priority: def.priority, linkedTo: { type: 'missing', key: b.key } });
+  const unclearItems = items.filter((i) => i.status === 'unclear');
+  const missingKeys = new Set(baseline.filter((b) => b.status === 'missing').map((b) => b.key));
+
+  // 4a) Validate & ingest LLM-authored questions (strict literal substring check on verbatimQuote)
+  const llmCountByUnclearId = new Map();
+  const llmCountByMissingKey = new Map();
+
+  for (const q of llmQuestions) {
+    const questionText = q.questionText || q.text;
+    if (!questionText) continue;
+
+    // Strict literal substring rejection for new-format LLM questions
+    if (q.strictQuote) {
+      if (!q.verbatimQuote || !source.includes(q.verbatimQuote)) {
+        droppedLlmQuestions.push({ quote: q.verbatimQuote, reason: 'not_literal_substring' });
+        continue;
+      }
+    }
+
+    if (q.targetType === 'missing') {
+      const key = q.key || q.baselineArea;
+      if (!missingKeys.has(key)) continue;
+      const vq = q.verbatimQuote && source.includes(q.verbatimQuote) ? q.verbatimQuote : anchorQuote;
+      if (!vq || !source.includes(vq)) {
+        droppedLlmQuestions.push({ quote: q.verbatimQuote, reason: 'missing_literal_anchor' });
+        continue;
+      }
+      draft.push({
+        baselineArea: key,
+        verbatimQuote: vq,
+        questionText,
+        priority: q.priority || 'blocking',
+        linkedTo: { type: 'missing', key },
+        tier: 2,
+      });
+      llmCountByMissingKey.set(key, (llmCountByMissingKey.get(key) || 0) + 1);
+      continue;
+    }
+
+    // Unclear or contradiction LLM question: resolve matching unclear item
+    const qQuote = q.verbatimQuote || q.quote || '';
+    if (!qQuote) {
+      droppedLlmQuestions.push({ quote: qQuote, reason: 'empty_quote' });
+      continue;
+    }
+
+    let literalQuote = source.includes(qQuote) ? qQuote : null;
+    if (!literalQuote && !q.strictQuote) {
+      const verifiedQ = verify(qQuote);
+      if (verifiedQ.ok && source.includes(verifiedQ.quote)) {
+        literalQuote = verifiedQ.quote;
+      }
+    }
+    if (!literalQuote) {
+      droppedLlmQuestions.push({ quote: qQuote, reason: 'not_literal_substring' });
+      continue;
+    }
+
+    const qNorm = norm(literalQuote);
+    const matchedItem =
+      unclearItems.find((it) => norm(it.quote) === qNorm) ||
+      unclearItems.find((it) => norm(it.quote).includes(qNorm) || qNorm.includes(norm(it.quote)));
+
+    if (!matchedItem) {
+      // Unlinked quote not in unclear items -> ignore unless it matches a missing baseline area
+      if (q.strictQuote && missingKeys.has(q.baselineArea)) {
+        draft.push({
+          baselineArea: q.baselineArea,
+          verbatimQuote: literalQuote,
+          questionText,
+          priority: q.priority || 'blocking',
+          linkedTo: { type: 'missing', key: q.baselineArea },
+          tier: 2,
+        });
+        llmCountByMissingKey.set(q.baselineArea, (llmCountByMissingKey.get(q.baselineArea) || 0) + 1);
+      } else {
+        droppedLlmQuestions.push({ quote: literalQuote, reason: 'unmatched_target' });
+      }
+      continue;
+    }
+
+    const area = q.baselineArea || (matchedItem.baseline !== 'none' ? matchedItem.baseline : 'scope');
+    draft.push({
+      baselineArea: area,
+      verbatimQuote: literalQuote,
+      questionText,
+      priority: q.priority || 'blocking',
+      linkedTo: { type: 'unclear', itemId: matchedItem.id },
+      tier: q.targetType === 'contradiction' ? 0 : 1,
+    });
+    llmCountByUnclearId.set(matchedItem.id, (llmCountByUnclearId.get(matchedItem.id) || 0) + 1);
+  }
+
+  // 4b) Contradiction detector (two conflicting verified quotes -> blocking question quoting both)
+  draft.push(...detectContradictions(source, items, ctx));
+
+  // 4c) Unclear spans: ensure 2-3 distinct questions per vague span (topping up with deterministic templates)
+  for (const it of unclearItems) {
+    const existingCount = llmCountByUnclearId.get(it.id) || 0;
+    const fallbackQs = questionsForUnclear(it, ctx, source);
+    if (existingCount === 0) {
+      draft.push(...fallbackQs);
+    } else if (existingCount < 2 && fallbackQs.length > 1) {
+      draft.push(fallbackQs[1]);
     }
   }
-  for (const it of items.filter((i) => i.status === 'unclear')) {
-    const def = BASELINE.find((x) => x.key === it.baseline);
-    const itNorm = norm(it.quote);
-    const llmMatch = llmQuestions.find(
-      (q) => q.targetType === 'unclear' && q.quote && norm(q.quote) === itNorm
-    );
-    const text = llmMatch?.text || questionForUnclear(it, ctx);
-    draft.push({ text, priority: def ? def.priority - 0.5 : 4.5, linkedTo: { type: 'unclear', itemId: it.id } });
+
+  // 4d) Missing-number supplement (e.g., page/screen count on unquantified websites/apps)
+  draft.push(...detectMissingNumberQuestions(source, items, ctx));
+
+  // 4e) Missing baseline areas: anchor each to an exact literal substring of `source`
+  for (const b of baseline) {
+    if (b.status === 'missing' && (llmCountByMissingKey.get(b.key) || 0) === 0) {
+      draft.push(...questionsForMissing(b.key, anchorQuote, ctx, source));
+    }
   }
-  const textsSeen = new Set();
-  const questions = draft.sort((a, b) => a.priority - b.priority)
-    .filter((q) => (textsSeen.has(q.text) ? false : textsSeen.add(q.text)))
-    .slice(0, 12).map((q, i) => ({ id: `q${i + 1}`, text: q.text, priority: i + 1, linkedTo: q.linkedTo }));
+
+  // 4f) Finalize: strict literal substring enforcement, near-duplicate removal, blocking-first sort, cap 12
+  const questions = finalizeQuestions(draft, source, { cap: 12 });
 
   // 5) Draft brief + checklist from CONFIRMED facts only.
   const brief = {
     sections: baseline.map((b) => {
       const conf = items.filter((i) => i.baseline === b.key && i.status === 'confirmed');
-      return { key: b.key, label: b.label, status: b.status,
-        value: conf.length ? conf.map((i) => i.quote).join('; ') : 'To be confirmed', itemIds: conf.map((i) => i.id) };
+      return {
+        key: b.key,
+        label: b.label,
+        status: b.status,
+        value: conf.length ? conf.map((i) => i.quote).join('; ') : 'To be confirmed',
+        itemIds: conf.map((i) => i.id),
+      };
     }),
-    otherConfirmed: items.filter((i) => i.status === 'confirmed' && i.baseline === 'none').map((i) => ({ itemId: i.id, text: i.quote })),
+    otherConfirmed: items
+      .filter((i) => i.status === 'confirmed' && i.baseline === 'none')
+      .map((i) => ({ itemId: i.id, text: i.quote })),
   };
   const checklist = [
-    ...items.filter((i) => i.status === 'confirmed' && (['scope', 'content', 'acceptance'].includes(i.baseline) || i.category === 'deliverable'))
+    ...items
+      .filter(
+        (i) =>
+          i.status === 'confirmed' &&
+          (['scope', 'content', 'acceptance'].includes(i.baseline) || i.category === 'deliverable')
+      )
       .map((i) => ({ id: `c-${i.id}`, text: i.label, kind: 'deliverable', itemId: i.id })),
-    ...baseline.filter((b) => b.status !== 'covered').map((b) => ({ id: `c-${b.key}`, text: `Resolve with client: ${b.label}`, kind: 'open', key: b.key })),
+    ...baseline
+      .filter((b) => b.status !== 'covered')
+      .map((b) => ({ id: `c-${b.key}`, text: `Resolve with client: ${b.label}`, kind: 'open', key: b.key })),
   ];
 
   const warnings = [...ex.warnings];
   if (rejected.length) warnings.push(`${rejected.length} model quote(s) could not be found in the message and were removed.`);
+  if (droppedLlmQuestions.length) {
+    warnings.push(`${droppedLlmQuestions.length} model question(s) lacked a verbatim quote from the message and were removed.`);
+  }
 
   return {
-    version: VERSION, source, items, baseline, questions, brief, checklist, rejected, warnings,
-    meta: { mode: ex.mode, provider: ex.provider, model: ex.model, ms: Date.now() - t0, sourceChars: source.length },
+    version: VERSION,
+    source,
+    items,
+    baseline,
+    questions,
+    brief,
+    checklist,
+    rejected,
+    warnings,
+    meta: {
+      mode: ex.mode,
+      provider: ex.provider,
+      model: ex.model,
+      ms: Date.now() - t0,
+      sourceChars: source.length,
+    },
   };
 }

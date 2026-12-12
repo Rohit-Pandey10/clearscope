@@ -8,10 +8,28 @@ const ASSET = '(?:logos?|photos?|images?|content|copy|text|script|branding|brand
 const CONTENT = new RegExp(`\\b(?:my|our)\\s+(?:\\w+\\s+)?${ASSET}\\b|\\b${ASSET}\\s+(?:is|are)\\s+ready\\b|\\b(?:i|we)(?:'ll| will)\\s+(?:provide|send|write|share|supply|give|upload)\\b[^.\\n]*`, 'i');
 const ACCEPT = /\b\d+\s+(?:rounds? of\s+)?revisions?\b|\bsign[- ]?off\b|\bapproval\b/i;
 
+const PEOPLE_APPROVERS_RE = /\b(the team|our team|my team|stakeholders|management)\b/i;
+
+function metaForVague(v) {
+  if (v.kind === 'timeline') return { category: 'date', baseline: 'timeline' };
+  if (v.kind === 'size' || v.kind === 'openEnded') return { category: 'feature', baseline: 'scope' };
+  if (v.kind === 'budget') return { category: 'constraint', baseline: 'budget' };
+  if (v.kind === 'people') {
+    return PEOPLE_APPROVERS_RE.test(v.term)
+      ? { category: 'responsibility', baseline: 'acceptance' }
+      : { category: 'feature', baseline: 'scope' };
+  }
+  return { category: 'style', baseline: 'none' };
+}
+
 // Rule-based extractor used when no model is reachable. Quotes are exact spans by construction.
 export function fallbackExtract(text) {
   const items = [];
-  const push = (re, make) => { for (const m of text.matchAll(g(re))) items.push({ ...make(m[0]), quote: m[0], start: m.index, end: m.index + m[0].length }); };
+  const push = (re, make) => {
+    for (const m of text.matchAll(g(re))) {
+      items.push({ ...make(m[0]), quote: m[0], start: m.index, end: m.index + m[0].length });
+    }
+  };
   push(DELIVERABLE, (q) => ({ label: `Deliverable: ${q}`, category: 'deliverable', baseline: 'scope', status: 'confirmed' }));
   push(FEATURE, (q) => ({ label: `Feature: ${q}`, category: 'feature', baseline: 'scope', status: 'confirmed' }));
   push(DATE_RE, (q) => ({ label: `Timing: ${q}`, category: 'date', baseline: 'timeline', status: 'confirmed' }));
@@ -19,8 +37,16 @@ export function fallbackExtract(text) {
   push(CONTENT, (q) => ({ label: `Content: ${q}`, category: 'responsibility', baseline: 'content', status: 'confirmed' }));
   push(ACCEPT, (q) => ({ label: `Completion: ${q}`, category: 'constraint', baseline: 'acceptance', status: 'confirmed' }));
   for (const v of findVague(text)) {
-    items.push({ label: `Vague wording: ${v.term}`, category: v.kind === 'timeline' ? 'date' : 'style',
-      baseline: v.kind === 'timeline' ? 'timeline' : v.kind === 'size' ? 'scope' : 'none', status: 'unclear', quote: text.slice(v.start, v.end), start: v.start, end: v.end });
+    const meta = metaForVague(v);
+    items.push({
+      label: `Vague wording: ${v.term}`,
+      category: meta.category,
+      baseline: meta.baseline,
+      status: 'unclear',
+      quote: text.slice(v.start, v.end),
+      start: v.start,
+      end: v.end,
+    });
   }
   // Drop spans swallowed by a longer one.
   items.sort((a, b) => (b.end - b.start) - (a.end - a.start));
