@@ -1,0 +1,254 @@
+import { Link } from 'react-router-dom';
+import { EXPLODE_STATES } from './explodeConfig.js';
+
+/**
+ * Technical HUD framing & live telemetry overlays for /explode:
+ * - Screen corner viewfinder brackets (always visible)
+ * - Top-left: ClearScope logo + live mono terminal readout (in exploded state)
+ * - Top-right: live OBJ / VAGUE / CLEAR / MISSING counters + optional Sound toggle
+ * - Right edge: vertical clarity gauge (blue bottom -> orange top) with animated marker
+ * - Bottom-left: hovered part telemetry readout
+ * - Bottom-right: "Generate brief" button
+ */
+export function ExplodeHudOverlay({
+  phase,
+  model,
+  hoveredPart,
+  focusedPart,
+  soundOn,
+  disabled,
+  onToggleSound,
+  onGenerateBrief,
+  onResetToStart,
+}) {
+  const showExplodedHud =
+    phase === EXPLODE_STATES.EXPLODED ||
+    phase === EXPLODE_STATES.EXPLODING ||
+    phase === EXPLODE_STATES.ZOOMING ||
+    phase === EXPLODE_STATES.FOCUSED ||
+    phase === EXPLODE_STATES.ZOOMING_OUT;
+
+  const isFocused = phase === EXPLODE_STATES.FOCUSED || phase === EXPLODE_STATES.ZOOMING;
+  const activeTelemetryPart = hoveredPart || focusedPart || null;
+
+  return (
+    <>
+      {/* Full-screen camera viewfinder corner brackets */}
+      <div aria-hidden="true" className="fixed inset-4 pointer-events-none z-20">
+        <span className="absolute top-0 left-0 w-5 h-5 border-t border-l border-white/30" />
+        <span className="absolute top-0 right-0 w-5 h-5 border-t border-r border-white/30" />
+        <span className="absolute bottom-0 left-0 w-5 h-5 border-b border-l border-white/30" />
+        <span className="absolute bottom-0 right-0 w-5 h-5 border-b border-r border-white/30" />
+      </div>
+
+      {/* Top-Left: ClearScope Logo + Live Terminal Telemetry */}
+      <div className="fixed top-7 left-8 z-30 flex flex-col items-start gap-3 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onResetToStart}
+            className="inline-flex items-center gap-2.5 text-left rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <span
+              className="w-2.5 h-2.5 rounded-sm bg-primary inline-block shadow-[0_0_10px_#F07030]"
+              aria-hidden="true"
+            />
+            <span className="font-headline text-[15px] font-semibold tracking-tight text-on-surface">
+              ClearScope
+            </span>
+          </button>
+          {showExplodedHud && (
+            <span className="font-mono-stitch text-[10px] tracking-[0.14em] uppercase text-primary/90 border border-primary/35 bg-primary/10 px-2 py-0.5 rounded-sm">
+              HUD // EXPLODED
+            </span>
+          )}
+        </div>
+
+        {/* Live Mono Terminal Readout */}
+        {showExplodedHud && (
+          <div
+            data-testid="explode-terminal"
+            className="explode-hud-chip rounded-md px-3.5 py-2.5 w-[272px] font-mono-stitch text-[11px] leading-[17px] text-on-surface-variant"
+            style={{
+              opacity: isFocused ? 0.55 : 1,
+              transition: 'opacity 250ms ease-out',
+            }}
+          >
+            <div className="text-primary/90">
+              &gt; {phase === EXPLODE_STATES.EXPLODING ? 'exploding' : 'analysing'}
+              <span className="explode-terminal-cursor ml-1 inline-block w-1.5 h-3 bg-primary align-middle" />
+            </div>
+            <div>&gt; {model.counts.tokens} tokens scanned</div>
+            <div>
+              &gt; <span className="text-primary">{model.counts.vague} vague</span> ·{' '}
+              <span className="text-on-success-container">{model.counts.clear} clear</span>
+            </div>
+            <div>
+              &gt; {model.counts.missing} baseline missing
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Top-Right: Workspace link in IDLE state */}
+      {phase === EXPLODE_STATES.IDLE && (
+        <div className="fixed top-7 right-8 z-30 flex items-center gap-2">
+          <Link
+            to="/intake"
+            className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+          >
+            WORKSPACE ↗
+          </Link>
+        </div>
+      )}
+
+      {/* Top-Right: Live Telemetry Counters + Sound Toggle */}
+      {showExplodedHud && !isFocused && (
+        <div
+          data-testid="explode-counters"
+          className="fixed top-7 right-8 z-30 flex items-center gap-2"
+        >
+          <div className="explode-hud-chip rounded-md px-3 py-1.5 flex items-center gap-3 font-mono-stitch text-[11px] tracking-wider">
+            <span className="text-on-surface">
+              OBJ <strong className="font-semibold">{model.counts.objects}</strong>
+            </span>
+            <span className="text-white/20">|</span>
+            <span className="text-primary">
+              VAGUE <strong className="font-semibold">{model.counts.vague}</strong>
+            </span>
+            <span className="text-white/20">|</span>
+            <span className="text-on-success-container">
+              CLEAR <strong className="font-semibold">{model.counts.clear}</strong>
+            </span>
+            <span className="text-white/20">|</span>
+            <span className="text-on-surface-variant">
+              MISSING <strong className="font-semibold">{model.counts.missing}</strong>
+            </span>
+          </div>
+
+          <button
+            id="explode-sound-toggle"
+            type="button"
+            aria-pressed={soundOn}
+            onClick={onToggleSound}
+            className={`explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider transition-colors ${
+              soundOn
+                ? 'border-primary/70 text-primary'
+                : 'text-on-surface-variant hover:text-on-surface'
+            }`}
+            title="Toggle telemetry sound"
+          >
+            {soundOn ? 'SFX ON' : 'SFX OFF'}
+          </button>
+
+          <Link
+            to="/intake"
+            className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+          >
+            WORKSPACE ↗
+          </Link>
+        </div>
+      )}
+
+      {/* Right Edge: Vertical Clarity Gauge (blue bottom -> orange top, live marker) */}
+      {showExplodedHud && (
+        <aside
+          aria-label={`Overall clarity score ${model.clarityScore}%`}
+          data-testid="explode-clarity-gauge"
+          className="fixed right-7 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2 select-none"
+        >
+          <span className="font-mono-stitch text-[10px] tracking-[0.14em] text-primary">
+            CLR
+          </span>
+          <div className="relative w-3 h-[240px] rounded-full bg-white/10 p-[2px] border border-white/15">
+            <div className="w-full h-full rounded-full explode-clarity-gauge-track opacity-90" />
+            {/* Tick marks */}
+            <div className="absolute inset-y-2 -left-2 flex flex-col justify-between pointer-events-none">
+              {[100, 75, 50, 25, 0].map((tick) => (
+                <span key={tick} className="block w-1.5 h-px bg-white/30" />
+              ))}
+            </div>
+            {/* Live clarity score marker */}
+            <div
+              data-testid="explode-gauge-marker"
+              style={{
+                bottom: `calc(${Math.max(0, Math.min(100, model.clarityScore))}% - 5px)`,
+                transition: 'bottom 420ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+              className="absolute -left-2.5 -right-2.5 h-2.5 flex items-center justify-between pointer-events-none"
+            >
+              <span className="w-2 h-2 rotate-45 bg-on-surface border border-primary shadow-[0_0_8px_#F07030]" />
+              <span className="flex-1 h-[2px] bg-on-surface/90 mx-0.5" />
+            </div>
+          </div>
+          <span className="font-mono-stitch text-[11px] font-semibold tabular-nums text-on-surface">
+            {model.clarityScore}%
+          </span>
+        </aside>
+      )}
+
+      {/* Bottom-Left: Hovered / Focused Part Readout */}
+      {showExplodedHud && !isFocused && (
+        <div
+          data-testid="explode-bottom-readout"
+          className="fixed bottom-7 left-8 z-30 explode-hud-chip rounded-md px-3.5 py-2.5 w-[310px] font-mono-stitch text-[11px]"
+        >
+          {activeTelemetryPart ? (
+            <>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-primary tracking-wider">
+                  TARGET // {activeTelemetryPart.tag}
+                </span>
+                <span className="text-on-surface-variant text-[10px]">
+                  {activeTelemetryPart.category}
+                </span>
+              </div>
+              <div className="text-on-surface truncate mb-0.5">
+                {activeTelemetryPart.kind === 'word'
+                  ? `“${activeTelemetryPart.label}”`
+                  : activeTelemetryPart.label}
+              </div>
+              <div className="text-[10px] text-on-surface-variant truncate">
+                {activeTelemetryPart.reason}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="text-on-surface-variant tracking-wider mb-0.5">
+                TARGET // STANDBY
+              </div>
+              <div className="text-[10px] text-on-surface-variant/75">
+                Hover a part to inspect · Click or press Enter to zoom in
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Bottom-Right: Generate Brief CTA */}
+      {showExplodedHud && !isFocused && (
+        <div className="fixed bottom-7 right-8 z-30">
+          <button
+            id="explode-generate-brief-btn"
+            type="button"
+            disabled={disabled}
+            onClick={onGenerateBrief}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 disabled:opacity-55 transition-opacity shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
+          >
+            <span>Generate brief</span>
+            <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
+              <path
+                d="M4.5 10H15.5M15.5 10L11 5.5M15.5 10L11 14.5"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+

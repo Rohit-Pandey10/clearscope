@@ -1,0 +1,103 @@
+/* Experimental "/explode" Technical HUD Prompt Explorer Styles (isolated from other routes) */
+
+.explode-root {
+  background-color: #0A0A0A;
+  color: #F5F5F5;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+/* Precision engineering faint dot-grid canvas + subtle optical vignette */
+.explode-dot-grid {
+  background-image:
+    radial-gradient(circle at 50% 48%, rgba(240, 112, 48, 0.055) 0%, transparent 56%),
+    radial-gradient(rgba(255, 255, 255, 0.13) 1px, transparent 1px);
+  background-size: 100% 100%, 26px 26px;
+  background-position: center center, center center;
+}
+
+.explode-vignette {
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    transparent 52%,
+    rgba(0, 0, 0, 0.56) 92%,
+    rgba(0, 0, 0, 0.84) 100%
+  );
+}
+
+/* Core ClearScope dark glass panel (#141414 @ 85%) */
+.explode-glass {
+  background-color: rgba(20, 20, 20, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 20px 54px -20px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+.explode-hud-chip {
+  background-color: rgba(20, 20, 20, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* Floating exploded part card */
+.explode-part-btn {
+  cursor: crosshair;
+  transition: opacity 220ms ease-out, border-color 200ms ease-out;
+}
+
+.explode-part-card {
+  background-color: rgba(18, 18, 18, 0.88);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease-out, box-shadow 220ms ease-out;
+}
+
+/* Gentle orange scanning pulse for VAGUE parts (opacity-only, GPU friendly) */
+@keyframes explode-vague-pulse {
+  0%, 100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+.explode-vague-pulse-ring {
+  animation: explode-vague-pulse 2.4s ease-in-out infinite;
+}
+
+/* Corner brackets that tighten inward on hover */
+.explode-bracket-corner {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease-out, opacity 200ms ease-out;
+}
+
+/* Vertical clarity gauge gradient: blue bottom -> orange top */
+.explode-clarity-gauge-track {
+  background: linear-gradient(
+    to top,
+    #2563EB 0%,
+    #38BDF8 34%,
+    #F59E0B 68%,
+    #F07030 100%
+  );
+}
+
+/* Subtle horizontal scanline shimmer in HUD terminal */
+@keyframes explode-cursor-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.explode-terminal-cursor {
+  animation: explode-cursor-blink 1.05s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explode-vague-pulse-ring,
+  .explode-terminal-cursor {
+    animation: none !important;
+  }
+}
+

@@ -1,0 +1,201 @@
+/**
+ * Collapsed Project Brief card (BRIEF state) generated dynamically from the exploded parts & answers.
+ * Includes working Copy Brief and Download .md buttons plus return to exploded view.
+ */
+export function ExplodeBriefCard({
+  model,
+  feedbackMsg,
+  onCopyBrief,
+  onDownloadMd,
+  onBackToExploded,
+  onStartOver,
+}) {
+  const { brief, clarityScore } = model;
+
+  const badgeClass = (status) => {
+    if (status === 'CLEAR') return 'bg-success-container text-on-success-container';
+    if (status === 'VAGUE') return 'bg-primary-container text-on-primary-container';
+    return 'bg-white/10 text-on-surface-variant';
+  };
+
+  return (
+    <div className="fixed inset-0 z-30 flex items-center justify-center p-6 pointer-events-none">
+      <div className="pointer-events-auto relative w-[800px] max-w-[92vw]">
+        <span aria-hidden="true" className="absolute -top-1.5 -left-1.5 w-4 h-4 border-t-2 border-l-2 border-primary pointer-events-none z-10" />
+        <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 w-4 h-4 border-t-2 border-r-2 border-primary pointer-events-none z-10" />
+        <span aria-hidden="true" className="absolute -bottom-1.5 -left-1.5 w-4 h-4 border-b-2 border-l-2 border-primary pointer-events-none z-10" />
+        <span aria-hidden="true" className="absolute -bottom-1.5 -right-1.5 w-4 h-4 border-b-2 border-r-2 border-primary pointer-events-none z-10" />
+
+        <article
+          role="region"
+          aria-label="Generated Project Brief"
+          data-testid="explode-brief-card"
+          className="explode-glass border border-white/15 rounded-xl flex flex-col max-h-[86dvh] text-left overflow-hidden"
+        >
+          <div className="overflow-y-auto overflow-x-hidden px-6 pt-5 pb-4">
+            <header className="flex items-start justify-between gap-4 pb-3.5 mb-4 border-b border-white/10">
+              <div>
+                <span className="font-mono-stitch text-[11px] tracking-[0.14em] uppercase text-primary block mb-0.5">
+                  ASSEMBLED SPECIFICATION // BRIEF v1.0
+                </span>
+                <h2 className="font-headline text-[26px] leading-[32px] font-bold text-on-surface tracking-tight">
+                  Project Brief
+                </h2>
+              </div>
+              <div className="text-right">
+                <span className="font-mono-stitch text-[10px] text-on-surface-variant block">
+                  CLARITY SCORE
+                </span>
+                <span className="font-mono-stitch text-[22px] font-bold text-primary tabular-nums">
+                  {clarityScore}%
+                </span>
+              </div>
+            </header>
+
+            {/* 1. Original Request */}
+            <section className="rounded-lg bg-white/[0.03] border border-primary/35 px-4 py-3 mb-3.5">
+              <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-primary block mb-1">
+                1. ORIGINAL REQUEST
+              </span>
+              <p className="font-quote italic text-[20px] leading-[27px] text-on-surface">
+                “{brief.originalRequest}”
+              </p>
+            </section>
+
+            <div className="grid grid-cols-2 gap-3.5 mb-3.5">
+              {/* 2. Clarified Answers */}
+              <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
+                <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-success-container block mb-2">
+                  2. CLARIFIED ANSWERS ({brief.clarifiedAnswers.length})
+                </span>
+                {brief.clarifiedAnswers.length > 0 ? (
+                  <ul className="space-y-2 text-[13px] leading-[18px]">
+                    {brief.clarifiedAnswers.map((item) => (
+                      <li key={item.id} className="border-l-2 border-success/60 pl-2.5">
+                        <span className="text-on-surface-variant block text-[11px] font-mono-stitch">
+                          {item.source}
+                        </span>
+                        <span className="text-on-surface font-medium">{item.answer}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-[13px] text-on-surface-variant">
+                    No parts answered yet. Return to the exploded view and click any orange or dashed part to record client answers.
+                  </p>
+                )}
+              </section>
+
+              {/* 3. Baseline Statuses */}
+              <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
+                <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-surface-variant block mb-2">
+                  3. BASELINE STATUSES
+                </span>
+                <ul className="space-y-1.5">
+                  {brief.baselineStatuses.map((b) => (
+                    <li
+                      key={b.id}
+                      className="flex items-start justify-between gap-2 text-[12.5px] leading-[17px]"
+                    >
+                      <div className="min-w-0">
+                        <span className="text-on-surface font-medium block">{b.label}</span>
+                        <span className="text-[11px] text-on-surface-variant block truncate">
+                          {b.detail}
+                        </span>
+                      </div>
+                      <span
+                        className={`font-mono-stitch text-[10px] px-2 py-0.5 rounded shrink-0 ${badgeClass(
+                          b.status
+                        )}`}
+                      >
+                        {b.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+
+            {/* 4. Questions Still Open */}
+            <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
+              <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-primary block mb-2">
+                4. QUESTIONS STILL OPEN ({brief.openQuestions.length})
+              </span>
+              {brief.openQuestions.length > 0 ? (
+                <ol className="space-y-1.5 text-[12.5px] leading-[18px]">
+                  {brief.openQuestions.map((q) => (
+                    <li key={q.id} className="flex items-start gap-2">
+                      <span className="font-mono-stitch text-[10px] text-primary bg-primary/15 px-1.5 py-0.5 rounded shrink-0 mt-0.5">
+                        {q.tag}
+                      </span>
+                      <div>
+                        <span className="font-mono-stitch text-[11px] text-on-surface-variant mr-1.5">
+                          {q.topic} —
+                        </span>
+                        <span className="text-on-surface">{q.question}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-[13px] text-on-success-container">
+                  All extracted terms and baseline areas are confirmed.
+                </p>
+              )}
+            </section>
+          </div>
+
+          {/* Pinned Actions Footer (always visible without scrolling) */}
+          <footer className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 border-t border-white/10 bg-[#121212]/90">
+            <div className="flex items-center gap-2">
+              <button
+                id="explode-back-exploded-btn"
+                type="button"
+                onClick={onBackToExploded}
+                className="px-3.5 py-2 rounded-md border border-white/15 bg-white/[0.04] font-label text-[13px] text-on-surface hover:border-primary/70 transition-colors"
+              >
+                ← Back to exploded view
+              </button>
+              <button
+                id="explode-new-prompt-btn"
+                type="button"
+                onClick={onStartOver}
+                className="px-3.5 py-2 rounded-md border border-white/10 font-label text-[13px] text-on-surface-variant hover:text-on-surface hover:border-white/25 transition-colors"
+              >
+                Edit message
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              {feedbackMsg && (
+                <span
+                  role="status"
+                  className="font-mono-stitch text-[12px] text-on-success-container"
+                >
+                  {feedbackMsg}
+                </span>
+              )}
+              <button
+                id="explode-copy-brief-btn"
+                type="button"
+                onClick={onCopyBrief}
+                className="px-4 py-2 rounded-md bg-surface-container-high border border-outline font-label text-[13px] font-semibold text-on-surface hover:border-primary transition-colors"
+              >
+                Copy Brief
+              </button>
+              <button
+                id="explode-download-md-btn"
+                type="button"
+                onClick={onDownloadMd}
+                className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 transition-opacity"
+              >
+                Download .md
+              </button>
+            </div>
+          </footer>
+        </article>
+      </div>
+    </div>
+  );
+}
+

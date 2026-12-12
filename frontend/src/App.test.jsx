@@ -39,7 +39,7 @@ beforeEach(() => {
 });
 
 describe('ClearScope Round 2 workspace', () => {
-  it('renders scroll-driven Landing, syncs sample chips & typed input, copies Brief, and navigates to Request Analysis', async () => {
+  it('renders Exploded Prompt HUD on /, supports samples & particle background, and navigates to Workspace', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -48,23 +48,36 @@ describe('ClearScope Round 2 workspace', () => {
     );
 
     expect(document.title).toMatch(/clearscope/i);
+    expect(screen.getByTestId('particle-wave-background')).toBeTruthy();
+
+    const promptInput = screen.getByLabelText(/original client message/i, { selector: 'textarea' });
+    await user.click(screen.getByRole('button', { name: /online store/i }));
+    expect(promptInput.value).toBe('Need an online store that converts fast.');
+
+    await user.click(screen.getByRole('link', { name: /workspace/i }));
+    expect(await screen.findByText(/original client message/i)).toBeTruthy();
+    expect(document.title).toBe('Analyse Request — ClearScope');
+  });
+
+  it('renders scroll-driven classic Landing on /classic, syncs sample chips & copies Brief', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/classic']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
     expect(screen.getAllByRole('heading', { name: /turn vague requests into clear decisions/i }).length).toBeGreaterThanOrEqual(1);
 
-    // Sample chip updates the single hero tile input and traced brief
     const heroInputs = screen.getAllByLabelText(/original client message/i, { selector: 'textarea' });
     await user.click(screen.getAllByRole('button', { name: /cafe website/i })[0]);
     expect(heroInputs[0].value).toBe('Build a warm cafe website with online menu soon.');
 
-    // Copy Brief copies markdown brief containing the live message
     const writeSpy = vi.spyOn(navigator.clipboard, 'writeText');
     await user.click(screen.getAllByRole('button', { name: /copy brief/i })[0]);
     expect(writeSpy).toHaveBeenCalledWith(
       expect.stringContaining('Build a warm cafe website with online menu soon.')
     );
-
-    await user.click(screen.getAllByRole('link', { name: /open workspace/i })[0]);
-    expect(await screen.findByText(/original client message/i)).toBeTruthy();
-    expect(document.title).toBe('Analyse Request — ClearScope');
   });
 
   it('derives baseline coverage, supports editable brief & copy all questions, and updates Coverage & Brief', async () => {
