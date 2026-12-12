@@ -1,0 +1,881 @@
+<!DOCTYPE html><html lang="en" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClearScope — Every requirement traced to the words that started it.</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#F07030',
+        'on-primary': '#0A0A0A',
+        'primary-container': '#360F00',
+        'on-primary-container': '#FFDBCD',
+        'surface': '#0A0A0A',
+        'on-surface': '#F5F5F5',
+        'surface-container': '#141414',
+        'on-surface-container': '#F5F5F5',
+        'surface-container-high': '#1C1C1C',
+        'on-surface-container-high': '#FFFFFF',
+        'surface-variant': '#1A1A1A',
+        'on-surface-variant': '#A1A1AA',
+        'outline': '#2A2A2A',
+        'outline-variant': '#1F1F1F',
+        'success': '#22C55E',
+        'on-success': '#052E16',
+        'success-container': '#0B2918',
+        'on-success-container': '#86EFAC',
+        'warning': '#F07030',
+        'on-warning': '#0A0A0A',
+        'error': '#EF4444',
+        'on-error': '#0A0A0A',
+        'error-container': '#2A1215',
+        'on-error-container': '#FCA5A5',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'tile': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'quote': ['"Crimson Pro"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Fragment Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['64px', { lineHeight: '68px', letterSpacing: '-2.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-1.0px', fontWeight: '700' }],
+        'headline-lg': ['40px', { lineHeight: '46px', letterSpacing: '-1.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'quote-lg': ['28px', { lineHeight: '38px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'quote-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '400' }],
+        'body-lg': ['18px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'mono-xs': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'tile-dock': '650ms',
+        'word-trace': '400ms',
+        'bubble-grow': '450ms',
+        'state-change': '150ms',
+      },
+      transitionDelay: {
+        'tile-dock': '0ms',
+        'word-trace': '80ms',
+        'bubble-grow': '120ms',
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'tile-dock': 'cubic-bezier(0.22, 1.12, 0.36, 1)',
+        'word-trace': 'cubic-bezier(0.16, 1, 0.3, 1)',
+        'bubble-grow': 'cubic-bezier(0.22, 1.15, 0.36, 1)',
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Crimson+Pro:ital,wght@0,400;1,400&amp;family=Fragment+Mono&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+
+    /* Background dot grid with subtle parallax hook */
+    .bg-dot-grid {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+      background-size: 28px 28px;
+      background-position: 0px var(--grid-offset, 0px);
+    }
+
+    /* Prompt Tile glass + soft orange glow */
+    .prompt-tile-glass {
+      background-color: rgba(20, 20, 20, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 0 48px -10px rgba(240, 112, 48, 0.24), inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+    }
+
+    /* Blinking orange cursor */
+    @keyframes cursor-blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .blink-cursor {
+      animation: cursor-blink 1.05s infinite;
+    }
+
+    /* Vague word wavy underline + subtle pulse */
+    .wavy-orange {
+      text-decoration: underline;
+      text-decoration-style: wavy;
+      text-decoration-color: #F07030;
+      text-underline-offset: 6px;
+      text-decoration-thickness: 2px;
+    }
+    .solid-white {
+      text-decoration: underline;
+      text-decoration-style: solid;
+      text-decoration-color: #F5F5F5;
+      text-underline-offset: 6px;
+      text-decoration-thickness: 2px;
+    }
+
+    @keyframes vague-pulse {
+      0%, 100% { color: #FFDBCD; }
+      50% { color: #F07030; }
+    }
+    .vague-word-pulse {
+      animation: vague-pulse 2.4s ease-in-out infinite;
+    }
+
+    /* Ambient tile-following glow */
+    .tile-ambient-glow {
+      background: radial-gradient(circle, rgba(240, 112, 48, 0.14) 0%, rgba(240, 112, 48, 0.03) 45%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* Respect prefers-reduced-motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 150ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body min-h-[1024px] relative overflow-x-hidden selection:bg-primary selection:text-on-primary" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Background parallax dot grid & ambient glow -->
+  <div id="parallax-grid" class="fixed inset-0 bg-dot-grid pointer-events-none z-0" aria-hidden="true"></div>
+  <div id="ambient-glow" class="fixed top-1/4 left-1/2 -translate-x-1/2 w-[720px] h-[720px] tile-ambient-glow z-0 transition-transform duration-tile-dock ease-tile-dock" aria-hidden="true"></div>
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-40 border-b border-outline-variant bg-surface/85 backdrop-blur-md">
+    <div class="max-w-[1240px] mx-auto px-page-margin h-16 flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="w-2.5 h-2.5 rounded-sm bg-primary inline-block" aria-hidden="true"></span>
+        <span data-design-text-token="label-lg" class="font-headline text-label-lg text-on-surface tracking-tight">ClearScope</span>
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant ml-gutter-sm hidden lg:inline">Every requirement traced to the words that started it.</span>
+      </div>
+      <nav aria-label="Primary" class="flex items-center gap-gutter-lg">
+        <a href="#step-1" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">Workflow</a>
+        <a href="#step-5" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-state-change">Brief Output</a>
+        <a href="#hero" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-primary text-on-primary font-label text-label-md hover:opacity-90 transition-opacity duration-state-change">
+          <span data-design-text-token="label-md">Try ClearScope</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Right-Edge 6-Step Vertical Progress Indicator -->
+  <aside aria-label="Scroll progress" class="fixed right-6 top-1/2 -translate-y-1/2 z-40 hidden xl:flex flex-col items-end gap-gutter-md">
+    <a href="#hero" data-step-link="0" class="group flex items-center gap-gutter-sm">
+      <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant group-hover:text-on-surface transition-colors">00 HERO</span>
+      <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" class="step-dot w-2.5 h-2.5 rounded-full bg-primary shadow-[0_0_12px_#F07030]"></span>
+    </a>
+    <a href="#step-1" data-step-link="1" class="group flex items-center gap-gutter-sm">
+      <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant group-hover:text-on-surface transition-colors">01 LIFT OFF</span>
+      <span class="step-dot w-2 h-2 rounded-full bg-outline group-hover:bg-primary transition-colors"></span>
+    </a>
+    <a href="#step-2" data-step-link="2" class="group flex items-center gap-gutter-sm">
+      <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant group-hover:text-on-surface transition-colors">02 TRACE</span>
+      <span class="step-dot w-2 h-2 rounded-full bg-outline group-hover:bg-primary transition-colors"></span>
+    </a>
+    <a href="#step-3" data-step-link="3" class="group flex items-center gap-gutter-sm">
+      <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant group-hover:text-on-surface transition-colors">03 QUESTIONS</span>
+      <span class="step-dot w-2 h-2 rounded-full bg-outline group-hover:bg-primary transition-colors"></span>
+    </a>
+    <a href="#step-4" data-step-link="4" class="group flex items-center gap-gutter-sm">
+      <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant group-hover:text-on-surface transition-colors">04 BASELINE</span>
+      <span class="step-dot w-2 h-2 rounded-full bg-outline group-hover:bg-primary transition-colors"></span>
+    </a>
+    <a href="#step-5" data-step-link="5" class="group flex items-center gap-gutter-sm">
+      <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant group-hover:text-on-surface transition-colors">05 BRIEF</span>
+      <span class="step-dot w-2 h-2 rounded-full bg-outline group-hover:bg-primary transition-colors"></span>
+    </a>
+  </aside>
+
+  <!-- Pinned Traveling Prompt Tile (scroll-scrubbed HUD when scrolled past Hero) -->
+  <div id="pinned-tile-hud" class="fixed top-20 left-8 z-30 pointer-events-none opacity-0 translate-y-2 transition-all duration-tile-dock ease-tile-dock" aria-hidden="true">
+    <div class="prompt-tile-glass border border-outline rounded-tile p-gutter-md w-[280px]">
+      <div class="flex items-center justify-between gap-gutter-sm mb-gutter-xs">
+        <span class="font-mono text-mono-xs uppercase tracking-wider text-on-surface-variant">Original client message</span>
+        <span id="hud-step-badge" class="font-mono text-mono-xs text-primary">STEP 01</span>
+      </div>
+      <p id="hud-quote-text" class="font-quote italic text-quote-md text-on-surface">
+        &#34;Build a <span class="wavy-orange text-on-surface">modern</span> <span class="solid-white">website</span> <span class="wavy-orange text-on-surface">quickly</span>.&#34;
+      </p>
+    </div>
+  </div>
+
+  <main class="relative z-10 max-w-[1240px] mx-auto px-page-margin pb-section">
+
+    <!-- =========================================================
+         FRAME 0: HERO
+         ========================================================= -->
+    <section id="hero" data-step="0" class="pt-16 pb-20 flex flex-col items-center text-center border-b border-outline-variant relative">
+      <div class="max-w-3xl mx-auto mb-gutter-xl">
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs uppercase tracking-widest text-primary inline-block mb-gutter-md">
+          Scroll-Driven Requirement Tracer
+        </span>
+        <h1 data-design-text-token="display-lg" class="font-headline text-display-lg text-on-surface text-balance mb-gutter-md">
+          Turn vague requests into <span class="text-primary">clear</span> decisions.
+        </h1>
+        <p data-design-text-token="body-lg" class="text-body-lg text-on-surface-variant max-w-2xl mx-auto text-pretty">
+          Type any client message below. Watch one single tile detach, trace every ambiguous word, and assemble a structured brief.
+        </p>
+      </div>
+
+      <!-- THE HERO PROMPT TILE (Large & Centered) -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="prompt-tile-glass border border-outline rounded-tile p-gutter-xl w-full max-w-2xl text-left mb-gutter-lg relative">
+        <header class="flex items-center justify-between gap-gutter-sm mb-gutter-md">
+          <span data-design-text-token="mono-xs" class="font-mono text-mono-xs uppercase tracking-wider text-on-surface-variant">
+            Original client message
+          </span>
+          <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">
+            LIVE TILE · 1 OF 1
+          </span>
+        </header>
+
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div class="flex-1 flex items-center gap-1">
+            <label for="hero-prompt-input" class="sr-only">Client message</label>
+            <input id="hero-prompt-input" type="text" value="Build a modern website quickly." class="w-full bg-transparent border-0 p-0 font-quote italic text-quote-lg text-on-surface focus:ring-0 focus:outline-none placeholder:text-on-surface-variant" aria-label="Original client message">
+            <span class="w-0.5 h-7 bg-primary blink-cursor shrink-0" aria-hidden="true"></span>
+          </div>
+
+          <!-- COMPONENT: button-primary -->
+          <button id="analyse-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg transition-opacity duration-state-change ease-state-change hover:opacity-90 shrink-0">
+            <span data-design-text-token="label-lg">Analyse</span>
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">arrow_downward</span>
+          </button>
+        </div>
+      </article>
+
+      <!-- Sample Chips -->
+      <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant mr-gutter-xs">Try sample:</span>
+        <!-- COMPONENT: chip-suggestion -->
+        <button data-component-id="chip-suggestion" data-component-type="chip" data-component-variant="suggestion" type="button" data-sample="Build a warm cafe website with online menu soon." class="sample-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container border border-outline text-on-surface-variant font-label text-label-md transition-colors duration-state-change hover:border-primary hover:text-on-surface">
+          <span data-design-text-token="label-md">Cafe website</span>
+        </button>
+        <button data-component-id="chip-suggestion" data-component-type="chip" data-component-variant="suggestion" type="button" data-sample="Launch a luxury real estate page next month." class="sample-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container border border-outline text-on-surface-variant font-label text-label-md transition-colors duration-state-change hover:border-primary hover:text-on-surface">
+          <span data-design-text-token="label-md">Real estate page</span>
+        </button>
+        <button data-component-id="chip-suggestion" data-component-type="chip" data-component-variant="suggestion" type="button" data-sample="Need an online store that converts fast." class="sample-chip inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container border border-outline text-on-surface-variant font-label text-label-md transition-colors duration-state-change hover:border-primary hover:text-on-surface">
+          <span data-design-text-token="label-md">Online store</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         FRAME 1: SCROLL STEP 1 — "The tile lifts off"
+         ========================================================= -->
+    <section id="step-1" data-step="1" class="py-20 border-b border-outline-variant">
+      <div class="grid grid-cols-12 gap-gutter-xl items-start">
+        <!-- Left 8 cols: Story Frame Canvas -->
+        <div class="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-gutter-xl relative min-h-[420px] overflow-hidden">
+          <div class="flex items-center justify-between mb-gutter-lg">
+            <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">SCROLL STEP 01</span>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">The tile lifts off</h2>
+          </div>
+
+          <!-- Faded Hero Headline behind -->
+          <div class="text-center py-8 opacity-20 blur-[1px] select-none" aria-hidden="true">
+            <p class="font-headline text-headline-lg text-on-surface">Turn vague requests into clear decisions.</p>
+          </div>
+
+          <!-- Ghost trail from center to top-left -->
+          <svg class="w-full h-28 pointer-events-none" viewBox="0 0 600 110" fill="none" aria-hidden="true">
+            <path d="M 320 95 C 240 95, 190 50, 140 24" stroke="#F07030" stroke-width="1.5" stroke-dasharray="5 5" opacity="0.7"></path>
+            <polygon points="134,20 145,19 141,29" fill="#F07030"></polygon>
+            <!-- Dotted guide lines extending downward -->
+            <line x1="80" y1="36" x2="80" y2="108" stroke="#F07030" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.6"></line>
+            <line x1="200" y1="36" x2="200" y2="108" stroke="#F07030" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.4"></line>
+          </svg>
+
+          <!-- Docked Tile at 60% scale (Top-Left) -->
+          <div class="flex items-start justify-between gap-gutter-lg -mt-20">
+            <article class="prompt-tile-glass border border-outline rounded-tile p-gutter-md w-[320px] shadow-[0_0_32px_-8px_rgba(240,112,48,0.28)]">
+              <header class="mb-gutter-xs flex items-center justify-between">
+                <span data-design-text-token="mono-xs" class="font-mono text-mono-xs uppercase tracking-wider text-on-surface-variant">Original client message</span>
+                <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">60% SCALE</span>
+              </header>
+              <p data-design-text-token="quote-md" class="font-quote italic text-quote-md text-on-surface synced-quote">
+                &#34;Build a modern website quickly.&#34;
+              </p>
+            </article>
+
+            <!-- Ghost outline where tile used to be -->
+            <div class="border border-dashed border-outline bg-surface/80 rounded-tile p-gutter-md w-[240px] hidden sm:block">
+              <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant">ORIGIN · HERO CENTER</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 4 cols: Motion Spec Card -->
+        <aside class="col-span-12 lg:col-span-4 bg-surface-container border border-outline rounded-lg p-gutter-lg">
+          <div class="flex items-center gap-gutter-sm mb-gutter-md pb-gutter-sm border-b border-outline">
+            <span class="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">animation</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">MOTION SPEC · STEP 01</span>
+          </div>
+          <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant mb-gutter-lg">
+            Pressing Analyse or scrolling detaches the Prompt Tile from the hero, scaling it to 60% and docking it top-left with a subtle overshoot.
+          </p>
+          <dl class="space-y-gutter-sm font-mono text-mono-xs">
+            <div class="flex justify-between py-gutter-xs border-b border-outline-variant">
+              <dt class="text-on-surface-variant">DURATION</dt>
+              <dd class="text-on-surface">650ms (scrubbed)</dd>
+            </div>
+            <div class="flex justify-between py-gutter-xs border-b border-outline-variant">
+              <dt class="text-on-surface-variant">EASING</dt>
+              <dd class="text-primary">cubic-bezier(0.22, 1.12, 0.36, 1)</dd>
+            </div>
+            <div class="flex justify-between py-gutter-xs">
+              <dt class="text-on-surface-variant">TRIGGER</dt>
+              <dd class="text-on-surface">hero-bottom / Analyse click</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         FRAME 2: SCROLL STEP 2 — "Tracing the words"
+         ========================================================= -->
+    <section id="step-2" data-step="2" class="py-20 border-b border-outline-variant">
+      <div class="grid grid-cols-12 gap-gutter-xl items-start">
+        <!-- Left 8 cols: Story Frame Canvas -->
+        <div class="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-gutter-xl relative">
+          <div class="flex items-center justify-between mb-gutter-xl">
+            <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">SCROLL STEP 02</span>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Tracing the words</h2>
+          </div>
+
+          <div class="grid grid-cols-12 gap-gutter-md items-center">
+            <!-- Pinned Tile on Left -->
+            <div class="col-span-12 md:col-span-5">
+              <article class="prompt-tile-glass border border-outline rounded-tile p-gutter-lg">
+                <header class="mb-gutter-sm">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs uppercase tracking-wider text-on-surface-variant">Original client message</span>
+                </header>
+                <p data-design-text-token="quote-lg" class="font-quote italic text-quote-lg text-on-surface leading-relaxed">
+                  &#34;Build a <span class="wavy-orange vague-word-pulse">modern</span> <span class="solid-white">website</span> <span class="wavy-orange vague-word-pulse">quickly</span>.&#34;
+                </p>
+              </article>
+            </div>
+
+            <!-- Thin Orange Connector Lines -->
+            <div class="col-span-2 hidden md:flex flex-col items-center justify-center" aria-hidden="true">
+              <svg class="w-full h-36" viewBox="0 0 100 140" fill="none">
+                <path d="M 0 35 C 45 35, 55 25, 100 25" stroke="#F07030" stroke-width="1.5"></path>
+                <path d="M 0 70 L 100 70" stroke="#F5F5F5" stroke-width="1" stroke-dasharray="3 3" opacity="0.4"></path>
+                <path d="M 0 105 C 45 105, 55 115, 100 115" stroke="#F07030" stroke-width="1.5"></path>
+              </svg>
+            </div>
+
+            <!-- Right Side Classification Readout -->
+            <div class="col-span-12 md:col-span-5 space-y-gutter-sm">
+              <div class="bg-surface-container border border-primary/50 rounded-md p-gutter-sm flex items-center justify-between">
+                <span data-design-text-token="quote-md" class="font-quote italic text-quote-md text-primary">&#34;modern&#34;</span>
+                <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">VAGUE · AESTHETIC</span>
+              </div>
+              <div class="bg-surface-container border border-outline rounded-md p-gutter-sm flex items-center justify-between">
+                <span data-design-text-token="quote-md" class="font-quote italic text-quote-md text-on-surface">&#34;website&#34;</span>
+                <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-success-container">CLEAR · DELIVERABLE</span>
+              </div>
+              <div class="bg-surface-container border border-primary/50 rounded-md p-gutter-sm flex items-center justify-between">
+                <span data-design-text-token="quote-md" class="font-quote italic text-quote-md text-primary">&#34;quickly&#34;</span>
+                <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">VAGUE · TIMELINE</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 4 cols: Motion Spec Card -->
+        <aside class="col-span-12 lg:col-span-4 bg-surface-container border border-outline rounded-lg p-gutter-lg">
+          <div class="flex items-center gap-gutter-sm mb-gutter-md pb-gutter-sm border-b border-outline">
+            <span class="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">draw</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">MOTION SPEC · STEP 02</span>
+          </div>
+          <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant mb-gutter-lg">
+            Words underline sequentially left-to-right. Clear terms lock in solid white; vague terms pulse with wavy orange underlines and draw SVG paths right.
+          </p>
+          <dl class="space-y-gutter-sm font-mono text-mono-xs">
+            <div class="flex justify-between py-gutter-xs border-b border-outline-variant">
+              <dt class="text-on-surface-variant">DURATION</dt>
+              <dd class="text-on-surface">400ms / word (80ms stagger)</dd>
+            </div>
+            <div class="flex justify-between py-gutter-xs border-b border-outline-variant">
+              <dt class="text-on-surface-variant">EASING</dt>
+              <dd class="text-primary">cubic-bezier(0.16, 1, 0.3, 1)</dd>
+            </div>
+            <div class="flex justify-between py-gutter-xs">
+              <dt class="text-on-surface-variant">TRIGGER</dt>
+              <dd class="text-on-surface">step-2 enter (0% → 65%)</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         FRAME 3: SCROLL STEP 3 — "Questions on the tile"
+         ========================================================= -->
+    <section id="step-3" data-step="3" class="py-20 border-b border-outline-variant">
+      <div class="grid grid-cols-12 gap-gutter-xl items-start">
+        <!-- Left 8 cols: Story Frame Canvas -->
+        <div class="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-gutter-xl relative">
+          <div class="flex items-center justify-between mb-gutter-xl">
+            <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">SCROLL STEP 03</span>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Questions on the tile</h2>
+          </div>
+
+          <div class="grid grid-cols-12 gap-gutter-md items-start">
+            <!-- Left Pinned Tile -->
+            <div class="col-span-12 md:col-span-5">
+              <article class="prompt-tile-glass border border-outline rounded-tile p-gutter-lg">
+                <header class="mb-gutter-sm">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs uppercase tracking-wider text-on-surface-variant">Original client message</span>
+                </header>
+                <p data-design-text-token="quote-lg" class="font-quote italic text-quote-lg text-on-surface leading-relaxed">
+                  &#34;Build a <span class="wavy-orange text-primary">modern</span> <span class="solid-white">website</span> <span class="wavy-orange text-primary">quickly</span>.&#34;
+                </p>
+              </article>
+            </div>
+
+            <!-- Animated Connector Lines -->
+            <div class="col-span-1 hidden md:flex items-center justify-center pt-6" aria-hidden="true">
+              <svg class="w-12 h-40" viewBox="0 0 48 160" fill="none">
+                <path d="M 0 32 C 24 32, 24 24, 48 24" stroke="#F07030" stroke-width="1.5"></path>
+                <path d="M 0 72 C 24 72, 24 116, 48 116" stroke="#F07030" stroke-width="1.5"></path>
+              </svg>
+            </div>
+
+            <!-- Staggered Cascade of Question Bubbles -->
+            <div class="col-span-12 md:col-span-6 space-y-gutter-md">
+              <!-- Question 1 (from "quickly") -->
+              <div data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="bg-surface-container border border-outline rounded-md p-gutter-md shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)]">
+                <header class="mb-gutter-xs flex items-center justify-between">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">FROM &#34;QUICKLY&#34;</span>
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant">TIMELINE</span>
+                </header>
+                <p data-design-text-token="body-md" class="text-body-md text-on-surface mb-gutter-sm text-balance">
+                  What exact date does this need to be live by?
+                </p>
+                <!-- COMPONENT: chip-with-icon -->
+                <button data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-mono text-mono-xs hover:border-primary transition-colors">
+                  <span class="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">calendar_today</span>
+                  <span data-design-text-token="mono-xs">Oct 15, 2026</span>
+                </button>
+              </div>
+
+              <!-- Question 2 (from "modern") -->
+              <div data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="bg-surface-container border border-outline rounded-md p-gutter-md md:translate-x-4 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.6)]">
+                <header class="mb-gutter-xs flex items-center justify-between">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">FROM &#34;MODERN&#34;</span>
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant">AESTHETIC</span>
+                </header>
+                <p data-design-text-token="body-md" class="text-body-md text-on-surface mb-gutter-sm">
+                  Share 2 sites you like.
+                </p>
+                <div class="flex flex-wrap gap-gutter-xs">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface-variant">linear.app</span>
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-gutter-sm py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface-variant">vercel.com</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 4 cols: Motion Spec Card -->
+        <aside class="col-span-12 lg:col-span-4 bg-surface-container border border-outline rounded-lg p-gutter-lg">
+          <div class="flex items-center gap-gutter-sm mb-gutter-md pb-gutter-sm border-b border-outline">
+            <span class="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">chat_bubble</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">MOTION SPEC · STEP 03</span>
+          </div>
+          <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant mb-gutter-lg">
+            Each vague word sprouts an animated SVG connector and a staggered question bubble with an inline answer chip.
+          </p>
+          <dl class="space-y-gutter-sm font-mono text-mono-xs">
+            <div class="flex justify-between py-gutter-xs border-b border-outline-variant">
+              <dt class="text-on-surface-variant">DURATION</dt>
+              <dd class="text-on-surface">450ms (120ms stagger)</dd>
+            </div>
+            <div class="flex justify-between py-gutter-xs border-b border-outline-variant">
+              <dt class="text-on-surface-variant">EASING</dt>
+              <dd class="text-primary">cubic-bezier(0.22, 1.15, 0.36, 1)</dd>
+            </div>
+            <div class="flex justify-between py-gutter-xs">
+              <dt class="text-on-surface-variant">TRIGGER</dt>
+              <dd class="text-on-surface">step-3 20% → 80%</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         FRAME 4: SCROLL STEP 4 — "Baseline check"
+         ========================================================= -->
+    <section id="step-4" data-step="4" class="py-20 border-b border-outline-variant">
+      <div class="grid grid-cols-12 gap-gutter-xl items-start">
+        <!-- Left 8 cols: Story Frame Canvas -->
+        <div class="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-gutter-xl relative">
+          <div class="flex items-center justify-between mb-gutter-lg">
+            <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">SCROLL STEP 04</span>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Baseline check</h2>
+          </div>
+
+          <!-- Top-Center Tile -->
+          <div class="flex flex-col items-center mb-gutter-lg">
+            <article class="prompt-tile-glass border border-outline rounded-tile p-gutter-md w-full max-w-md text-center">
+              <span data-design-text-token="mono-xs" class="font-mono text-mono-xs uppercase tracking-wider text-on-surface-variant block mb-gutter-xs">Original client message</span>
+              <p data-design-text-token="quote-md" class="font-quote italic text-quote-md text-on-surface synced-quote">
+                &#34;Build a modern website quickly.&#34;
+              </p>
+            </article>
+
+            <!-- Fan-out guide lines -->
+            <svg class="w-full max-w-lg h-10" viewBox="0 0 480 40" fill="none" aria-hidden="true">
+              <path d="M 240 0 L 48 38" stroke="#2A2A2A" stroke-width="1"></path>
+              <path d="M 240 0 L 144 38" stroke="#F07030" stroke-width="1" stroke-dasharray="3 3"></path>
+              <path d="M 240 0 L 240 38" stroke="#2A2A2A" stroke-width="1"></path>
+              <path d="M 240 0 L 336 38" stroke="#2A2A2A" stroke-width="1"></path>
+              <path d="M 240 0 L 432 38" stroke="#2A2A2A" stroke-width="1"></path>
+            </svg>
+          </div>
+
+          <!-- 5 Status Tiles + Progress Ring -->
+          <div class="flex flex-col md:flex-row items-center gap-gutter-lg">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-gutter-sm flex-1 w-full">
+              <div class="bg-surface-container border border-outline rounded-md p-gutter-sm flex flex-col justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="text-label-md text-on-surface">Scope</span>
+                <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex self-start px-gutter-sm py-gutter-xs rounded-sm bg-success-container text-on-success-container font-mono text-mono-xs">Clear</span>
+              </div>
+              <div class="bg-surface-container border border-primary/50 rounded-md p-gutter-sm flex flex-col justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="text-label-md text-on-surface">Timeline</span>
+                <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex self-start px-gutter-sm py-gutter-xs rounded-sm bg-primary-container text-on-primary-container font-mono text-mono-xs">Vague</span>
+              </div>
+              <div class="bg-surface-container border border-outline rounded-md p-gutter-sm flex flex-col justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="text-label-md text-on-surface">Content &amp; assets</span>
+                <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex self-start px-gutter-sm py-gutter-xs rounded-sm bg-error-container text-on-error-container font-mono text-mono-xs">Missing</span>
+              </div>
+              <div class="bg-surface-container border border-outline rounded-md p-gutter-sm flex flex-col justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="text-label-md text-on-surface">Definition of done</span>
+                <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex self-start px-gutter-sm py-gutter-xs rounded-sm bg-error-container text-on-error-container font-mono text-mono-xs">Missing</span>
+              </div>
+              <div class="bg-surface-container border border-outline rounded-md p-gutter-sm flex flex-col justify-between gap-gutter-sm col-span-2 sm:col-span-1">
+                <span data-design-text-token="label-md" class="text-label-md text-on-surface">Budget</span>
+                <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex self-start px-gutter-sm py-gutter-xs rounded-sm bg-error-container text-on-error-container font-mono text-mono-xs">Missing</span>
+              </div>
+            </div>
+
+            <!-- Progress Ring 0% -> 20% -->
+            <div class="bg-surface-container border border-outline rounded-md p-gutter-md flex items-center gap-gutter-md shrink-0">
+              <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64" aria-label="20% baseline clarity">
+                <circle cx="32" cy="32" r="26" stroke="#2A2A2A" stroke-width="5" fill="none"></circle>
+                <circle cx="32" cy="32" r="26" stroke="#F07030" stroke-width="5" fill="none" stroke-dasharray="163.36" stroke-dashoffset="130.69" stroke-linecap="round"></circle>
+              </svg>
+              <div>
+                <span data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface tabular-nums block">20%</span>
+                <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant">1 / 5 CLEAR</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 4 cols: Motion Spec Card -->
+        <aside class="col-span-12 lg:col-span-4 bg-surface-container border border-outline rounded-lg p-gutter-lg">
+          <div class="flex items-center gap-gutter-sm mb-gutter-md pb-gutter-sm border-b border-outline">
+            <span class="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">checklist</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">MOTION SPEC · STEP 04</span>
+          </div>
+          <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant mb-gutter-lg">
+            Tile slides top-center; 5 status cards drop and fan out beneath it while the clarity ring sweeps from 0% to 20%.
+          </p>
+          <dl class="space-y-gutter-sm font-mono text-mono-xs">
+            <div class="flex justify-between py-gutter-xs border-b border-outline-variant">
+              <dt class="text-on-surface-variant">DURATION</dt>
+              <dd class="text-on-surface">550ms (60ms fan stagger)</dd>
+            </div>
+            <div class="flex justify-between py-gutter-xs border-b border-outline-variant">
+              <dt class="text-on-surface-variant">EASING</dt>
+              <dd class="text-primary">cubic-bezier(0.22, 1.12, 0.36, 1)</dd>
+            </div>
+            <div class="flex justify-between py-gutter-xs">
+              <dt class="text-on-surface-variant">TRIGGER</dt>
+              <dd class="text-on-surface">step-4 enter (scrub)</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         FRAME 5: SCROLL STEP 5 — "Becoming the brief"
+         ========================================================= -->
+    <section id="step-5" data-step="5" class="py-20 border-b border-outline-variant">
+      <div class="grid grid-cols-12 gap-gutter-xl items-start">
+        <!-- Left 8 cols: Story Frame Canvas -->
+        <div class="col-span-12 lg:col-span-8 bg-surface-container/40 border border-outline rounded-tile p-gutter-xl relative">
+          <div class="flex items-center justify-between mb-gutter-lg">
+            <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary">SCROLL STEP 05</span>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Becoming the brief</h2>
+          </div>
+
+          <!-- Merged Project Brief Document Card -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container border border-outline rounded-tile p-gutter-lg shadow-[0_0_56px_-14px_rgba(240,112,48,0.2)]">
+            <header class="flex items-center justify-between border-b border-outline pb-gutter-md mb-gutter-md">
+              <div>
+                <h3 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Project Brief</h3>
+                <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant">5 SECTIONS · TRACED TO SOURCE</span>
+              </div>
+              <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" class="px-gutter-sm py-gutter-xs rounded-sm bg-primary-container text-on-primary-container font-mono text-mono-xs">DRAFT v1.0</span>
+            </header>
+
+            <div class="space-y-gutter-sm mb-gutter-lg">
+              <!-- Section 1: Shrunk Prompt Tile embedded -->
+              <div class="bg-surface-container-high border border-primary/40 rounded-md p-gutter-sm flex items-center justify-between gap-gutter-md">
+                <div>
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary block">1. ORIGINAL REQUEST</span>
+                  <p data-design-text-token="quote-md" class="font-quote italic text-quote-md text-on-surface synced-quote">&#34;Build a modern website quickly.&#34;</p>
+                </div>
+                <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-surface-variant shrink-0">SOURCE TILE</span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                <div class="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-success-container block mb-1">2. SCOPE &amp; DELIVERABLES</span>
+                  <p data-design-text-token="body-sm" class="text-body-sm text-on-surface">Marketing website (traced from &#34;website&#34;)</p>
+                </div>
+                <div class="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary block mb-1">3. TIMELINE</span>
+                  <p data-design-text-token="body-sm" class="text-body-sm text-on-surface">Target launch: Oct 15, 2026 (from &#34;quickly&#34;)</p>
+                </div>
+                <div class="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary block mb-1">4. VISUAL REFERENCES</span>
+                  <p data-design-text-token="body-sm" class="text-body-sm text-on-surface">linear.app, vercel.com (from &#34;modern&#34;)</p>
+                </div>
+                <div class="bg-surface-variant border border-outline rounded-md p-gutter-sm">
+                  <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-on-error-container block mb-1">5. OPEN GAPS (3)</span>
+                  <p data-design-text-token="body-sm" class="text-body-sm text-on-surface-variant">Content &amp; assets, Definition of done, Budget</p>
+                </div>
+              </div>
+            </div>
+
+            <footer class="flex flex-wrap items-center gap-gutter-sm pt-gutter-md border-t border-outline">
+              <button id="copy-brief-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-label-md hover:border-primary transition-colors">
+                <span class="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">content_copy</span>
+                <span data-design-text-token="label-md">Copy Brief</span>
+              </button>
+              <button id="download-md-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-label-md hover:border-primary transition-colors">
+                <span class="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">download</span>
+                <span data-design-text-token="label-md">Download .md</span>
+              </button>
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded bg-surface-container-high border border-outline text-on-surface font-label text-label-md hover:border-primary transition-colors">
+                <span class="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">ios_share</span>
+                <span data-design-text-token="label-md">Share</span>
+              </button>
+              <span id="brief-feedback" class="font-mono text-mono-xs text-on-success-container ml-auto hidden">Copied to clipboard</span>
+            </footer>
+          </article>
+        </div>
+
+        <!-- Right 4 cols: Motion Spec Card -->
+        <aside class="col-span-12 lg:col-span-4 bg-surface-container border border-outline rounded-lg p-gutter-lg">
+          <div class="flex items-center gap-gutter-sm mb-gutter-md pb-gutter-sm border-b border-outline">
+            <span class="material-symbols-outlined text-primary text-body-lg" aria-hidden="true">merge</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface">MOTION SPEC · STEP 05</span>
+          </div>
+          <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant mb-gutter-lg">
+            The Prompt Tile, answered questions, and status tiles converge into the Project Brief card; the tile settles into Section 1.
+          </p>
+          <dl class="space-y-gutter-sm font-mono text-mono-xs">
+            <div class="flex justify-between py-gutter-xs border-b border-outline-variant">
+              <dt class="text-on-surface-variant">DURATION</dt>
+              <dd class="text-on-surface">700ms (FLUID MERGE)</dd>
+            </div>
+            <div class="flex justify-between py-gutter-xs border-b border-outline-variant">
+              <dt class="text-on-surface-variant">EASING</dt>
+              <dd class="text-primary">cubic-bezier(0.16, 1, 0.3, 1)</dd>
+            </div>
+            <div class="flex justify-between py-gutter-xs">
+              <dt class="text-on-surface-variant">TRIGGER</dt>
+              <dd class="text-on-surface">step-5 15% → 85%</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         FRAME 6: FINAL CTA
+         ========================================================= -->
+    <section id="final-cta" class="py-24 flex flex-col items-center text-center">
+      <div class="bg-surface-container border border-outline rounded-tile p-gutter-xl max-w-xl w-full shadow-[0_0_80px_-12px_rgba(240,112,48,0.28)] mb-gutter-xl">
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs uppercase tracking-widest text-primary block mb-gutter-sm">READY TO TRACE</span>
+        <h2 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface text-balance mb-gutter-md">
+          Stop guessing what your client meant.
+        </h2>
+        <p data-design-text-token="body-md" class="text-body-md text-on-surface-variant mb-gutter-lg text-pretty">
+          Paste a real Slack message, email, or voice note and generate a traceable brief in seconds.
+        </p>
+        <a href="#hero" id="final-try-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-gutter-sm rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90 transition-opacity">
+          <span data-design-text-token="label-lg">Try it with your own client message</span>
+        </a>
+      </div>
+
+      <footer class="w-full pt-gutter-lg border-t border-outline-variant flex flex-col sm:flex-row items-center justify-between gap-gutter-md text-on-surface-variant">
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs">ClearScope · Every requirement traced to the words that started it.</span>
+        <span data-design-text-token="mono-xs" class="font-mono text-mono-xs">GSAP ScrollTrigger / Framer Motion Ready</span>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const input = document.getElementById('hero-prompt-input');
+      const analyseBtn = document.getElementById('analyse-btn');
+      const sampleChips = document.querySelectorAll('.sample-chip');
+      const syncedQuotes = document.querySelectorAll('.synced-quote');
+      const hud = document.getElementById('pinned-tile-hud');
+      const hudQuote = document.getElementById('hud-quote-text');
+      const hudBadge = document.getElementById('hud-step-badge');
+      const grid = document.getElementById('parallax-grid');
+      const glow = document.getElementById('ambient-glow');
+      const stepLinks = document.querySelectorAll('[data-step-link]');
+      const copyBtn = document.getElementById('copy-brief-btn');
+      const feedback = document.getElementById('brief-feedback');
+      const finalTryBtn = document.getElementById('final-try-btn');
+
+      function syncQuoteText(val) {
+        const clean = (val || '').trim() || 'Build a modern website quickly.';
+        syncedQuotes.forEach(el => {
+          el.textContent = `"${clean}"`;
+        });
+        if (hudQuote) {
+          hudQuote.textContent = `"${clean}"`;
+        }
+      }
+
+      if (input) {
+        input.addEventListener('input', (e) => syncQuoteText(e.target.value));
+      }
+
+      sampleChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          const sample = chip.getAttribute('data-sample');
+          if (input && sample) {
+            input.value = sample;
+            syncQuoteText(sample);
+            input.focus();
+          }
+        });
+      });
+
+      if (analyseBtn) {
+        analyseBtn.addEventListener('click', () => {
+          const step1 = document.getElementById('step-1');
+          if (step1) step1.scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+
+      if (finalTryBtn) {
+        finalTryBtn.addEventListener('click', () => {
+          setTimeout(() => { if (input) input.focus(); }, 450);
+        });
+      }
+
+      if (copyBtn && feedback) {
+        copyBtn.addEventListener('click', () => {
+          feedback.classList.remove('hidden');
+          setTimeout(() => feedback.classList.add('hidden'), 2000);
+        });
+      }
+
+      // Scroll-scrubbed HUD + Parallax Grid + Step Rail
+      const sections = Array.from(document.querySelectorAll('[data-step]'));
+      function onScroll() {
+        const y = window.scrollY || window.pageYOffset;
+        if (grid) {
+          grid.style.setProperty('--grid-offset', `${-(y * 0.15)}px`);
+        }
+        const heroEl = document.getElementById('hero');
+        const heroBottom = heroEl ? heroEl.offsetTop + heroEl.offsetHeight - 120 : 400;
+
+        if (hud) {
+          if (y > heroBottom && y < document.body.scrollHeight - 900) {
+            hud.classList.remove('opacity-0', 'translate-y-2');
+            hud.classList.add('opacity-100', 'translate-y-0');
+          } else {
+            hud.classList.add('opacity-0', 'translate-y-2');
+            hud.classList.remove('opacity-100', 'translate-y-0');
+          }
+        }
+
+        let activeStep = '0';
+        sections.forEach(sec => {
+          const rect = sec.getBoundingClientRect();
+          if (rect.top <= window.innerHeight * 0.45) {
+            activeStep = sec.getAttribute('data-step') || '0';
+          }
+        });
+
+        if (hudBadge) {
+          hudBadge.textContent = `STEP 0${activeStep}`;
+        }
+
+        if (glow) {
+          const shiftX = activeStep === '4' || activeStep === '5' ? '-50%' : activeStep === '0' ? '-50%' : '-68%';
+          glow.style.transform = `translateX(${shiftX})`;
+        }
+
+        stepLinks.forEach(link => {
+          const dot = link.querySelector('.step-dot');
+          if (!dot) return;
+          if (link.getAttribute('data-step-link') === activeStep) {
+            dot.classList.add('bg-primary', 'shadow-[0_0_12px_#F07030]', 'w-2.5', 'h-2.5');
+            dot.classList.remove('bg-outline', 'w-2', 'h-2');
+          } else {
+            dot.classList.remove('bg-primary', 'shadow-[0_0_12px_#F07030]', 'w-2.5', 'h-2.5');
+            dot.classList.add('bg-outline', 'w-2', 'h-2');
+          }
+        });
+      }
+
+      window.addEventListener('scroll', () => window.requestAnimationFrame(onScroll), { passive: true });
+      onScroll();
+    })();
+  </script>
+
+
+</body></html>

@@ -14,6 +14,15 @@ afterEach(() => {
 beforeEach(() => {
   localStorage.clear();
   window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.scrollTo = vi.fn();
+  if (!window.matchMedia) {
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  }
   Object.defineProperty(navigator, 'clipboard', {
     value: { writeText: vi.fn().mockResolvedValue() },
     configurable: true,
@@ -30,7 +39,7 @@ beforeEach(() => {
 });
 
 describe('ClearScope Round 2 workspace', () => {
-  it('renders Landing real samples, sets page titles, and navigates to Request Analysis', async () => {
+  it('renders scroll-driven Landing, syncs sample chips & typed input, copies Brief, and navigates to Request Analysis', async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -39,10 +48,21 @@ describe('ClearScope Round 2 workspace', () => {
     );
 
     expect(document.title).toMatch(/clearscope/i);
-    expect(screen.getByRole('heading', { name: /turn vague requests into clear decisions/i })).toBeTruthy();
-    expect(screen.getByLabelText(/clearscope interactive request workspace preview/i)).toBeTruthy();
+    expect(screen.getAllByRole('heading', { name: /turn vague requests into clear decisions/i }).length).toBeGreaterThanOrEqual(1);
 
-    await user.click(screen.getByRole('button', { name: /analyse a request/i }));
+    // Sample chip updates the single hero tile input and traced brief
+    const heroInputs = screen.getAllByLabelText(/original client message/i, { selector: 'textarea' });
+    await user.click(screen.getAllByRole('button', { name: /cafe website/i })[0]);
+    expect(heroInputs[0].value).toBe('Build a warm cafe website with online menu soon.');
+
+    // Copy Brief copies markdown brief containing the live message
+    const writeSpy = vi.spyOn(navigator.clipboard, 'writeText');
+    await user.click(screen.getAllByRole('button', { name: /copy brief/i })[0]);
+    expect(writeSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Build a warm cafe website with online menu soon.')
+    );
+
+    await user.click(screen.getAllByRole('link', { name: /open workspace/i })[0]);
     expect(await screen.findByText(/original client message/i)).toBeTruthy();
     expect(document.title).toBe('Analyse Request — ClearScope');
   });

@@ -2,10 +2,13 @@ import { forwardRef } from 'react';
 import { cn } from '../../lib/utils.js';
 
 const VARIANTS = {
-  primary: 'bg-[#FF6A1A] text-[#0A0A0A] hover:bg-[#FF8240] border border-transparent font-semibold',
-  secondary: 'bg-[#1C1C1C] text-[#F3EFE8] border border-[#2B2B2B] hover:border-[#3D3D3D] hover:bg-[#222222] font-medium',
-  outline: 'bg-transparent text-[#A39E96] border border-[#2B2B2B] hover:border-[#3D3D3D] hover:text-[#F3EFE8] font-medium',
-  ghost: 'bg-transparent text-[#A39E96] hover:text-[#F3EFE8] hover:bg-[#1C1C1C] border border-transparent font-medium',
+  primary: 'bg-[#F07030] text-[#0A0A0A] hover:bg-[#FF8240] border border-transparent font-semibold',
+  secondary:
+    'bg-[#1C1C1C]/80 backdrop-blur-md text-[#F5F5F5] border border-white/[0.1] hover:border-white/[0.2] hover:bg-[#242424]/90 font-medium',
+  outline:
+    'bg-transparent text-[#A39E96] border border-white/[0.1] hover:border-white/[0.22] hover:text-[#F5F5F5] font-medium',
+  ghost:
+    'bg-transparent text-[#A39E96] hover:text-[#F5F5F5] hover:bg-white/[0.06] border border-transparent font-medium',
 };
 
 const SIZES = {

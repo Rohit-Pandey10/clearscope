@@ -1,0 +1,222 @@
+import { useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
+
+gsap.registerPlugin(useGSAP);
+
+export const INTRO_STORAGE_KEY = 'clearscope_intro_seen';
+export const INTRO_WORDMARK = 'CLEARSCOPE';
+
+const TRIANGLE_LAYERS = [
+  'cs-triangle',
+  'cs-triangle cs-triangle--big',
+  'cs-triangle cs-triangle--bigger',
+  'cs-triangle cs-triangle--other',
+  'cs-triangle cs-triangle--other cs-triangle--big',
+  'cs-triangle cs-triangle--other cs-triangle--bigger',
+];
+
+export function prefersReducedMotion() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function shouldPlayIntro(search = '') {
+  if (prefersReducedMotion()) {
+    return false;
+  }
+
+  const params = new URLSearchParams(search);
+  if (params.get('intro') === '1') {
+    return true;
+  }
+
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
+  try {
+    return window.sessionStorage.getItem(INTRO_STORAGE_KEY) !== '1';
+  } catch {
+    return true;
+  }
+}
+
+export function markIntroSeen() {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+  } catch {
+    // Ignore storage errors in restricted browsing contexts
+  }
+}
+
+export function KineticIntro({ onComplete }) {
+  const overlayRef = useRef(null);
+  const loaderRef = useRef(null);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+
+  useEffect(() => {
+    markIntroSeen();
+  }, []);
+
+  useGSAP(
+    () => {
+      const overlayEl = overlayRef.current;
+      if (!overlayEl) return;
+
+      const prevBodyOverflow = document.body.style.overflow;
+      const prevHtmlOverflow = document.documentElement.style.overflow;
+
+      const lockScroll = () => {
+        document.body.style.overflow = 'hidden';
+        document.documentElement.style.overflow = 'hidden';
+      };
+
+      const unlockScroll = () => {
+        document.body.style.overflow = prevBodyOverflow;
+        document.documentElement.style.overflow = prevHtmlOverflow;
+      };
+
+      const finish = () => {
+        unlockScroll();
+        if (typeof window !== 'undefined') {
+          window.requestAnimationFrame(() => {
+            window.dispatchEvent(new Event('resize'));
+          });
+        }
+        onCompleteRef.current?.();
+      };
+
+      const buildTimeline = () => {
+        lockScroll();
+
+        const chars = overlayEl.querySelectorAll('.kinetic-intro-char');
+        const loaderEl = loaderRef.current;
+
+        gsap.set(chars, {
+          scaleY: 1.85,
+          skewX: -18,
+          y: 44,
+          opacity: 0,
+          transformOrigin: '50% 100%',
+          force3D: true,
+        });
+
+        const tl = gsap.timeline({
+          onComplete: finish,
+        });
+
+        // 0.10s -> 0.75s: Wordmark warp-to-lock while 3D triangle loader spins behind it
+        tl.to(
+          chars,
+          {
+            scaleY: 1,
+            skewX: 0,
+            y: 0,
+            opacity: 1,
+            duration: 0.38,
+            stagger: 0.03,
+            ease: 'power4.out',
+            force3D: true,
+          },
+          0.1
+        );
+
+        // Tuck loader cleanly right before the upward curtain wipe
+        if (loaderEl) {
+          tl.to(
+            loaderEl,
+            {
+              opacity: 0,
+              scale: 0.85,
+              duration: 0.25,
+              ease: 'power3.in',
+              force3D: true,
+            },
+            2.15
+          );
+        }
+
+        // 2.35s -> 2.85s: Full-bleed Signal Orange curtain wipes upward to reveal Vraj's landing page untouched
+        tl.set(overlayEl, { pointerEvents: 'none' }, 2.35);
+        tl.to(
+          overlayEl,
+          {
+            yPercent: -100,
+            duration: 0.5,
+            ease: 'expo.inOut',
+            force3D: true,
+          },
+          2.35
+        );
+      };
+
+      if (typeof window.matchMedia === 'function') {
+        const mm = gsap.matchMedia();
+
+        mm.add('(prefers-reduced-motion: reduce)', () => {
+          finish();
+        });
+
+        mm.add('(prefers-reduced-motion: no-preference)', () => {
+          buildTimeline();
+        });
+
+        return () => {
+          mm.revert();
+          unlockScroll();
+        };
+      }
+
+      if (prefersReducedMotion()) {
+        finish();
+        return unlockScroll;
+      }
+
+      buildTimeline();
+      return unlockScroll;
+    },
+    { scope: overlayRef }
+  );
+
+  return (
+    <div
+      ref={overlayRef}
+      data-testid="kinetic-intro-overlay"
+      aria-hidden="true"
+      className="fixed inset-0 z-[100] isolate flex items-center justify-center bg-[#FF4D2A] overflow-hidden select-none px-4 sm:px-8"
+    >
+      <div
+        ref={loaderRef}
+        className="pointer-events-none absolute inset-0 z-0 flex items-center justify-center"
+      >
+        <div className="cs-triangles" data-testid="kinetic-intro-triangles">
+          {TRIANGLE_LAYERS.map((className, layerIndex) => (
+            <div key={layerIndex} className={className}>
+              <div className="cs-dot" />
+              <div className="cs-dot" />
+              <div className="cs-dot" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="relative z-10 overflow-hidden pt-[0.5em] pb-[0.22em] px-[0.18em]">
+        <span className="block font-intro uppercase tracking-[0.03em] leading-none text-[#F4F3EE] text-[clamp(2.75rem,11vw,9.5rem)] whitespace-nowrap">
+          {INTRO_WORDMARK.split('').map((char, index) => (
+            <span
+              key={`${char}-${index}`}
+              className="kinetic-intro-char inline-block opacity-0 will-change-transform"
+            >
+              {char}
+            </span>
+          ))}
+        </span>
+      </div>
+    </div>
+  );
+}

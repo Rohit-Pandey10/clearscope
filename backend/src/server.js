@@ -12,9 +12,9 @@ dotenv.config({ path: resolve(here, '../../.env') });
 const env = process.env;
 const distDir = resolve(here, '../../frontend/dist');
 const staticDir = env.SERVE_STATIC !== 'false' && existsSync(distDir) ? distDir : '';
-const port = Number(env.PORT) || 8080;
+const port = Number(env.PORT) || 3000;
 
 const app = await buildApp({ env, staticDir });
-app.listen(port, () => {
+app.listen(port, '0.0.0.0', () => {
   console.log(`ClearScope API on :${port}${staticDir ? ' (serving frontend/dist)' : ''}`);
 });

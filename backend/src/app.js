@@ -10,7 +10,13 @@ import { ApiError } from './lib/sanitize.js';
 export function createApp({ extract, drafts = null, corsOrigin = '', staticDir = '' }) {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(helmet());
+  app.use(helmet({
+    contentSecurityPolicy: false,
+    frameguard: false,
+    crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: false,
+    crossOriginResourcePolicy: false,
+  }));
   const origins = corsOrigin.split(',').map((s) => s.trim()).filter(Boolean);
   app.use(cors({ origin: origins.length ? origins : true }));
   app.use(express.json({ limit: '50kb' }));
