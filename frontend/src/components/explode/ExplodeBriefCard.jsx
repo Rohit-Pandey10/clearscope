@@ -21,10 +21,6 @@ export function ExplodeBriefCard({
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center p-6 pointer-events-none">
       <div className="pointer-events-auto relative w-[800px] max-w-[92vw]">
-        <span aria-hidden="true" className="absolute -top-1.5 -left-1.5 w-4 h-4 border-t-2 border-l-2 border-primary pointer-events-none z-10" />
-        <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 w-4 h-4 border-t-2 border-r-2 border-primary pointer-events-none z-10" />
-        <span aria-hidden="true" className="absolute -bottom-1.5 -left-1.5 w-4 h-4 border-b-2 border-l-2 border-primary pointer-events-none z-10" />
-        <span aria-hidden="true" className="absolute -bottom-1.5 -right-1.5 w-4 h-4 border-b-2 border-r-2 border-primary pointer-events-none z-10" />
 
         <article
           role="region"

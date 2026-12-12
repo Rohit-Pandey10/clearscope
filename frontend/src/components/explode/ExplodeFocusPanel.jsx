@@ -121,11 +121,6 @@ export function ExplodeFocusPanel({
           data-testid="explode-focus-panel"
           className="pointer-events-auto relative w-[560px] max-w-[90vw] explode-glass border border-white/15 rounded-xl p-7 text-left"
         >
-          {/* Technical corner brackets around the expanded inspector */}
-          <span aria-hidden="true" className="absolute -top-1.5 -left-1.5 w-4 h-4 border-t-2 border-l-2 border-primary" />
-          <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 w-4 h-4 border-t-2 border-r-2 border-primary" />
-          <span aria-hidden="true" className="absolute -bottom-1.5 -left-1.5 w-4 h-4 border-b-2 border-l-2 border-primary" />
-          <span aria-hidden="true" className="absolute -bottom-1.5 -right-1.5 w-4 h-4 border-b-2 border-r-2 border-primary" />
 
           {/* Header row: ID tag + Status + Category */}
           <header className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-white/10">

@@ -20,6 +20,7 @@ export function ExplodeHudOverlay({
   onToggleSound,
   onGenerateBrief,
   onResetToStart,
+  showBottomDock = false,
 }) {
   const showExplodedHud =
     phase === EXPLODE_STATES.EXPLODED ||
@@ -57,11 +58,6 @@ export function ExplodeHudOverlay({
               ClearScope
             </span>
           </button>
-          {showExplodedHud && (
-            <span className="font-mono-stitch text-[10px] tracking-[0.14em] uppercase text-primary/90 border border-primary/35 bg-primary/10 px-2 py-0.5 rounded-sm">
-              HUD // EXPLODED
-            </span>
-          )}
         </div>
 
         {/* Live Mono Terminal Readout */}
@@ -187,65 +183,99 @@ export function ExplodeHudOverlay({
         </aside>
       )}
 
-      {/* Bottom-Left: Hovered / Focused Part Readout */}
-      {showExplodedHud && !isFocused && (
-        <div
-          data-testid="explode-bottom-readout"
-          className="fixed bottom-7 left-8 z-30 explode-hud-chip rounded-md px-3.5 py-2.5 w-[310px] font-mono-stitch text-[11px]"
-        >
-          {activeTelemetryPart ? (
-            <>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="text-primary tracking-wider">
-                  TARGET // {activeTelemetryPart.tag}
-                </span>
-                <span className="text-on-surface-variant text-[10px]">
-                  {activeTelemetryPart.category}
-                </span>
-              </div>
-              <div className="text-on-surface truncate mb-0.5">
-                {activeTelemetryPart.kind === 'word'
-                  ? `“${activeTelemetryPart.label}”`
-                  : activeTelemetryPart.label}
-              </div>
-              <div className="text-[10px] text-on-surface-variant truncate">
-                {activeTelemetryPart.reason}
-              </div>
-            </>
+      {/* Unified Bottom Flex Bar: Readout (left) + Original Message Dock (center) + Generate Brief (right) */}
+      {((showExplodedHud && !isFocused) || showBottomDock) && (
+        <div className="fixed bottom-7 inset-x-8 z-30 flex items-end justify-between gap-4 pointer-events-none">
+          {/* Bottom-Left: Hovered / Focused Part Readout */}
+          {showExplodedHud && !isFocused ? (
+            <div
+              data-testid="explode-bottom-readout"
+              className="pointer-events-auto shrink-0 explode-hud-chip rounded-md px-3.5 py-2.5 w-[260px] xl:w-[310px] font-mono-stitch text-[11px]"
+            >
+              {activeTelemetryPart ? (
+                <>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="text-primary tracking-wider">
+                      TARGET // {activeTelemetryPart.tag}
+                    </span>
+                    <span className="text-on-surface-variant text-[10px]">
+                      {activeTelemetryPart.category}
+                    </span>
+                  </div>
+                  <div className="text-on-surface truncate mb-0.5">
+                    {activeTelemetryPart.kind === 'word'
+                      ? `“${activeTelemetryPart.label}”`
+                      : activeTelemetryPart.label}
+                  </div>
+                  <div className="text-[10px] text-on-surface-variant truncate">
+                    {activeTelemetryPart.reason}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-on-surface-variant tracking-wider mb-0.5">
+                    TARGET // STANDBY
+                  </div>
+                  <div className="text-[10px] text-on-surface-variant/75">
+                    Hover a part to inspect · Click or press Enter to zoom in
+                  </div>
+                </>
+              )}
+            </div>
           ) : (
-            <>
-              <div className="text-on-surface-variant tracking-wider mb-0.5">
-                TARGET // STANDBY
-              </div>
-              <div className="text-[10px] text-on-surface-variant/75">
-                Hover a part to inspect · Click or press Enter to zoom in
-              </div>
-            </>
+            <div className="hidden sm:block w-[160px] shrink-0" aria-hidden="true" />
           )}
-        </div>
-      )}
 
-      {/* Bottom-Right: Generate Brief CTA */}
-      {showExplodedHud && !isFocused && (
-        <div className="fixed bottom-7 right-8 z-30">
-          <button
-            id="explode-generate-brief-btn"
-            type="button"
-            disabled={disabled}
-            onClick={onGenerateBrief}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 disabled:opacity-55 transition-opacity shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
-          >
-            <span>Generate brief</span>
-            <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
-              <path
-                d="M4.5 10H15.5M15.5 10L11 5.5M15.5 10L11 14.5"
-                stroke="currentColor"
-                strokeWidth="2.1"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
+          {/* Bottom-Center: Original Message Shrunk Dock */}
+          <div className="min-w-0 flex-1 flex justify-center">
+            {showBottomDock && (
+              <button
+                id="explode-dock-btn"
+                type="button"
+                disabled={disabled}
+                onClick={onResetToStart}
+                className="pointer-events-auto explode-hud-chip group inline-flex items-center gap-3 px-4 py-2 rounded-md border border-white/15 hover:border-primary/70 disabled:opacity-50 transition-colors max-w-full xl:max-w-[380px] min-w-0"
+                title="Click to re-assemble parts back into the prompt bar"
+              >
+                <span className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-primary shrink-0">
+                  ORIGINAL MESSAGE
+                </span>
+                <span className="w-px h-3.5 bg-white/15 shrink-0" aria-hidden="true" />
+                <span className="font-quote italic text-[14px] text-on-surface/90 truncate min-w-0">
+                  “{model.text}”
+                </span>
+                <span className="font-mono-stitch text-[10px] text-on-surface-variant group-hover:text-primary shrink-0">
+                  ↺
+                </span>
+              </button>
+            )}
+          </div>
+
+          {/* Bottom-Right: Generate Brief CTA */}
+          {showExplodedHud && !isFocused ? (
+            <div className="pointer-events-auto shrink-0">
+              <button
+                id="explode-generate-brief-btn"
+                type="button"
+                disabled={disabled}
+                onClick={onGenerateBrief}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 disabled:opacity-55 transition-opacity shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
+              >
+                <span>Generate brief</span>
+                <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
+                  <path
+                    d="M4.5 10H15.5M15.5 10L11 5.5M15.5 10L11 14.5"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+          ) : (
+            <div className="hidden sm:block w-[160px] shrink-0" aria-hidden="true" />
+          )}
         </div>
       )}
     </>

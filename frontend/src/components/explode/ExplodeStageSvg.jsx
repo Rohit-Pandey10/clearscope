@@ -95,7 +95,7 @@ export function ExplodeStageSvg({
     });
   }, [visible, drawTrigger, reducedMotion]);
 
-  // Hover leader line + smart-placed readout card geometry
+  // Hover leader line + collision-free smart-placed readout card geometry
   const hoverCallout = useMemo(() => {
     if (!hoveredPartId || !visible) return null;
     const part = parts.find((p) => p.id === hoveredPartId);
@@ -104,21 +104,103 @@ export function ExplodeStageSvg({
 
     const cardW = 248;
     const cardH = 84;
-    const placeRight = pos.x < vw * 0.56;
-    const placeBelow = pos.y < vh * 0.36;
+    const pad = 12;
+    const minX = 48;
+    const maxX = Math.max(minX, vw - 128 - cardW);
+    const minY = 84;
+    const maxY = Math.max(minY, vh - 120 - cardH);
 
-    const anchorX = placeRight ? pos.x + pos.w / 2 + 8 : pos.x - pos.w / 2 - 8;
-    const anchorY = pos.y - 6;
+    // Collect all bounding rects (including hovered part itself) to avoid overlapping any box
+    const obstacles = [];
+    layoutMap.forEach((p) => {
+      obstacles.push({
+        l: p.x - p.w / 2 - pad,
+        r: p.x + p.w / 2 + pad,
+        t: p.y - p.h / 2 - pad,
+        b: p.y + p.h / 2 + pad,
+      });
+    });
 
-    const elbowX = placeRight ? anchorX + 26 : anchorX - 26;
-    const elbowY = placeBelow ? anchorY + 22 : anchorY - 22;
+    const overlapArea = (cx, cy) => {
+      let area = 0;
+      const r1 = { l: cx, r: cx + cardW, t: cy, b: cy + cardH };
+      for (const o of obstacles) {
+        const ox = Math.max(0, Math.min(r1.r, o.r) - Math.max(r1.l, o.l));
+        const oy = Math.max(0, Math.min(r1.b, o.b) - Math.max(r1.t, o.t));
+        area += ox * oy;
+      }
+      return area;
+    };
 
-    const rawCardX = placeRight ? elbowX + 12 : elbowX - 12 - cardW;
-    const cardX = Math.max(48, Math.min(vw - 128 - cardW, rawCardX));
-    const cardY = Math.max(92, Math.min(vh - 134 - cardH, elbowY - cardH * 0.42));
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const candidates = [
+      // Right
+      {
+        dir: 'right',
+        cardX: clamp(pos.x + pos.w / 2 + 36, minX, maxX),
+        cardY: clamp(pos.y - cardH / 2, minY, maxY),
+      },
+      // Left
+      {
+        dir: 'left',
+        cardX: clamp(pos.x - pos.w / 2 - 36 - cardW, minX, maxX),
+        cardY: clamp(pos.y - cardH / 2, minY, maxY),
+      },
+      // Above
+      {
+        dir: 'above',
+        cardX: clamp(pos.x - cardW / 2, minX, maxX),
+        cardY: clamp(pos.y - pos.h / 2 - 28 - cardH, minY, maxY),
+      },
+      // Below
+      {
+        dir: 'below',
+        cardX: clamp(pos.x - cardW / 2, minX, maxX),
+        cardY: clamp(pos.y + pos.h / 2 + 28, minY, maxY),
+      },
+    ];
 
-    const connectX = placeRight ? cardX : cardX + cardW;
-    const connectY = cardY + 24;
+    let best = candidates[0];
+    let bestScore = Infinity;
+    for (const c of candidates) {
+      const score = overlapArea(c.cardX, c.cardY);
+      if (score < bestScore) {
+        bestScore = score;
+        best = c;
+      }
+    }
+
+    const { cardX, cardY, dir } = best;
+    let anchorX, anchorY, elbowX, elbowY, connectX, connectY;
+    if (dir === 'right') {
+      anchorX = pos.x + pos.w / 2 + 6;
+      anchorY = pos.y;
+      connectX = cardX;
+      connectY = cardY + cardH / 2;
+      elbowX = (anchorX + connectX) / 2;
+      elbowY = connectY;
+    } else if (dir === 'left') {
+      anchorX = pos.x - pos.w / 2 - 6;
+      anchorY = pos.y;
+      connectX = cardX + cardW;
+      connectY = cardY + cardH / 2;
+      elbowX = (anchorX + connectX) / 2;
+      elbowY = connectY;
+    } else if (dir === 'above') {
+      anchorX = pos.x;
+      anchorY = pos.y - pos.h / 2 - 6;
+      connectX = cardX + cardW / 2;
+      connectY = cardY + cardH;
+      elbowX = connectX;
+      elbowY = (anchorY + connectY) / 2;
+    } else {
+      anchorX = pos.x;
+      anchorY = pos.y + pos.h / 2 + 6;
+      connectX = cardX + cardW / 2;
+      connectY = cardY;
+      elbowX = connectX;
+      elbowY = (anchorY + connectY) / 2;
+    }
 
     return {
       part,
@@ -142,18 +224,19 @@ export function ExplodeStageSvg({
   }, [hoveredPartId, visible, parts, layoutMap, vw, vh]);
 
   return (
-    <svg
-      ref={svgRef}
-      aria-hidden="true"
-      width={vw}
-      height={vh}
-      viewBox={`0 0 ${vw} ${vh}`}
-      className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
-      style={{
-        opacity: visible ? 1 : 0,
-        transition: 'opacity 260ms ease-out',
-      }}
-    >
+    <>
+      <svg
+        ref={svgRef}
+        aria-hidden="true"
+        width={vw}
+        height={vh}
+        viewBox={`0 0 ${vw} ${vh}`}
+        className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+        style={{
+          opacity: visible ? 1 : 0,
+          transition: 'opacity 260ms ease-out',
+        }}
+      >
       {/* Faint dashed tether lines back to bottom-center dock */}
       <g>
         {dockLines.map((line) => {
@@ -208,60 +291,70 @@ export function ExplodeStageSvg({
         })}
       </g>
 
-      {/* Hover leader line & floating mini readout card */}
-      {hoverCallout && (
-        <g data-testid="explode-hover-leader">
-          <circle
-            cx={hoverCallout.anchorX}
-            cy={hoverCallout.anchorY}
-            r="3.2"
-            fill={hoverCallout.accent}
-          />
-          <polyline
-            points={`${hoverCallout.anchorX},${hoverCallout.anchorY} ${hoverCallout.elbowX},${hoverCallout.elbowY} ${hoverCallout.connectX},${hoverCallout.connectY}`}
-            fill="none"
-            stroke={hoverCallout.accent}
-            strokeWidth="1.4"
-          />
-          <circle
-            cx={hoverCallout.connectX}
-            cy={hoverCallout.connectY}
-            r="2.4"
-            fill={hoverCallout.accent}
-          />
+      </svg>
 
-          <foreignObject
-            x={hoverCallout.cardX}
-            y={hoverCallout.cardY}
-            width={hoverCallout.cardW}
-            height={hoverCallout.cardH + 14}
-          >
-            <div
-              xmlns="http://www.w3.org/1999/xhtml"
-              className="explode-glass rounded-md px-3 py-2.5 border text-left"
-              style={{ borderColor: `${hoverCallout.accent}88` }}
+      {/* Top-layer hover leader line & opaque mini readout card (strictly above z-30 part cards) */}
+      {hoverCallout && (
+        <svg
+          aria-hidden="true"
+          width={vw}
+          height={vh}
+          viewBox={`0 0 ${vw} ${vh}`}
+          className="absolute inset-0 w-full h-full pointer-events-none overflow-visible z-40"
+        >
+          <g data-testid="explode-hover-leader">
+            <circle
+              cx={hoverCallout.anchorX}
+              cy={hoverCallout.anchorY}
+              r="3.2"
+              fill={hoverCallout.accent}
+            />
+            <polyline
+              points={`${hoverCallout.anchorX},${hoverCallout.anchorY} ${hoverCallout.elbowX},${hoverCallout.elbowY} ${hoverCallout.connectX},${hoverCallout.connectY}`}
+              fill="none"
+              stroke={hoverCallout.accent}
+              strokeWidth="1.4"
+            />
+            <circle
+              cx={hoverCallout.connectX}
+              cy={hoverCallout.connectY}
+              r="2.4"
+              fill={hoverCallout.accent}
+            />
+
+            <foreignObject
+              x={hoverCallout.cardX}
+              y={hoverCallout.cardY}
+              width={hoverCallout.cardW}
+              height={hoverCallout.cardH + 14}
             >
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <span className="font-mono-stitch text-[10px] tracking-wider text-on-surface uppercase truncate">
-                  {hoverCallout.part.kind === 'word'
-                    ? `“${hoverCallout.part.label}”`
-                    : hoverCallout.part.label}
-                </span>
-                <span
-                  className="font-mono-stitch text-[10px] tracking-wider shrink-0"
-                  style={{ color: hoverCallout.accent }}
-                >
-                  {hoverCallout.part.status} · {hoverCallout.part.category}
-                </span>
+              <div
+                xmlns="http://www.w3.org/1999/xhtml"
+                className="bg-[#121212]/95 backdrop-blur-md rounded-md px-3 py-2.5 border text-left shadow-[0_14px_36px_rgba(0,0,0,0.85)]"
+                style={{ borderColor: `${hoverCallout.accent}88` }}
+              >
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <span className="font-mono-stitch text-[10px] tracking-wider text-on-surface uppercase truncate">
+                    {hoverCallout.part.kind === 'word'
+                      ? `“${hoverCallout.part.label}”`
+                      : hoverCallout.part.label}
+                  </span>
+                  <span
+                    className="font-mono-stitch text-[10px] tracking-wider shrink-0"
+                    style={{ color: hoverCallout.accent }}
+                  >
+                    {hoverCallout.part.status} · {hoverCallout.part.category}
+                  </span>
+                </div>
+                <p className="text-[11px] leading-[15px] text-on-surface-variant line-clamp-2">
+                  {hoverCallout.part.reason}
+                </p>
               </div>
-              <p className="text-[11px] leading-[15px] text-on-surface-variant line-clamp-2">
-                {hoverCallout.part.reason}
-              </p>
-            </div>
-          </foreignObject>
-        </g>
+            </foreignObject>
+          </g>
+        </svg>
       )}
-    </svg>
+    </>
   );
 }
 
