@@ -1,0 +1,38 @@
+# ClearScope — Full Documentation for AI Agents
+
+> ClearScope turns vague client requests into clear decisions by tracing every requirement, assumption, and open question back to the exact words in the original client message.
+
+## Problem Solved
+
+Client requests often arrive as short, ambiguous messages like *"We need a modern website with a clean dashboard and Stripe checkout by Friday."* Teams either miss hidden ambiguities or invent assumptions that cause scope creep. ClearScope separates **what the client actually said** from **what is vague** and **what has not been mentioned yet**.
+
+## How the Pipeline Works
+
+1. **Input Sanitization:** Normalizes and validates raw client messages (up to 5,000 characters).
+2. **Extractor Failover Chain:** Attempts structured extraction via Groq, falls back to Gemini on failure/timeout, and falls back to a deterministic rule-based extractor when offline or unconfigured.
+3. **Verbatim Quote Verification:** Every extracted item must match a verbatim substring in `source` with exact character offsets (`source.slice(start, end) === quote`). Unverified claims are rejected rather than shown as client facts.
+4. **Baseline & Vague-Word Guards:** Evaluates 5 baseline dimensions (`scope`, `timeline`, `content`, `acceptance`, `budget`) and flags subjective/vague wording with a human-readable reason.
+5. **Question Ranking & Brief Generation:** Produces prioritized clarifying questions linked to each unclear item or missing baseline slot, plus an editable Markdown-ready project brief and deliverables checklist.
+
+## API Contract (`v1`)
+
+### `POST /api/analyze`
+- **Request:** `{ "text": "<client message>" }`
+- **Response:**
+  - `source`: Normalized source text (all offsets refer to this string).
+  - `items[]`: `{ id, label, category, baseline, status ("confirmed" | "unclear"), quote, start, end, reason, vague }`
+  - `baseline[]`: 5 baseline slots with `status ("covered" | "unclear" | "missing")` and linked `itemIds`.
+  - `questions[]`: Ranked clarifying questions (`priority: 1..N`) with `linkedTo`.
+  - `brief`: Structured sections (`scope`, `timeline`, `content`, `acceptance`, `budget`) + `otherConfirmed`.
+  - `checklist[]`: Actionable deliverables and open-resolution tasks.
+  - `rejected[]`: Model quotes that failed verbatim verification.
+  - `meta`: `{ mode, provider, model, ms, sourceChars }`.
+
+### `GET /api/health`
+- Returns `{ "ok": true, "drafts": <boolean> }`.
+
+## Tech Stack
+
+- **Frontend:** React 18, Vite, Tailwind CSS, GSAP, React Router.
+- **Backend:** Node.js, Express, Helmet, rate limiting, Groq/Gemini REST extractors, deterministic fallback, MongoDB (optional).
+- **Testing & Evaluation:** `node --test` + `vitest` unit/integration tests, plus a 20-message evaluation harness (`npm run eval`).
