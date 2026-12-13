@@ -859,6 +859,7 @@ export default function ExplodeLandingPage() {
 
         {phase === EXPLODE_STATES.IDLE && (
           <main className="relative z-10 my-auto py-4">
+            <h1 className="sr-only">ClearScope — Turn vague requests into clear decisions</h1>
             <article className="relative explode-glass border border-white/15 rounded-xl p-5 text-left">
               <header className="flex items-center justify-between mb-2.5">
                 <span className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-on-surface-variant">
@@ -1112,6 +1113,7 @@ export default function ExplodeLandingPage() {
          ===================================================================== */}
       {phase === EXPLODE_STATES.IDLE && (
         <main className="fixed inset-0 z-20 flex flex-col items-center justify-center px-8">
+          <h1 className="sr-only">ClearScope — Turn vague requests into clear decisions</h1>
           <div className="w-[740px] max-w-[84vw]">
             <article className="relative explode-glass border border-white/15 rounded-xl p-7 text-left">
               <header className="flex items-center justify-between mb-3">
