@@ -2,9 +2,13 @@
 
 Split-screen scoping workspace that turns a raw client message into **Confirmed**, **Unclear**, and **Missing** items, a draft brief, a deliverables checklist, and ranked client questions — without presenting an assumption as a client fact.
 
+**Live demo:** https://clearscope-eight.vercel.app
+
+**Stack:** React 18, Vite, Tailwind CSS, GSAP, Express, MongoDB (optional), Groq / Gemini (with rule-based fallback)
+
 ## Structure
 
-- `backend/` — Express API, verbatim quote verifier, deterministic baseline/vague-word guards, Groq → Gemini → rule-based extractor chain, optional MongoDB draft persistence, and evaluation harness (`API.md` documents the contract).
+- `backend/` — Express API, verbatim quote verifier, deterministic baseline/vague-word guards, Groq → Gemini → rule-based extractor chain, optional MongoDB draft persistence, and evaluation harness ([backend/API.md](backend/API.md) documents the contract).
 - `frontend/` — React 18 + Vite + Tailwind split-screen UI with inline quote highlighting, editable brief/checklist/questions, and one-click copy.
 
 ## Quick start
