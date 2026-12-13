@@ -25,7 +25,13 @@
       }
     },
     {
-      "source": "/auth/callback/?",
+      "source": "/auth/callback",
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
+      "source": "/auth/callback/",
       "destination": {
         "service": "backend"
       }
