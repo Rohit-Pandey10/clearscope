@@ -2,6 +2,8 @@
 
 **Turn vague client requests into clear decisions.**
 
+**Live demo:** https://clearscope-eight.vercel.app
+
 ![ClearScope — Turn vague requests into clear decisions](frontend/public/og-image.png)
 
 ClearScope analyses raw client messages (emails, Slack notes, WhatsApp briefs, or mixed-language requests) and separates **confirmed requirements**, **vague wording**, and **missing project details** — tracing every finding back to the exact verbatim words that started it, without presenting an assumption as a client fact.
