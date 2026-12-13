@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import gsap from 'gsap';
 import { useScope } from '../context/ScopeContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useHistoryStore } from '../context/HistoryContext.jsx';
 import { analyze as apiAnalyze, getCloudWorkspace, saveCloudWorkspace } from '../api.js';
 import { copyText } from '../lib/export.js';
 import {
@@ -64,6 +65,7 @@ function writeGuestExplodeState(payload) {
 export default function ExplodeLandingPage() {
   const { serverHealth } = useScope();
   const { authenticated, user, loading: authLoading } = useAuth();
+  const { ideas, recordIdeaFromExplode, recordExplodeAnswer } = useHistoryStore();
   const location = useLocation();
   const mobileAuthLabel = authenticated && user
     ? (user.name || user.email || 'ACCOUNT').split(' ')[0].toUpperCase()
@@ -122,6 +124,7 @@ export default function ExplodeLandingPage() {
   const saveTimerRef = useRef(null);
   const hydratedForRef = useRef(null);
   const hasEditedRef = useRef(false);
+  const activeHistoryIdRef = useRef(null);
   const phaseRef = useRef(phase);
   const hoveredIdRef = useRef(hoveredPartId);
 
@@ -249,6 +252,38 @@ export default function ExplodeLandingPage() {
     return () => clearTimeout(saveTimerRef.current);
   }, [authLoading, authenticated, user?.id, text, rawApiData, wordAnswers, baselineAnswers]);
 
+  // Handle opening a specific idea from /history ("Explode view") or starting a fresh idea ("NEW IDEA")
+  const handledNavKeyRef = useRef(null);
+  useEffect(() => {
+    const navKey = location.key || 'default';
+    const openIdeaId = location.state?.openIdeaId;
+    if (openIdeaId && handledNavKeyRef.current !== `${navKey}:${openIdeaId}`) {
+      const found = ideas.find((item) => item.id === openIdeaId);
+      if (found) {
+        handledNavKeyRef.current = `${navKey}:${openIdeaId}`;
+        activeHistoryIdRef.current = found.id;
+        setText(found.promptText);
+        setRawApiData(null);
+        setWordAnswers(found.wordAnswers || {});
+        setBaselineAnswers(found.baselineAnswers || {});
+        setFocusedPartId(null);
+        setHoveredPartId(null);
+        setDrawTrigger((n) => n + 1);
+        setPhase(EXPLODE_STATES.EXPLODED);
+      }
+      return;
+    }
+
+    if (location.state?.startFresh && handledNavKeyRef.current !== `${navKey}:fresh`) {
+      handledNavKeyRef.current = `${navKey}:fresh`;
+      activeHistoryIdRef.current = null;
+      setFocusedPartId(null);
+      setHoveredPartId(null);
+      setPhase(EXPLODE_STATES.IDLE);
+      setTimeout(() => promptInputRef.current?.focus(), 60);
+    }
+  }, [location.key, location.state, ideas]);
+
   // Resize listener (recomputes layout & keeps camera centered if focused)
   useEffect(() => {
     const onResize = () => {
@@ -356,6 +391,7 @@ export default function ExplodeLandingPage() {
 
   const handleChangeText = useCallback((val) => {
     hasEditedRef.current = true;
+    activeHistoryIdRef.current = null;
     setText(val);
     setRawApiData(null);
     setWordAnswers({});
@@ -364,6 +400,7 @@ export default function ExplodeLandingPage() {
 
   const handleSelectSample = useCallback((sample) => {
     hasEditedRef.current = true;
+    activeHistoryIdRef.current = null;
     setText(sample);
     setRawApiData(null);
     setWordAnswers({});
@@ -390,6 +427,15 @@ export default function ExplodeLandingPage() {
     if (isExplodeTransitioning(phaseRef.current)) return;
 
     runLiveBackendCheck(text);
+    recordIdeaFromExplode({
+      promptText: text,
+      rawApiData,
+      wordAnswers,
+      baselineAnswers,
+      existingId: activeHistoryIdRef.current,
+    }).then((saved) => {
+      if (saved?.id) activeHistoryIdRef.current = saved.id;
+    });
     setHoveredPartId(null);
     setFocusedPartId(null);
     audioRef.current?.playExplode();
@@ -463,7 +509,7 @@ export default function ExplodeLandingPage() {
         );
       });
     });
-  }, [text, runLiveBackendCheck, reducedMotion, layoutItems, viewport.w, viewport.h]);
+  }, [text, rawApiData, wordAnswers, baselineAnswers, recordIdeaFromExplode, runLiveBackendCheck, reducedMotion, layoutItems, viewport.w, viewport.h]);
 
   // Transition: EXPLODED -> REASSEMBLING -> IDLE (clicking bottom-center ORIGINAL MESSAGE dock)
   const handleReassemble = useCallback(() => {
@@ -677,29 +723,49 @@ export default function ExplodeLandingPage() {
     [model.parts, focusedPartId, focusPartCamera]
   );
 
-  // Save an answer for either a Word part or Baseline part (updates V score, gauge & counters live)
-  const handleSaveAnswer = useCallback((part, answerValue) => {
-    hasEditedRef.current = true;
-    const clean = (answerValue || '').trim();
-    if (part.kind === 'word') {
-      setWordAnswers((prev) => {
-        const next = { ...prev };
-        if (clean) next[part.answerKey] = clean;
-        else delete next[part.answerKey];
-        return next;
-      });
-    } else {
-      setBaselineAnswers((prev) => {
-        const next = { ...prev };
-        if (clean) next[part.answerKey] = clean;
-        else delete next[part.answerKey];
-        return next;
-      });
-    }
-    if (clean) {
-      audioRef.current?.playConfirm();
-    }
-  }, []);
+  // Save an answer for either a Word part or Baseline part (updates V score, gauge, counters & History chat live)
+  const handleSaveAnswer = useCallback(
+    (part, answerValue) => {
+      hasEditedRef.current = true;
+      const clean = (answerValue || '').trim();
+      const nextWordAnswers =
+        part.kind === 'word'
+          ? (() => {
+              const next = { ...wordAnswers };
+              if (clean) next[part.answerKey] = clean;
+              else delete next[part.answerKey];
+              return next;
+            })()
+          : wordAnswers;
+      const nextBaselineAnswers =
+        part.kind === 'word'
+          ? baselineAnswers
+          : (() => {
+              const next = { ...baselineAnswers };
+              if (clean) next[part.answerKey] = clean;
+              else delete next[part.answerKey];
+              return next;
+            })();
+
+      setWordAnswers(nextWordAnswers);
+      setBaselineAnswers(nextBaselineAnswers);
+
+      if (activeHistoryIdRef.current) {
+        recordExplodeAnswer({
+          ideaId: activeHistoryIdRef.current,
+          part,
+          answerText: clean,
+          wordAnswers: nextWordAnswers,
+          baselineAnswers: nextBaselineAnswers,
+          rawApiData,
+        });
+      }
+      if (clean) {
+        audioRef.current?.playConfirm();
+      }
+    },
+    [wordAnswers, baselineAnswers, rawApiData, recordExplodeAnswer]
+  );
 
   // Transition: EXPLODED -> COLLAPSING -> BRIEF
   const handleGenerateBrief = useCallback(() => {
@@ -802,6 +868,15 @@ export default function ExplodeLandingPage() {
     const clean = text.trim();
     if (!clean) return;
     runLiveBackendCheck(clean);
+    recordIdeaFromExplode({
+      promptText: clean,
+      rawApiData,
+      wordAnswers,
+      baselineAnswers,
+      existingId: activeHistoryIdRef.current,
+    }).then((saved) => {
+      if (saved?.id) activeHistoryIdRef.current = saved.id;
+    });
     setHoveredPartId(null);
     setFocusedPartId(null);
     setPhase(EXPLODE_STATES.EXPLODED);
@@ -848,13 +923,22 @@ export default function ExplodeLandingPage() {
             </span>
           </button>
 
-          <Link
-            to="/auth"
-            data-testid="home-auth-btn"
-            className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors shrink-0"
-          >
-            {mobileAuthLabel}
-          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/history"
+              data-testid="home-history-btn"
+              className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors shrink-0"
+            >
+              HISTORY
+            </Link>
+            <Link
+              to="/auth"
+              data-testid="home-auth-btn"
+              className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors shrink-0"
+            >
+              {mobileAuthLabel}
+            </Link>
+          </div>
         </header>
 
         {phase === EXPLODE_STATES.IDLE && (
@@ -883,12 +967,12 @@ export default function ExplodeLandingPage() {
                   }
                 }}
                 placeholder="Paste any client message to analyse it..."
-                className="w-full resize-none bg-transparent border-0 p-0 mb-4 font-quote italic text-[20px] leading-[28px] text-on-surface focus:ring-0 focus:outline-none placeholder:text-on-surface-variant/55"
+                className="w-full resize-none bg-transparent border-0 p-0 mb-4 text-[19px] font-medium leading-[28px] tracking-[-0.015em] text-on-surface focus:ring-0 focus:outline-none placeholder:text-on-surface-variant/55"
               />
 
               <div className="space-y-3 pt-3 border-t border-white/10">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono-stitch text-[10px] text-on-surface-variant mr-1">
+                  <span className="text-[12px] text-on-surface-variant mr-1">
                     Samples:
                   </span>
                   {EXPLODE_SAMPLES.map((s) => (
@@ -896,7 +980,7 @@ export default function ExplodeLandingPage() {
                       key={s.label}
                       type="button"
                       onClick={() => handleSelectSample(s.sample)}
-                      className="px-2.5 py-1 rounded border border-white/12 bg-white/[0.03] font-mono-stitch text-[11px] text-on-surface-variant hover:border-primary/70 hover:text-on-surface transition-colors"
+                      className="px-2.5 py-1 rounded border border-white/15 bg-white/[0.03] text-[12px] font-medium text-on-surface-variant hover:border-primary/70 hover:text-on-surface transition-colors"
                     >
                       {s.label}
                     </button>
@@ -992,8 +1076,8 @@ export default function ExplodeLandingPage() {
                     <div
                       className={
                         part.kind === 'word'
-                          ? 'font-quote italic text-[19px] leading-[24px] text-on-surface'
-                          : 'font-headline text-[15px] font-semibold text-on-surface'
+                          ? 'text-[17px] font-semibold leading-[24px] tracking-[-0.01em] text-on-surface'
+                          : 'text-[15px] font-semibold text-on-surface'
                       }
                     >
                       {part.kind === 'word' ? `“${part.label}”` : part.label}
@@ -1138,12 +1222,12 @@ export default function ExplodeLandingPage() {
                   }
                 }}
                 placeholder="Paste any client message to explode it into parts..."
-                className="w-full resize-none bg-transparent border-0 p-0 mb-5 font-quote italic text-[28px] leading-[36px] tracking-[-0.2px] text-on-surface focus:ring-0 focus:outline-none placeholder:text-on-surface-variant/55"
+                className="w-full resize-none bg-transparent border-0 p-0 mb-5 text-[24px] font-medium leading-[34px] tracking-[-0.02em] text-on-surface focus:ring-0 focus:outline-none placeholder:text-on-surface-variant/55"
               />
 
               <div className="flex items-center justify-between gap-4 pt-3 border-t border-white/10">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono-stitch text-[11px] text-on-surface-variant mr-1">
+                  <span className="text-[12px] text-on-surface-variant mr-1">
                     Samples:
                   </span>
                   {EXPLODE_SAMPLES.map((s) => (
@@ -1151,7 +1235,7 @@ export default function ExplodeLandingPage() {
                       key={s.label}
                       type="button"
                       onClick={() => handleSelectSample(s.sample)}
-                      className="px-2.5 py-1 rounded border border-white/12 bg-white/[0.03] font-mono-stitch text-[11px] text-on-surface-variant hover:border-primary/70 hover:text-on-surface transition-colors"
+                      className="px-2.5 py-1 rounded border border-white/15 bg-white/[0.03] text-[12px] font-medium text-on-surface-variant hover:border-primary/70 hover:text-on-surface transition-colors"
                     >
                       {s.label}
                     </button>
@@ -1373,8 +1457,8 @@ export default function ExplodeLandingPage() {
                       <div
                         className={`truncate ${
                           part.kind === 'word'
-                            ? 'font-quote italic text-[20px] leading-[24px] text-on-surface'
-                            : 'font-headline text-[14px] leading-[18px] font-semibold text-on-surface'
+                            ? 'text-[17px] font-semibold leading-[22px] tracking-[-0.015em] text-on-surface'
+                            : 'text-[14px] leading-[18px] font-semibold text-on-surface'
                         }`}
                       >
                         {part.kind === 'word' ? `“${part.label}”` : part.label}

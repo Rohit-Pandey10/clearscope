@@ -91,9 +91,16 @@ export function ExplodeHudOverlay({
         )}
       </div>
 
-      {/* Top-Right: Sign-In chip in IDLE state */}
+      {/* Top-Right: History + Sign-In chips in IDLE state */}
       {phase === EXPLODE_STATES.IDLE && (
         <div className="fixed top-7 right-8 z-30 flex items-center gap-2">
+          <Link
+            to="/history"
+            data-testid="home-history-btn"
+            className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+          >
+            HISTORY
+          </Link>
           <Link
             to="/auth"
             data-testid="home-auth-btn"
@@ -142,6 +149,14 @@ export function ExplodeHudOverlay({
           >
             {soundOn ? 'SFX ON' : 'SFX OFF'}
           </button>
+
+          <Link
+            to="/history"
+            data-testid="home-history-btn"
+            className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+          >
+            HISTORY
+          </Link>
 
           <Link
             to="/auth"
@@ -247,7 +262,7 @@ export function ExplodeHudOverlay({
                   ORIGINAL MESSAGE
                 </span>
                 <span className="w-px h-3.5 bg-white/15 shrink-0" aria-hidden="true" />
-                <span className="font-quote italic text-[14px] text-on-surface/90 truncate min-w-0">
+                <span className="text-[13px] font-medium text-on-surface/90 truncate min-w-0">
                   “{model.text}”
                 </span>
                 <span className="font-mono-stitch text-[10px] text-on-surface-variant group-hover:text-primary shrink-0">

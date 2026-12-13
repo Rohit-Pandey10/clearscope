@@ -52,7 +52,7 @@ export function ExplodeBriefCard({
               <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-primary block mb-1">
                 1. ORIGINAL REQUEST
               </span>
-              <p className="font-quote italic text-[20px] leading-[27px] text-on-surface">
+              <p className="text-[17px] font-medium leading-[25px] tracking-[-0.01em] text-on-surface">
                 “{brief.originalRequest}”
               </p>
             </section>

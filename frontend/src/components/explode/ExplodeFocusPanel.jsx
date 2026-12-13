@@ -144,13 +144,7 @@ export function ExplodeFocusPanel({
             <span className="font-mono-stitch text-[10px] uppercase tracking-widest text-on-surface-variant block mb-1">
               {part.kind === 'word' ? 'EXTRACTED PROMPT PART' : 'BASELINE COVERAGE AREA'}
             </span>
-            <h2
-              className={
-                part.kind === 'word'
-                  ? 'font-quote italic text-[32px] leading-[38px] text-on-surface'
-                  : 'font-headline text-[28px] leading-[34px] font-semibold text-on-surface'
-              }
-            >
+            <h2 className="text-[26px] sm:text-[28px] leading-[34px] font-semibold tracking-[-0.02em] text-on-surface">
               {part.kind === 'word' ? `“${part.label}”` : part.label}
             </h2>
           </div>

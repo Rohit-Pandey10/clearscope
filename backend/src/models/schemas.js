@@ -98,11 +98,31 @@ export const DRAFT_JSON_SCHEMA = {
   },
 };
 
+export const IDEA_HISTORY_JSON_SCHEMA = {
+  bsonType: 'object',
+  required: ['_id', 'userId', 'title', 'promptText', 'messages', 'createdAt', 'updatedAt'],
+  additionalProperties: false,
+  properties: {
+    _id: { bsonType: 'string', minLength: 1, maxLength: 128 },
+    userId: { bsonType: 'string', minLength: 1, maxLength: 128 },
+    title: { bsonType: 'string', minLength: 1, maxLength: 160 },
+    promptText: { bsonType: 'string', minLength: 1, maxLength: 10000 },
+    wordAnswers: { bsonType: 'object' },
+    baselineAnswers: { bsonType: 'object' },
+    clarityScore: { bsonType: ['int', 'double', 'long'] },
+    counts: { bsonType: 'object' },
+    messages: { bsonType: 'array', maxItems: 120 },
+    createdAt: { bsonType: 'date' },
+    updatedAt: { bsonType: 'date' },
+  },
+};
+
 export const COLLECTION_SCHEMAS = Object.freeze({
   users: USER_JSON_SCHEMA,
   sessions: SESSION_JSON_SCHEMA,
   workspaces: WORKSPACE_JSON_SCHEMA,
   drafts: DRAFT_JSON_SCHEMA,
+  idea_history: IDEA_HISTORY_JSON_SCHEMA,
 });
 
 async function ensureCollectionValidator(db, name, schema) {
@@ -144,4 +164,6 @@ export async function ensureSchemasAndIndexes(db) {
   await db.collection('workspaces').createIndex({ updatedAt: -1 });
 
   await db.collection('drafts').createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 });
+
+  await db.collection('idea_history').createIndex({ userId: 1, updatedAt: -1 });
 }

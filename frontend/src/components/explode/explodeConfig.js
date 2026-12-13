@@ -54,10 +54,6 @@ export const EXPLODE_SAMPLES = [
       'Bhai mujhe ek simple sa website chahiye cafe ke liye, menu aur contact form ke saath. Budget Rs 15000 hai, jaldi chahiye.',
   },
   {
-    label: 'One word',
-    sample: 'website',
-  },
-  {
     label: 'Online store',
     sample: 'Need an online store that converts fast.',
   },

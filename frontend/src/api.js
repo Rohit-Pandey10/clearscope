@@ -73,6 +73,19 @@ export const saveCloudWorkspace = (workspace) =>
   request('/api/workspace', { method: 'PUT', body: JSON.stringify({ workspace }) });
 export const deleteCloudWorkspace = () => request('/api/workspace', { method: 'DELETE' });
 
+// Authenticated User Idea History (MongoDB)
+export const getIdeaHistory = () => request('/api/history');
+export const getIdeaById = (id) => request(`/api/history/${encodeURIComponent(id)}`);
+export const createIdeaHistory = (idea) =>
+  request('/api/history', { method: 'POST', body: JSON.stringify({ idea }) });
+export const updateIdeaHistory = (id, idea) =>
+  request(`/api/history/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ idea }),
+  });
+export const deleteIdeaHistory = (id) =>
+  request(`/api/history/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
 // Admin RBAC Management
 export const getAdminUsers = () => request('/api/admin/users');
 export const updateAdminUserRole = (userId, role) =>

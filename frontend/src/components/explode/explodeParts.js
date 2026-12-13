@@ -182,15 +182,17 @@ export function buildExplodedModel({
     const effectiveBaselineKey =
       linkedQ?.baseline && linkedQ.baseline !== 'none'
         ? linkedQ.baseline
-        : category === 'TIMELINE'
-          ? 'timeline'
-          : category === 'BUDGET'
-            ? 'budget'
-            : category === 'CONTENT'
-              ? 'content'
-              : category === 'SCOPE'
-                ? 'scope'
-                : null;
+        : item.baseline && item.baseline !== 'none'
+          ? item.baseline
+          : category === 'TIMELINE'
+            ? 'timeline'
+            : category === 'BUDGET'
+              ? 'budget'
+              : category === 'CONTENT'
+                ? 'content'
+                : category === 'SCOPE' || category === 'DELIVERABLE'
+                  ? 'scope'
+                  : null;
     const verification = answerText
       ? verifyAnswer({ answerText, baselineKey: effectiveBaselineKey })
       : null;
@@ -218,7 +220,7 @@ export function buildExplodedModel({
       answer: answerText,
       verification,
       vagueness,
-      baselineKey: linkedQ?.baseline || null,
+      baselineKey: effectiveBaselineKey,
       reason: isAnswered
         ? `clarified: ${answerText}`
         : originallyVague
@@ -288,14 +290,25 @@ export function buildExplodedModel({
     };
   });
 
-  const parts = [...wordParts, ...baselineParts];
+  // Never repeat a baseline card when an extracted word card already represents that exact baseline area
+  // (e.g., "quickly" already covers Timeline; "website" already covers Scope; "Rs 15000" already covers Budget).
+  const coveredBaselineKeys = new Set(
+    wordParts
+      .map((w) => w.baselineKey)
+      .filter((key) => Boolean(key) && key !== 'none')
+  );
+  const visibleBaselineParts = baselineParts.filter(
+    (b) => !coveredBaselineKeys.has(b.baselineKey)
+  );
+
+  const parts = [...wordParts, ...visibleBaselineParts];
 
   // Live HUD counters
   const tokenCount = analysis.tokens.filter((t) => t.isWord).length;
   const wordVagueCount = wordParts.filter((p) => p.status === 'VAGUE').length;
   const wordClearCount = wordParts.filter((p) => p.status === 'CLEAR').length;
   const baseClearCount = baselineParts.filter((p) => p.status === 'CLEAR').length;
-  const baseMissingCount = baselineParts.filter((p) => p.status === 'MISSING').length;
+  const baseMissingCount = visibleBaselineParts.filter((p) => p.status === 'MISSING').length;
   const totalVagueCount = parts.filter((p) => p.status === 'VAGUE').length;
   const totalClearCount = parts.filter((p) => p.status === 'CLEAR').length;
 

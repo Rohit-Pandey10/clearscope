@@ -280,4 +280,143 @@ describe('ClearScope Unified Main View & Auth', () => {
       Object.defineProperty(window, 'innerWidth', { value: originalWidth, writable: true, configurable: true });
     }
   });
+
+  it('saves analysed ideas into /history and opens the full interactive chat UI on click', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    // Analyse an idea from Home
+    await user.click(screen.getByRole('button', { name: /online store/i }));
+    await user.click(screen.getByRole('button', { name: /analyse/i }));
+    expect(await screen.findByTestId('explode-counters')).toBeTruthy();
+
+    // Navigate to /history via HUD button
+    await user.click(screen.getByTestId('home-history-btn'));
+    expect(await screen.findByRole('heading', { name: /previous ideas/i })).toBeTruthy();
+    expect(document.title).toBe('History — ClearScope');
+    expect(screen.getByTestId('particle-wave-background')).toBeTruthy();
+
+    // The analysed idea is listed and opens the chat UI
+    const ideaList = screen.getByTestId('history-idea-list');
+    expect(ideaList.textContent).toContain('Need an online store that converts fast');
+    const chatPanel = await screen.findByTestId('history-chat-panel');
+    expect(chatPanel.textContent).toContain('Need an online store that converts fast.');
+
+    // Reply inside the normal chat UI
+    const chatInput = screen.getByLabelText(/message clearscope about this idea/i);
+    await user.type(chatInput, 'Within 2 weeks');
+    await user.click(screen.getByRole('button', { name: /send message/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chat-message-list').textContent).toContain('Within 2 weeks');
+    });
+  });
+
+  it('loads authenticated user idea history from /api/history and opens a clicked thread', async () => {
+    const serverIdeas = [
+      {
+        id: 'idea-cloud-1',
+        title: 'Cafe website in Hinglish',
+        promptText: 'Bhai mujhe ek simple sa website chahiye cafe ke liye.',
+        wordAnswers: {},
+        baselineAnswers: {},
+        clarityScore: 34,
+        counts: { objects: 7, vague: 2, clear: 2, missing: 3 },
+        messages: [
+          {
+            id: 'msg-1',
+            role: 'user',
+            kind: 'idea',
+            text: 'Bhai mujhe ek simple sa website chahiye cafe ke liye.',
+            createdAt: '2026-12-13T10:00:00.000Z',
+          },
+          {
+            id: 'msg-2',
+            role: 'assistant',
+            kind: 'analysis',
+            text: 'I broke down your idea: 2 details are clear, 2 phrases are vague and 3 baseline areas are missing (34% clarity).',
+            createdAt: '2026-12-13T10:00:01.000Z',
+          },
+        ],
+        createdAt: '2026-12-13T10:00:00.000Z',
+        updatedAt: '2026-12-13T10:00:01.000Z',
+      },
+      {
+        id: 'idea-cloud-2',
+        title: 'SaaS analytics portal',
+        promptText: 'Build a modern SaaS analytics dashboard for 500 users.',
+        wordAnswers: {},
+        baselineAnswers: {},
+        clarityScore: 52,
+        counts: { objects: 6, vague: 1, clear: 3, missing: 2 },
+        messages: [
+          {
+            id: 'msg-3',
+            role: 'user',
+            kind: 'idea',
+            text: 'Build a modern SaaS analytics dashboard for 500 users.',
+            createdAt: '2026-12-12T09:00:00.000Z',
+          },
+        ],
+        createdAt: '2026-12-12T09:00:00.000Z',
+        updatedAt: '2026-12-12T09:00:00.000Z',
+      },
+    ];
+
+    globalThis.fetch = vi.fn(async (url) => {
+      const s = String(url);
+      if (s.endsWith('/api/health')) {
+        return { ok: true, json: async () => ({ ok: true, drafts: true, mongodb: true, googleAuth: true }) };
+      }
+      if (s.endsWith('/api/auth/me')) {
+        return {
+          ok: true,
+          json: async () => ({
+            authenticated: true,
+            connected: true,
+            user: {
+              id: 'u-1',
+              email: 'maya@example.com',
+              name: 'Maya Patel',
+              picture: null,
+              role: 'member',
+              permissions: ['workspace:read', 'workspace:write'],
+            },
+            storageMode: 'mongodb',
+            mongodbConnected: true,
+            googleConfigured: true,
+          }),
+        };
+      }
+      if (s.endsWith('/api/workspace')) {
+        return { ok: true, json: async () => ({ workspace: null }) };
+      }
+      if (s.endsWith('/api/history')) {
+        return { ok: true, json: async () => ({ items: serverIdeas }) };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/history']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText('Cafe website in Hinglish')).toBeTruthy();
+    expect(screen.getByText('SaaS analytics portal')).toBeTruthy();
+
+    // Click the second idea to open its full chat
+    await user.click(screen.getByRole('button', { name: /^saas analytics portal/i }));
+    expect(await screen.findByTestId('chat-idea-title')).toBeTruthy();
+    expect(screen.getByTestId('chat-idea-title').textContent).toBe('SaaS analytics portal');
+    expect(screen.getByTestId('chat-message-list').textContent).toContain(
+      'Build a modern SaaS analytics dashboard for 500 users.'
+    );
+  });
 });

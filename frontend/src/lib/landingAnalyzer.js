@@ -576,6 +576,7 @@ function assembleLandingResult({ text, tokens, kept, questions, selectedAnswers,
     vagueId: item.vagueId || null,
     word: item.quote,
     kind: item.kind,
+    baseline: item.baseline || null,
     badge: `${item.kind === 'vague' ? 'VAGUE' : 'CLEAR'} · ${item.category}`,
   }));
 

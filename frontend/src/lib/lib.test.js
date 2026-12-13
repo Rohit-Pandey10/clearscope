@@ -107,6 +107,35 @@ test('idk-style answers do not count as answered in answerCheck, landingAnalyzer
   assert.equal(explodedValid.baselineParts.find((b) => b.answerKey === 'budget').status, 'CLEAR');
 });
 
+test('explodeParts does not repeat baseline cards already covered by extracted words (e.g. quickly vs Timeline)', () => {
+  const model = buildExplodedModel({
+    rawText: 'Build a modern trading website quickly.',
+  });
+
+  // "quickly" already represents Timeline and "website" already represents Scope
+  assert.ok(model.parts.some((p) => p.kind === 'word' && p.label.toLowerCase() === 'quickly'));
+  assert.ok(!model.parts.some((p) => p.kind === 'baseline' && p.baselineKey === 'timeline'));
+  assert.ok(!model.parts.some((p) => p.kind === 'baseline' && p.baselineKey === 'scope'));
+
+  // Uncovered missing baselines still appear once
+  assert.ok(model.parts.some((p) => p.kind === 'baseline' && p.baselineKey === 'content'));
+  assert.ok(model.parts.some((p) => p.kind === 'baseline' && p.baselineKey === 'acceptance'));
+  assert.ok(model.parts.some((p) => p.kind === 'baseline' && p.baselineKey === 'budget'));
+
+  // All 5 baselines remain tracked in baselineParts & brief, and answering "quickly" clears Timeline baseline
+  assert.equal(model.baselineParts.length, 5);
+  const quicklyPart = model.wordParts.find((w) => w.label.toLowerCase() === 'quickly');
+  const answeredModel = buildExplodedModel({
+    rawText: 'Build a modern trading website quickly.',
+    wordAnswers: { [quicklyPart.answerKey]: 'Oct 15, 2026' },
+  });
+  assert.equal(
+    answeredModel.baselineParts.find((b) => b.answerKey === 'timeline').status,
+    'CLEAR'
+  );
+  assert.ok(answeredModel.clarityScore > model.clarityScore);
+});
+
 test('buildMarkdownSpec returns empty without analysisResult, puts original request at top, and uses checklist text field', () => {
   assert.equal(buildMarkdownSpec({ analysisResult: null, sourceText: 'stale', gaps: [], questions: [], checklist: [] }), '');
   assert.equal(computeReadiness([]), null);

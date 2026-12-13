@@ -89,13 +89,21 @@ export default function AuthPage() {
           </span>
         </Link>
 
-        <Link
-          to="/"
-          className="explode-hud-chip inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
-        >
-          <ArrowLeft className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span>HOME</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/history"
+            className="explode-hud-chip inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+          >
+            <span>HISTORY</span>
+          </Link>
+          <Link
+            to="/"
+            className="explode-hud-chip inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>HOME</span>
+          </Link>
+        </div>
       </header>
 
       {/* Centered Card Matching Site Standard (liquid glass + orange viewfinder corner brackets) */}
@@ -136,11 +144,19 @@ export default function AuthPage() {
 
               <div className="mt-7 flex w-full flex-col gap-3">
                 <Link
-                  to="/"
+                  to="/history"
                   className="liquid-glass-accent inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold whitespace-nowrap"
                 >
-                  <span>Back to Home</span>
+                  <span>Idea History</span>
                   <ArrowRight className="h-4 w-4 shrink-0" />
+                </Link>
+
+                <Link
+                  to="/"
+                  className="liquid-glass-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg px-5 text-sm font-medium text-on-surface whitespace-nowrap"
+                >
+                  <span>Back to Home</span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-primary" />
                 </Link>
 
                 <button

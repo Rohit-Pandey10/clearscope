@@ -241,6 +241,87 @@ export function createApp({
     }
   );
 
+  // --- Authenticated User Idea History & Chat Threads (MongoDB) ---
+  app.get('/api/history', requirePermission('workspace:read'), async (req, res, next) => {
+    try {
+      const items = await activeModels.history.listByUser(req.user.id, { limit: 100 });
+      return res.json({ items });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  app.get('/api/history/:id', requirePermission('workspace:read'), async (req, res, next) => {
+    try {
+      const ideaId = typeof req.params?.id === 'string' ? req.params.id.trim() : '';
+      if (!ideaId) throw new ApiError(400, 'invalid_id', 'Invalid idea id.');
+      const item = await activeModels.history.getForUser(req.user.id, ideaId);
+      if (!item) throw new ApiError(404, 'not_found', 'Idea not found.');
+      return res.json({ item });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  app.post(
+    '/api/history',
+    trustedOriginGuard,
+    requirePermission('workspace:write'),
+    async (req, res, next) => {
+      try {
+        const body = req.body?.idea ?? req.body;
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          throw new ApiError(422, 'invalid_input', 'Send a valid idea JSON object.');
+        }
+        const created = await activeModels.history.createForUser(req.user.id, body);
+        if (!created) {
+          throw new ApiError(422, 'invalid_input', 'Provide a non-empty promptText to save an idea.');
+        }
+        return res.status(201).json({ item: created });
+      } catch (e) {
+        return next(e);
+      }
+    }
+  );
+
+  app.patch(
+    '/api/history/:id',
+    trustedOriginGuard,
+    requirePermission('workspace:write'),
+    async (req, res, next) => {
+      try {
+        const ideaId = typeof req.params?.id === 'string' ? req.params.id.trim() : '';
+        if (!ideaId) throw new ApiError(400, 'invalid_id', 'Invalid idea id.');
+        const body = req.body?.idea ?? req.body;
+        if (!body || typeof body !== 'object' || Array.isArray(body)) {
+          throw new ApiError(422, 'invalid_input', 'Send a valid idea update object.');
+        }
+        const updated = await activeModels.history.updateForUser(req.user.id, ideaId, body);
+        if (!updated) throw new ApiError(404, 'not_found', 'Idea not found or update invalid.');
+        return res.json({ item: updated });
+      } catch (e) {
+        return next(e);
+      }
+    }
+  );
+
+  app.delete(
+    '/api/history/:id',
+    trustedOriginGuard,
+    requirePermission('workspace:write'),
+    async (req, res, next) => {
+      try {
+        const ideaId = typeof req.params?.id === 'string' ? req.params.id.trim() : '';
+        if (!ideaId) throw new ApiError(400, 'invalid_id', 'Invalid idea id.');
+        const deleted = await activeModels.history.deleteForUser(req.user.id, ideaId);
+        if (!deleted) throw new ApiError(404, 'not_found', 'Idea not found.');
+        return res.json({ ok: true });
+      } catch (e) {
+        return next(e);
+      }
+    }
+  );
+
   // --- Authorization (RBAC) Admin Routes ---
   app.get('/api/admin/users', requireAuth, requireRole(ROLES.ADMIN), async (_req, res, next) => {
     try {
