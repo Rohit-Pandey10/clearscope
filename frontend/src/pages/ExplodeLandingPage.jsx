@@ -1067,10 +1067,10 @@ export default function ExplodeLandingPage() {
                               : 'text-on-surface-variant'
                         }`}
                       >
-                        {part.tag} · {part.category}
+                        {part.category}
                       </span>
                       <span className="font-mono-stitch text-[10px] uppercase text-on-surface-variant">
-                        {part.answered ? 'LOCKED' : part.status}
+                        {part.answered ? 'RESOLVED' : part.status}
                       </span>
                     </div>
                     <div
@@ -1360,7 +1360,7 @@ export default function ExplodeLandingPage() {
                     data-part-status={part.status}
                     tabIndex={phase === EXPLODE_STATES.EXPLODED ? 0 : -1}
                     disabled={phase !== EXPLODE_STATES.EXPLODED}
-                    aria-label={`${part.tag}, ${part.label}, ${part.status}, ${part.category}. ${part.reason}. Press Enter to inspect.`}
+                    aria-label={`${part.category}, ${part.label}, ${part.status}. ${part.reason}. Press Enter to inspect.`}
                     onMouseEnter={() => {
                       if (phase === EXPLODE_STATES.EXPLODED) setHoveredPartId(part.id);
                     }}
@@ -1466,9 +1466,11 @@ export default function ExplodeLandingPage() {
 
                       {/* Category / Status Footer */}
                       <div className="flex items-center justify-between gap-1 font-mono-stitch text-[9px] tracking-[0.12em] uppercase text-on-surface-variant">
-                        <span className="truncate">{part.category}</span>
+                        <span className="truncate">
+                          {part.kind === 'word' ? 'From brief' : 'Requirement'}
+                        </span>
                         <span className={isMissing ? 'text-white/45' : ''}>
-                          {part.answered ? 'LOCKED' : part.status}
+                          {part.answered ? 'RESOLVED' : part.status}
                         </span>
                       </div>
                     </div>

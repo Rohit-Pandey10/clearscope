@@ -84,7 +84,7 @@ export function ExplodeBriefCard({
               {/* 3. Baseline Statuses */}
               <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
                 <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-surface-variant block mb-2">
-                  3. BASELINE STATUSES
+                  3. PROJECT REQUIREMENTS
                 </span>
                 <ul className="space-y-1.5">
                   {brief.baselineStatuses.map((b) => (

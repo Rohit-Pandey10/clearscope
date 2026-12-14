@@ -121,28 +121,25 @@ export function ExplodeFocusPanel({
           data-testid="explode-focus-panel"
           className="pointer-events-auto relative w-[560px] max-w-[94vw] max-h-[84dvh] overflow-y-auto explode-glass border border-white/15 rounded-xl p-5 sm:p-7 text-left"
         >
-          {/* Header row: ID tag + Status + Category */}
+          {/* Header row: Category + Status */}
           <header className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-white/10">
             <div className="flex items-center gap-2.5">
               <span className="font-mono-stitch text-[11px] tracking-widest text-primary">
-                {part.tag}
-              </span>
-              <span className="font-mono-stitch text-[11px] text-on-surface-variant">
-                · {part.category}
+                {part.category}
               </span>
             </div>
             <span
               data-testid="explode-focus-status"
               className={`font-mono-stitch text-[11px] px-2.5 py-0.5 rounded border ${statusBadgeClass}`}
             >
-              {part.status}
+              {part.answered ? 'RESOLVED' : part.status}
             </span>
           </header>
 
           {/* Word or Baseline Area Heading */}
           <div className="mb-4">
             <span className="font-mono-stitch text-[10px] uppercase tracking-widest text-on-surface-variant block mb-1">
-              {part.kind === 'word' ? 'EXTRACTED PROMPT PART' : 'BASELINE COVERAGE AREA'}
+              {part.kind === 'word' ? 'CLIENT PHRASE' : 'PROJECT REQUIREMENT'}
             </span>
             <h2 className="text-[26px] sm:text-[28px] leading-[34px] font-semibold tracking-[-0.02em] text-on-surface">
               {part.kind === 'word' ? `“${part.label}”` : part.label}
@@ -152,7 +149,7 @@ export function ExplodeFocusPanel({
           {/* Diagnostic Reason */}
           <div className="rounded-md bg-white/[0.04] border border-white/10 px-4 py-3 mb-5">
             <span className="font-mono-stitch text-[10px] uppercase tracking-widest text-on-surface-variant block mb-1">
-              {isClear ? 'STATUS NOTE' : part.kind === 'word' ? 'WHY THIS IS VAGUE' : 'WHAT IS MISSING'}
+              {isClear ? 'DETAILS' : part.kind === 'word' ? 'NEEDS CLARIFICATION' : 'MISSING DETAIL'}
             </span>
             <p className="text-[14px] leading-[21px] text-on-surface">
               {part.reason}

@@ -4,42 +4,42 @@ import { MAX_TOTAL_PARTS } from './explodeConfig.js';
 
 const BASELINE_META = {
   scope: {
-    code: 'BASE 01',
-    missingReason: 'no concrete deliverable or feature list stated',
-    vagueReason: 'deliverable mentioned with ambiguous feature boundaries',
-    clearReason: 'deliverables or core features explicitly stated',
+    code: '01',
+    missingReason: 'No deliverables or feature list specified',
+    vagueReason: 'Deliverables mentioned without clear feature boundaries',
+    clearReason: 'Core deliverables and features specified',
     question: 'Which exact pages, screens, or core features must be included in v1?',
     chips: ['Landing + contact form', 'Multi-page + CMS', 'Web app + user login'],
   },
   timeline: {
-    code: 'BASE 02',
-    missingReason: 'no target launch date or deadline given',
-    vagueReason: 'urgency hinted without a calendar date',
-    clearReason: 'concrete launch date or timeframe confirmed',
+    code: '02',
+    missingReason: 'No target launch date or deadline specified',
+    vagueReason: 'Urgency mentioned without a specific date',
+    clearReason: 'Target launch date or timeframe confirmed',
     question: 'What exact target date does this need to launch by, and is it a hard deadline?',
     chips: ['Oct 15, 2026', 'Within 2 weeks', 'End of this month'],
   },
   content: {
-    code: 'BASE 03',
-    missingReason: 'unclear who supplies copy, photography, and brand assets',
-    vagueReason: 'assets referenced loosely without ownership',
-    clearReason: 'content and asset ownership confirmed',
+    code: '03',
+    missingReason: 'Unclear who provides copy, photos, and brand assets',
+    vagueReason: 'Assets mentioned without clear ownership',
+    clearReason: 'Content and asset ownership confirmed',
     question: 'Who is providing the copy, photos, logo, and brand assets — and are they ready?',
     chips: ['Client provides all', 'Need copy & stock assets', 'Logo ready, need copy'],
   },
   acceptance: {
-    code: 'BASE 04',
-    missingReason: 'no sign-off criteria or revision cap defined',
-    vagueReason: 'approval process not concretely bounded',
-    clearReason: 'sign-off and revision expectations confirmed',
+    code: '04',
+    missingReason: 'No sign-off criteria or revision limit defined',
+    vagueReason: 'Approval process not clearly defined',
+    clearReason: 'Sign-off and revision terms confirmed',
     question: 'How many revision rounds are included and who gives final sign-off?',
     chips: ['2 revision rounds · founder sign-off', '1 round · staging approval', '2 rounds · weekly sign-off'],
   },
   budget: {
-    code: 'BASE 05',
-    missingReason: 'no budget range or currency ceiling mentioned',
-    vagueReason: 'cost sensitivity hinted without a numeric range',
-    clearReason: 'numeric budget or range explicitly confirmed',
+    code: '05',
+    missingReason: 'No budget range or limit specified',
+    vagueReason: 'Cost mentioned without a specific range',
+    clearReason: 'Budget range specified',
     question: 'What is the target budget range and does it cover hosting or third-party tools?',
     chips: ['Rs 15,000–25,000', '$1,500–$3,000', '$3,000–$5,000'],
   },
@@ -63,30 +63,30 @@ function categoryChips(category) {
 function vagueReasonFor(category, word) {
   switch (category) {
     case 'TIMELINE':
-      return `no exact date given for “${word}”`;
+      return `No specific date given for “${word}”`;
     case 'AESTHETIC':
-      return `subjective style — no visual references for “${word}”`;
+      return `Subjective style — no visual references for “${word}”`;
     case 'BUDGET':
-      return `no numeric ceiling stated for “${word}”`;
+      return `No budget ceiling stated for “${word}”`;
     case 'CONTENT':
-      return `asset source and readiness unspecified`;
+      return 'Asset source and readiness not specified';
     default:
-      return `feature boundaries undefined for “${word}”`;
+      return `Feature boundaries undefined for “${word}”`;
   }
 }
 
 function clearReasonFor(category) {
   switch (category) {
     case 'DELIVERABLE':
-      return 'concrete deliverable explicitly named';
+      return 'Deliverable clearly specified';
     case 'TIMELINE':
-      return 'specific date or timeframe provided';
+      return 'Specific date or timeframe provided';
     case 'BUDGET':
-      return 'numeric budget amount specified';
+      return 'Budget amount specified';
     case 'CONTENT':
-      return 'explicit asset or media input stated';
+      return 'Asset or media requirement specified';
     default:
-      return 'concrete feature or requirement stated';
+      return 'Specific feature or requirement stated';
   }
 }
 
@@ -203,13 +203,13 @@ export function buildExplodedModel({
       ? 0.0
       : baseVaguenessScore(originallyVague ? 'vague' : 'clear', category);
     const num = String(idx + 1).padStart(2, '0');
-    const code = `WRD ${num}`;
+    const code = num;
 
     return {
       id: `part-wrd-${idx}`,
       answerKey,
       code,
-      tag: `${code} · V ${vagueness.toFixed(1)}`,
+      tag: category,
       kind: 'word',
       readingIndex: idx,
       label: item.word,
@@ -222,7 +222,7 @@ export function buildExplodedModel({
       vagueness,
       baselineKey: effectiveBaselineKey,
       reason: isAnswered
-        ? `clarified: ${answerText}`
+        ? `Clarified: ${answerText}`
         : originallyVague
           ? vagueReasonFor(category, item.word)
           : clearReasonFor(category),
@@ -260,13 +260,13 @@ export function buildExplodedModel({
           : 'MISSING';
 
     const vagueness = statusUpper === 'CLEAR' ? 0.0 : statusUpper === 'VAGUE' ? 0.6 : 1.0;
-    const code = meta.code || `BASE 0${idx + 1}`;
+    const code = meta.code || `0${idx + 1}`;
 
     return {
       id: `part-base-${b.key}`,
       answerKey: b.key,
       code,
-      tag: `${code} · ${statusUpper}`,
+      tag: b.key.toUpperCase(),
       kind: 'baseline',
       readingIndex: 100 + idx,
       label: b.label,
@@ -279,7 +279,7 @@ export function buildExplodedModel({
       vagueness,
       baselineKey: b.key,
       reason: isAnswered
-        ? `confirmed: ${answerText}`
+        ? `Confirmed: ${answerText}`
         : statusUpper === 'CLEAR'
           ? meta.clearReason
           : statusUpper === 'VAGUE'
