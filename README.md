@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D18-339933?style=flat-square)](package.json)
 
-[**Live Demo**](https://clearscope-eight.vercel.app) · [**Quick Start**](#quick-start) · [**API Reference**](backend/API.md) · [**Report an Issue**](https://github.com/Rohit-Pandey10/clearscope/issues)
+[**Live Demo**](https://clearscope-eight.vercel.app) · [**Product PDF**](docs/ClearScope-Product-PDF.pdf) · [**Quick Start**](#quick-start) · [**API Reference**](backend/API.md) · [**Report an Issue**](https://github.com/Rohit-Pandey10/clearscope/issues)
 
 <br />
 
@@ -159,6 +159,38 @@ Full contract in [`backend/API.md`](backend/API.md). Key endpoints:
 - `GET/POST /api/history`, `GET/PATCH/DELETE /api/history/:id` — Authenticated idea history and chat thread persistence.
 - `POST /api/drafts` & `GET /api/drafts/:id` — Optional 30-day TTL draft persistence (when `MONGODB_URI` is configured).
 - `GET /api/auth/url`, `GET /api/auth/me`, `POST /api/auth/logout`, `GET/PUT/DELETE /api/workspace` — Optional Google OAuth and cloud workspace sync.
+
+---
+
+## Round 2 → Round 3 Improvements
+
+1. **AI-Assisted Adaptive & Custom Project-Type Checklists**
+   - Automatic server-side project-type classification (`Marketing Site`, `Web App`, `E-commerce`, `Mobile App`) with multi-select overrides and `Auto` reset.
+   - `+ Custom` project-type support ([`suggestCustomSlots.js`](backend/src/lib/suggestCustomSlots.js)) generating tailored decision tiles with deterministic fallback and logical value constraints ([`answerCheck.js`](backend/src/lib/answerCheck.js)) that reject negative budgets, past dates, reversed ranges, and invalid counts.
+2. **Multi-Turn Client Reply Re-Scan & Verbatim Provenance**
+   - Dedicated [`POST /api/rescan`](backend/src/rescan.js) pipeline and [`ClientReplyModal`](frontend/src/components/explode/ClientReplyModal.jsx) to paste follow-up client replies across turns, promote resolved items, reject vague deferrals/negated sign-offs, and track before/after clarity deltas.
+   - Clickable provenance citations ([`ReplyProvenanceModal`](frontend/src/components/explode/ReplyProvenanceModal.jsx)) highlighting exact `[start, end]` spans in the original reply, plus inline reply editing.
+3. **Client-Ready Export & Follow-Up Suite**
+   - Print-ready light-paper PDF brief ([`PrintableBrief`](frontend/src/components/explode/PrintableBrief.jsx)) with readiness gate (*Ready to quote* vs. *Needs clarification*), open blockers, verbatim reply appendix, and client sign-off footer.
+   - One-click Follow-Up Composer ([`FollowUpComposerModal`](frontend/src/components/explode/FollowUpComposerModal.jsx)) formatting only unresolved ranked questions for **WhatsApp**, **Slack**, and **Email** (`mailto:` with length guard).
+4. **Reliability, UX & Workspace Polish**
+   - Idea History & interactive clarification chat ([`/history`](frontend/src/pages/HistoryPage.jsx)), separate `10/min` + `100/day` Upstash/in-memory rate limiting ([`rateLimit.js`](backend/src/middleware/rateLimit.js)), overlap-free spatial layout ([`explodeLayout.js`](frontend/src/components/explode/explodeLayout.js)), portal tooltips, and responsive `<1280px` mobile flow.
+
+---
+
+## Testing & Evaluation
+
+- **Backend Suite (`npm run test:backend`):** Verbatim quote verification, adversarial prompt-injection/homoglyph/offset tests, provider failover (`Groq → Gemini → rules`), slot/constraint guards, multi-turn `rescan`, API validation & rate limiting (`400`/`422`/`429`), and Google OAuth/RBAC/MongoDB models.
+- **Frontend Suite (`npm run test:frontend`):** Local analyzer & Hinglish rules, overlap-free layout geometry across desktop/tablet/mobile viewports, reply re-scan & provenance, custom project types & constraints, export/follow-up modals, and end-to-end router/UI flows.
+- **Evaluation Harness (`npm run eval`):** Evaluated across a 20-message synthetic English + Hinglish benchmark (`100` baseline decisions) in [`backend/eval/report-rules.md`](backend/eval/report-rules.md) — **0** unverified quotes, **0** false confirmations, **100%** real gaps flagged, and **0 / 126** orphan questions.
+
+---
+
+## Product Roadmap
+
+- **Near Term:** Persist LLM-extracted spans and custom project-type slots directly inside saved Idea History records so reopened threads retain full AI annotations; add shareable read-only client brief links (`/draft/:id`).
+- **Mid Term:** Direct intake connectors (Gmail/Slack/WhatsApp message forwarding) and one-click export to Linear, Jira, and Notion task boards.
+- **Long Term:** Team workspaces with shared project-type templates, historical clarity analytics across real anonymized client threads, and live LLM evaluation benchmarks alongside rule-mode regression gates.
 
 ---
 

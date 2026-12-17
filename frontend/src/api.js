@@ -43,7 +43,7 @@ async function request(path, options = {}) {
     const retryAfterRaw =
       data?.retryAfter !== undefined && data?.retryAfter !== null
         ? Number(data.retryAfter)
-        : Number(res.headers.get('Retry-After'));
+        : Number(res.headers?.get?.('Retry-After'));
     const retryAfter = Number.isFinite(retryAfterRaw) && retryAfterRaw > 0 ? Math.ceil(retryAfterRaw) : null;
     const isRateLimited = res.status === 429 || code === 'rate_limited';
     const message = isRateLimited

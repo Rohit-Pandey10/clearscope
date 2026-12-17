@@ -222,5 +222,46 @@ describe('Custom Project Type & Logical Value Constraints', () => {
       expect(screen.getByTestId('explode-terminal').textContent).toContain('Chrome Extension specific');
     });
   });
+
+  it('surfaces 422 non-actionable validation errors on Analyse instead of falling back locally', async () => {
+    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+    globalThis.fetch = vi.fn(async (url) => {
+      const s = String(url);
+      if (s.endsWith('/api/health')) {
+        return { ok: true, json: async () => ({ ok: true, drafts: false }) };
+      }
+      if (s.endsWith('/api/auth/me')) {
+        return { ok: true, json: async () => ({ authenticated: false, user: null, storageMode: 'local' }) };
+      }
+      if (s.endsWith('/api/analyze')) {
+        return {
+          ok: false,
+          status: 422,
+          json: async () => ({
+            error: {
+              code: 'not_actionable',
+              message: 'This does not look like a project request. Paste the client’s actual message.',
+            },
+          }),
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    const textarea = screen.getByLabelText(/original client message/i, { selector: 'textarea' });
+    fireEvent.change(textarea, { target: { value: 'asdf 123' } });
+    fireEvent.click(screen.getByRole('button', { name: /analyse/i }));
+
+    const alert = await screen.findByTestId('analyze-status-alert');
+    expect(alert.textContent).toContain('This does not look like a project request.');
+    expect(screen.queryByTestId('explode-stage')).toBeNull();
+    expect(screen.queryByTestId('explode-counters')).toBeNull();
+  });
 });
 

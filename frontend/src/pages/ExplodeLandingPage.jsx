@@ -77,6 +77,7 @@ function readGuestExplodeState() {
       wordAnswers: parsed.wordAnswers && typeof parsed.wordAnswers === 'object' ? parsed.wordAnswers : {},
       baselineAnswers: parsed.baselineAnswers && typeof parsed.baselineAnswers === 'object' ? parsed.baselineAnswers : {},
       selectedTypesOverride: Array.isArray(parsed.selectedTypesOverride) ? parsed.selectedTypesOverride : null,
+      customProjectType: typeof parsed.customProjectType === 'string' ? parsed.customProjectType : '',
       citations: parsed.citations && typeof parsed.citations === 'object' ? parsed.citations : {},
       replies: Array.isArray(parsed.replies) ? parsed.replies : [],
       clarityDiff: parsed.clarityDiff && typeof parsed.clarityDiff === 'object' ? parsed.clarityDiff : null,
@@ -145,7 +146,7 @@ export default function ExplodeLandingPage() {
   const [activeCitation, setActiveCitation] = useState(null);
   // Keep selectedTypesOverride unset on the landing page so Analyse always auto-detects project types
   const [selectedTypesOverride, setSelectedTypesOverride] = useState(null);
-  const [customProjectType, setCustomProjectType] = useState('');
+  const [customProjectType, setCustomProjectType] = useState(() => initialGuest?.customProjectType ?? '');
   const [isSuggestingCustom, setIsSuggestingCustom] = useState(false);
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [apiErrorMsg, setApiErrorMsg] = useState('');
@@ -279,11 +280,13 @@ export default function ExplodeLandingPage() {
       wordAnswers: stripped.wordAnswers,
       baselineAnswers: stripped.baselineAnswers,
       selectedTypes: effectiveSelectedTypes,
+      customProjectType,
+      customSlots: Array.isArray(rawApiData?.customSlots) ? rawApiData.customSlots : null,
       citations: stripped.citations,
       replies: replies.filter((r) => r.id !== editingReply.id),
       clarityDiff: null,
     });
-  }, [editingReply, model, wordAnswers, baselineAnswers, citations, text, rawApiData, effectiveSelectedTypes, replies]);
+  }, [editingReply, model, wordAnswers, baselineAnswers, citations, text, rawApiData, effectiveSelectedTypes, customProjectType, replies]);
 
   // Deterministic overlap-free layout recomputed cleanly on part count or viewport resize
   const layoutItems = useMemo(
@@ -414,6 +417,13 @@ export default function ExplodeLandingPage() {
             setSelectedTypesOverride(
               phaseRef.current === EXPLODE_STATES.IDLE ? null : restoredSelectedTypes
             );
+            setCustomProjectType(
+              phaseRef.current === EXPLODE_STATES.IDLE
+                ? ''
+                : (typeof ws.briefValues?._explodeCustomProjectType === 'string'
+                    ? ws.briefValues._explodeCustomProjectType
+                    : '')
+            );
             setCitations(restoredCitations);
             setReplies(restoredReplies);
             setClarityDiff(restoredClarityDiff);
@@ -432,6 +442,9 @@ export default function ExplodeLandingPage() {
         setBaselineAnswers(guest.baselineAnswers);
         setSelectedTypesOverride(
           phaseRef.current === EXPLODE_STATES.IDLE ? null : (guest.selectedTypesOverride ?? null)
+        );
+        setCustomProjectType(
+          phaseRef.current === EXPLODE_STATES.IDLE ? '' : (guest.customProjectType || '')
         );
         setCitations(guest.citations || {});
         setReplies(guest.replies || []);
@@ -455,6 +468,7 @@ export default function ExplodeLandingPage() {
         wordAnswers,
         baselineAnswers,
         selectedTypesOverride,
+        customProjectType,
         citations,
         replies,
         clarityDiff,
@@ -478,6 +492,7 @@ export default function ExplodeLandingPage() {
           _explodeWordAnswers: wordAnswers,
           _explodeBaselineAnswers: baselineAnswers,
           _explodeSelectedTypesOverride: selectedTypesOverride,
+          _explodeCustomProjectType: customProjectType,
           _explodeReplies: replies,
           _explodeCitations: citations,
           _explodeClarityDiff: clarityDiff,
@@ -488,7 +503,7 @@ export default function ExplodeLandingPage() {
     }, 500);
 
     return () => clearTimeout(saveTimerRef.current);
-  }, [authLoading, authenticated, user?.id, text, rawApiData, apiMatchesCurrentText, wordAnswers, baselineAnswers, selectedTypesOverride, detectedTypes, citations, replies, clarityDiff]);
+  }, [authLoading, authenticated, user?.id, text, rawApiData, apiMatchesCurrentText, wordAnswers, baselineAnswers, selectedTypesOverride, customProjectType, detectedTypes, citations, replies, clarityDiff]);
 
   // Handle opening a specific idea from /history ("Explode view") or starting a fresh idea ("NEW IDEA")
   const handledNavKeyRef = useRef(null);
@@ -686,8 +701,13 @@ export default function ExplodeLandingPage() {
           setApiErrorMsg('');
           return { ok: false, rateLimited: true, retryAfter: secs };
         }
-        if (err?.status === 400) {
-          setApiErrorMsg(err.message || 'Message exceeds the 4,000-character limit.');
+        if (err?.status === 400 || err?.status === 422) {
+          setApiErrorMsg(
+            err.message ||
+              (err.status === 400
+                ? 'Message exceeds the 4,000-character limit.'
+                : 'This does not look like a project request. Paste the client’s actual message.')
+          );
           return { ok: false, badRequest: true };
         }
         /* Offline or unreachable server: keep local deterministic fallback active */
@@ -711,7 +731,7 @@ export default function ExplodeLandingPage() {
     setSelectedTypesOverride(null);
     setCustomProjectType('');
     if (!val.trim()) {
-      setApiErrorMsg('Original message cannot be empty.');
+      setApiErrorMsg('');
     } else if (val.trim().length > MAX_PROMPT_CHARS) {
       setApiErrorMsg(`Message exceeds the ${MAX_PROMPT_CHARS.toLocaleString()}-character limit.`);
     } else {
@@ -1385,7 +1405,7 @@ export default function ExplodeLandingPage() {
         showFeedback('Recorded partial reply updates');
       }
     },
-    [editingReply, text, rawApiData, wordAnswers, baselineAnswers, citations, replies, recordIdeaFromExplode, showFeedback]
+    [editingReply, text, rawApiData, wordAnswers, baselineAnswers, effectiveSelectedTypes, detectedTypes, citations, replies, recordIdeaFromExplode, showFeedback]
   );
 
   const handleOpenNewReplyModal = useCallback(() => {
