@@ -47,7 +47,7 @@ export function ExplodeFocusPanel({
   return (
     <>
       {/* Top-Right Controls: Prev/Next neighbor arrows + Zoom out button */}
-      <div className="fixed top-7 right-8 z-40 flex items-center gap-2">
+      <div className="fixed top-4 right-4 sm:top-7 sm:right-8 z-40 flex items-center gap-2">
         <div className="explode-hud-chip rounded-md flex items-center overflow-hidden">
           <button
             id="explode-prev-part-btn"
@@ -114,44 +114,34 @@ export function ExplodeFocusPanel({
       </div>
 
       {/* Centered Expanded Detail Panel */}
-      <div className="fixed inset-0 z-30 flex items-center justify-center pointer-events-none px-8">
+      <div className="fixed inset-0 z-30 flex items-center justify-center pointer-events-none px-4 sm:px-8 pt-14 pb-4 sm:py-0">
         <article
           role="dialog"
           aria-label={`Inspecting ${part.label}`}
           data-testid="explode-focus-panel"
-          className="pointer-events-auto relative w-[560px] max-w-[90vw] explode-glass border border-white/15 rounded-xl p-7 text-left"
+          className="pointer-events-auto relative w-[560px] max-w-[94vw] max-h-[84dvh] overflow-y-auto explode-glass border border-white/15 rounded-xl p-5 sm:p-7 text-left"
         >
-
-          {/* Header row: ID tag + Status + Category */}
+          {/* Header row: Category + Status */}
           <header className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-white/10">
             <div className="flex items-center gap-2.5">
               <span className="font-mono-stitch text-[11px] tracking-widest text-primary">
-                {part.tag}
-              </span>
-              <span className="font-mono-stitch text-[11px] text-on-surface-variant">
-                · {part.category}
+                {part.category}
               </span>
             </div>
             <span
               data-testid="explode-focus-status"
               className={`font-mono-stitch text-[11px] px-2.5 py-0.5 rounded border ${statusBadgeClass}`}
             >
-              {part.status}
+              {part.answered ? 'RESOLVED' : part.status}
             </span>
           </header>
 
           {/* Word or Baseline Area Heading */}
           <div className="mb-4">
             <span className="font-mono-stitch text-[10px] uppercase tracking-widest text-on-surface-variant block mb-1">
-              {part.kind === 'word' ? 'EXTRACTED PROMPT PART' : 'BASELINE COVERAGE AREA'}
+              {part.kind === 'word' ? 'CLIENT PHRASE' : 'PROJECT REQUIREMENT'}
             </span>
-            <h2
-              className={
-                part.kind === 'word'
-                  ? 'font-quote italic text-[32px] leading-[38px] text-on-surface'
-                  : 'font-headline text-[28px] leading-[34px] font-semibold text-on-surface'
-              }
-            >
+            <h2 className="text-[26px] sm:text-[28px] leading-[34px] font-semibold tracking-[-0.02em] text-on-surface">
               {part.kind === 'word' ? `“${part.label}”` : part.label}
             </h2>
           </div>
@@ -159,7 +149,7 @@ export function ExplodeFocusPanel({
           {/* Diagnostic Reason */}
           <div className="rounded-md bg-white/[0.04] border border-white/10 px-4 py-3 mb-5">
             <span className="font-mono-stitch text-[10px] uppercase tracking-widest text-on-surface-variant block mb-1">
-              {isClear ? 'STATUS NOTE' : part.kind === 'word' ? 'WHY THIS IS VAGUE' : 'WHAT IS MISSING'}
+              {isClear ? 'DETAILS' : part.kind === 'word' ? 'NEEDS CLARIFICATION' : 'MISSING DETAIL'}
             </span>
             <p className="text-[14px] leading-[21px] text-on-surface">
               {part.reason}
@@ -223,7 +213,7 @@ export function ExplodeFocusPanel({
               </button>
             </form>
 
-            {part.answered && (
+            {part.answered ? (
               <div className="mt-3 flex items-center justify-between text-[12px] font-mono-stitch text-on-success-container">
                 <span>✓ Locked into Project Brief (V score → 0.0)</span>
                 <button
@@ -237,7 +227,28 @@ export function ExplodeFocusPanel({
                   Clear answer
                 </button>
               </div>
-            )}
+            ) : part.answer && part.verification && part.verification.status !== 'resolved' ? (
+              <div
+                role="alert"
+                className="mt-3 rounded-md border border-primary/45 bg-primary/10 px-3 py-2 text-[12px] text-on-surface flex items-start justify-between gap-3"
+              >
+                <span>
+                  {part.verification.status === 'partial'
+                    ? `Partial answer — ${part.verification.reason}`
+                    : `Not counted as answered — ${part.verification.reason}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraft('');
+                    onSaveAnswer(part, '');
+                  }}
+                  className="shrink-0 font-mono-stitch text-[11px] text-on-surface-variant hover:text-on-surface underline underline-offset-4"
+                >
+                  Clear
+                </button>
+              </div>
+            ) : null}
           </div>
         </article>
       </div>

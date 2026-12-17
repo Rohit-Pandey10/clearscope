@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { buildSegments } from './segments.js';
 import { buildExportText } from './export.js';
 import { analyzeLandingLocally } from './landingAnalyzer.js';
+import { isNonAnswer, verifyAnswer } from './answerCheck.js';
+import { buildMarkdownSpec, computeReadiness, mapAnalysisToWorkspace } from '../data/defaultScope.js';
+import { buildExplodedModel } from '../components/explode/explodeParts.js';
 
 test('segments reassemble to the original text and mark exact spans', () => {
   const source = 'Build a modern website quickly.';
@@ -68,3 +71,118 @@ test('landingAnalyzer handles all 4 required test messages + unknown fallback dy
   assert.equal(r5.classifications[0].badge, 'VAGUE · SCOPE');
   assert.equal(r5.questions.length, 1);
 });
+
+test('idk-style answers do not count as answered in answerCheck, landingAnalyzer, or explodeParts', () => {
+  for (const nonAnswer of ['idk', 'idk yet', 'i.d.k.', 'dunno', "i don't know yet", 'not sure honestly', 'pata nahi', 'tbd', 'up to you']) {
+    assert.equal(isNonAnswer(nonAnswer), true, `Expected "${nonAnswer}" to be a non-answer`);
+    assert.equal(verifyAnswer({ answerText: nonAnswer, baselineKey: 'timeline' }).status, 'unresolved');
+    assert.equal(verifyAnswer({ answerText: nonAnswer, baselineKey: 'budget' }).status, 'unresolved');
+  }
+
+  const landingIdk = analyzeLandingLocally('Build a modern website quickly.', {
+    'vague-1': 'idk yet',
+    'baseline-budget': 'not sure',
+  });
+  assert.equal(landingIdk.baseline.find((b) => b.key === 'timeline').status, 'Vague');
+  assert.equal(landingIdk.baseline.find((b) => b.key === 'budget').status, 'Missing');
+
+  const explodedIdk = buildExplodedModel({
+    rawText: 'Build a modern website quickly.',
+    wordAnswers: { 'vague-1': 'idk man' },
+    baselineAnswers: { budget: 'dunno' },
+  });
+  const timelineWord = explodedIdk.wordParts.find((w) => w.label.toLowerCase() === 'quickly');
+  const budgetBase = explodedIdk.baselineParts.find((b) => b.answerKey === 'budget');
+  assert.equal(timelineWord.answered, false);
+  assert.equal(timelineWord.status, 'VAGUE');
+  assert.equal(budgetBase.answered, false);
+  assert.equal(budgetBase.status, 'MISSING');
+
+  const explodedValid = buildExplodedModel({
+    rawText: 'Build a modern website quickly.',
+    wordAnswers: { 'vague-1': 'Oct 15, 2026' },
+    baselineAnswers: { budget: '$2,500' },
+  });
+  assert.equal(explodedValid.wordParts.find((w) => w.label.toLowerCase() === 'quickly').answered, true);
+  assert.equal(explodedValid.baselineParts.find((b) => b.answerKey === 'budget').status, 'CLEAR');
+});
+
+test('explodeParts does not repeat baseline cards already covered by extracted words (e.g. quickly vs Timeline)', () => {
+  const model = buildExplodedModel({
+    rawText: 'Build a modern trading website quickly.',
+  });
+
+  // "quickly" already represents Timeline and "website" already represents Scope
+  assert.ok(model.parts.some((p) => p.kind === 'word' && p.label.toLowerCase() === 'quickly'));
+  assert.ok(!model.parts.some((p) => p.kind === 'baseline' && p.baselineKey === 'timeline'));
+  assert.ok(!model.parts.some((p) => p.kind === 'baseline' && p.baselineKey === 'scope'));
+
+  // Uncovered missing baselines still appear once
+  assert.ok(model.parts.some((p) => p.kind === 'baseline' && p.baselineKey === 'content'));
+  assert.ok(model.parts.some((p) => p.kind === 'baseline' && p.baselineKey === 'acceptance'));
+  assert.ok(model.parts.some((p) => p.kind === 'baseline' && p.baselineKey === 'budget'));
+
+  // All 5 baselines remain tracked in baselineParts & brief, and answering "quickly" clears Timeline baseline
+  assert.equal(model.baselineParts.length, 5);
+  const quicklyPart = model.wordParts.find((w) => w.label.toLowerCase() === 'quickly');
+  const answeredModel = buildExplodedModel({
+    rawText: 'Build a modern trading website quickly.',
+    wordAnswers: { [quicklyPart.answerKey]: 'Oct 15, 2026' },
+  });
+  assert.equal(
+    answeredModel.baselineParts.find((b) => b.answerKey === 'timeline').status,
+    'CLEAR'
+  );
+  assert.ok(answeredModel.clarityScore > model.clarityScore);
+});
+
+test('buildMarkdownSpec returns empty without analysisResult, puts original request at top, and uses checklist text field', () => {
+  assert.equal(buildMarkdownSpec({ analysisResult: null, sourceText: 'stale', gaps: [], questions: [], checklist: [] }), '');
+  assert.equal(computeReadiness([]), null);
+
+  const mockResult = {
+    source: 'Need a 5-page cafe website soon.',
+    items: [],
+    baseline: [
+      { key: 'scope', label: 'Scope & deliverables', status: 'covered' },
+      { key: 'timeline', label: 'Timeline & launch date', status: 'unclear' },
+      { key: 'content', label: 'Content & assets', status: 'missing' },
+      { key: 'acceptance', label: 'Definition of done', status: 'missing' },
+      { key: 'budget', label: 'Budget & constraints', status: 'missing' },
+    ],
+    questions: [],
+    checklist: [{ id: 'c1', text: 'Build online menu page', kind: 'confirmed', key: 'scope' }],
+    brief: {
+      sections: [
+        { key: 'scope', label: 'Scope & deliverables', status: 'covered', value: '5-page cafe website' },
+        { key: 'timeline', label: 'Timeline & launch date', status: 'unclear', value: 'soon' },
+        { key: 'content', label: 'Content & assets', status: 'missing', value: 'To be confirmed' },
+        { key: 'acceptance', label: 'Definition of done', status: 'missing', value: 'To be confirmed' },
+        { key: 'budget', label: 'Budget & constraints', status: 'missing', value: 'To be confirmed' },
+      ],
+      otherConfirmed: [],
+    },
+  };
+
+  const mapped = mapAnalysisToWorkspace(mockResult);
+  assert.equal(mapped.checklistTasks[0].text, 'Build online menu page');
+  const md = buildMarkdownSpec({
+    sourceText: mockResult.source,
+    analysisResult: mockResult,
+    requestTitle: 'Cafe Website',
+    briefValues: mapped.briefValues,
+    questions: mapped.mappedQuestions,
+    gaps: mapped.mappedGaps,
+    checklist: mapped.checklistTasks,
+  });
+
+  const idxOrig = md.indexOf('## 1. Original Request');
+  const idxStatus = md.indexOf('SCOPE STATUS:');
+  assert.ok(idxOrig > 0 && idxOrig < idxStatus, 'Original Request must appear at the top of the Brief');
+  assert.match(md, /> Need a 5-page cafe website soon\./);
+  assert.match(md, /- \[x\] Build online menu page/);
+  assert.doesNotMatch(md, /undefined/);
+  assert.match(md, /Timeline & launch date:\*\* Unclear/);
+  assert.match(md, /Budget & constraints:\*\* Missing/);
+});
+

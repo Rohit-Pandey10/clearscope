@@ -29,19 +29,7 @@ export function shouldPlayIntro(search = '') {
   }
 
   const params = new URLSearchParams(search);
-  if (params.get('intro') === '1') {
-    return true;
-  }
-
-  if (typeof window === 'undefined') {
-    return false;
-  }
-
-  try {
-    return window.sessionStorage.getItem(INTRO_STORAGE_KEY) !== '1';
-  } catch {
-    return true;
-  }
+  return params.get('intro') === '1';
 }
 
 export function markIntroSeen() {

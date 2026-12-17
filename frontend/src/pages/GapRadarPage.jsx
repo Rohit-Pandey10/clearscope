@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { EmptyAnalysisState } from '../components/ui/EmptyAnalysisState.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 import { cn } from '../lib/utils.js';
 
-function ScopeRadarChart({ radar }) {
-  // Exact 5 baseline areas from backend/src/lib/baseline.js
-  // 100% = covered, 50% = unclear, 0% = missing
+function ScopeRadarChart({ metrics }) {
+  const { radar } = metrics;
   const axes = [
     { key: 'scope', label: 'Scope', value: radar.scope, angle: -90 },
     { key: 'timeline', label: 'Timeline', value: radar.timeline, angle: -18 },
@@ -107,22 +107,38 @@ function ScopeRadarChart({ radar }) {
       </svg>
 
       <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-xs text-[#757068]">
-        <span>100% clear</span>
+        <span>{metrics.coveredCount} covered</span>
+        {metrics.partialCount > 0 && (
+          <>
+            <span>·</span>
+            <span>{metrics.partialCount} partial</span>
+          </>
+        )}
         <span>·</span>
-        <span>50% vague</span>
+        <span>{metrics.unclearCount} unclear</span>
         <span>·</span>
-        <span>0% not mentioned</span>
+        <span>{metrics.missingCount} missing</span>
       </div>
     </div>
   );
 }
 
 export default function GapRadarPage() {
-  const { requestTitle, gaps, recommendations, metrics } = useScope();
+  const { analysisResult, requestTitle, gaps, recommendations, metrics } = useScope();
+
+  if (!analysisResult) {
+    return (
+      <EmptyAnalysisState
+        title="Baseline Coverage"
+        description="Analyse a client request to inspect coverage across the 5 baseline areas."
+      />
+    );
+  }
 
   const openGaps = gaps.filter((g) => g.status !== 'resolved');
   const resolvedGaps = gaps.filter((g) => g.status === 'resolved');
-  const pendingRecsCount = recommendations.filter((r) => !r.applied).length;
+  const allBaselineCovered = metrics.allBaselineCovered;
+  const unclearAndPartialCount = metrics.unclearCount + metrics.partialCount;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -131,7 +147,7 @@ export default function GapRadarPage() {
           Baseline Coverage
         </h1>
         <p className="mt-1 text-sm text-[#A39E96] break-words">
-          Every request is checked against the same 5 baseline areas for <span className="text-[#F3EFE8]">{requestTitle}</span>.
+          Baseline area status for <span className="text-[#F3EFE8]">{requestTitle}</span>.
         </p>
       </div>
 
@@ -144,18 +160,20 @@ export default function GapRadarPage() {
               {metrics.coveredCount} of {metrics.totalBaseline} ({metrics.clarityPct}%)
             </div>
             <p className="text-xs text-[#757068]">
-              {metrics.coveredCount} clear · {metrics.unclearCount} vague · {metrics.missingCount} not mentioned
+              {metrics.coveredCount} covered
+              {metrics.partialCount > 0 ? ` · ${metrics.partialCount} partial` : ''} ·{' '}
+              {metrics.unclearCount} unclear · {metrics.missingCount} missing
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="space-y-1">
-            <div className="text-xs font-medium text-[#A39E96]">Vague wording</div>
+            <div className="text-xs font-medium text-[#A39E96]">Unclear or partial</div>
             <div className="text-2xl font-semibold text-[#F3EFE8]">
-              {metrics.unclearCount} {metrics.unclearCount === 1 ? 'area' : 'areas'}
+              {unclearAndPartialCount} {unclearAndPartialCount === 1 ? 'area' : 'areas'}
             </div>
-            <p className="text-xs text-[#757068]">Mentioned vaguely in the message</p>
+            <p className="text-xs text-[#757068]">Needs concrete confirmation</p>
           </CardContent>
         </Card>
 
@@ -175,29 +193,34 @@ export default function GapRadarPage() {
         <section className="w-full xl:flex-[1.3] min-w-0">
           <Card>
             <CardHeader>
-              <CardTitle>5 Baseline Areas</CardTitle>
+              <CardTitle>Baseline Areas</CardTitle>
               <span className="text-xs text-[#757068]">
                 {openGaps.length} open · {resolvedGaps.length} covered
               </span>
             </CardHeader>
 
             <div className="divide-y divide-[#2B2B2B]">
-              {openGaps.length === 0 ? (
+              {allBaselineCovered ? (
                 <div className="p-8 text-center space-y-1.5">
-                  <div className="text-sm font-semibold text-[#F3EFE8]">All 5 baseline areas covered</div>
+                  <div className="text-sm font-semibold text-[#F3EFE8]">All baseline areas covered</div>
                   <p className="text-xs text-[#A39E96]">
-                    Every baseline requirement has been addressed for this request.
+                    All 5 baseline requirements have been addressed for this request.
                   </p>
                 </div>
               ) : (
                 openGaps.map((gap) => {
-                  const isUnclear = gap.baselineStatus === 'unclear';
+                  const statusLabel =
+                    gap.baselineStatus === 'partial'
+                      ? 'Partial'
+                      : gap.baselineStatus === 'unclear'
+                        ? 'Unclear'
+                        : 'Missing';
                   return (
                     <div key={gap.id} className="p-5 space-y-3 border-l-2 border-l-[#FF6A1A]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="min-w-0 text-sm font-semibold text-[#F3EFE8] break-words">{gap.title}</div>
                         <span className="text-xs font-medium shrink-0 text-[#FF6A1A]">
-                          {isUnclear ? 'Vague' : 'Not mentioned'}
+                          {statusLabel}
                         </span>
                       </div>
                       <p className="text-sm leading-relaxed text-[#A39E96] break-words">{gap.description}</p>
@@ -239,10 +262,10 @@ export default function GapRadarPage() {
         <aside className="w-full xl:flex-1 flex flex-col gap-5 min-w-0">
           <Card>
             <CardHeader>
-              <CardTitle>5-Area Coverage Map</CardTitle>
+              <CardTitle>Coverage Map</CardTitle>
             </CardHeader>
             <CardContent>
-              <ScopeRadarChart radar={metrics.radar} />
+              <ScopeRadarChart metrics={metrics} />
             </CardContent>
           </Card>
 
@@ -251,8 +274,10 @@ export default function GapRadarPage() {
               <CardTitle>Open Baseline Prompts</CardTitle>
             </CardHeader>
             <div className="divide-y divide-[#2B2B2B]">
-              {recommendations.length === 0 ? (
-                <div className="p-4 text-xs text-[#A39E96]">All 5 baseline areas are already covered.</div>
+              {allBaselineCovered ? (
+                <div className="p-4 text-xs text-[#A39E96]">All baseline areas covered.</div>
+              ) : recommendations.length === 0 ? (
+                <div className="p-4 text-xs text-[#A39E96]">No open prompts recorded.</div>
               ) : (
                 recommendations.map((rec, idx) => (
                   <div
@@ -280,8 +305,8 @@ export default function GapRadarPage() {
               )}
             </div>
             <div className="border-t border-[#2B2B2B] px-5 py-3 text-xs text-[#757068]">
-              {pendingRecsCount === 0
-                ? 'All 5 baseline areas are covered from the message and your answers.'
+              {allBaselineCovered
+                ? 'All baseline areas covered from the message and your answers.'
                 : 'Coverage updates automatically as you answer the open questions.'}
             </div>
           </Card>

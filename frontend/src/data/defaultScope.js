@@ -1,3 +1,5 @@
+import { isNonAnswer } from '../lib/answerCheck.js';
+
 export const INITIAL_TITLE = 'Modern website request';
 
 export const INITIAL_BRIEF = 'Build a modern website quickly.';
@@ -153,6 +155,16 @@ export function deriveTitleFromBrief(text) {
 }
 
 export function mapAnalysisToWorkspace(result) {
+  if (!result) {
+    return {
+      mappedQuestions: [],
+      mappedGaps: [],
+      mappedRecs: [],
+      checklistTasks: [],
+      briefValues: {},
+    };
+  }
+
   const items = result.items || [];
   const mappedQuestions = (result.questions || []).map((q, idx) => {
     const title = resolveQuestionTitle(q, items);
@@ -179,7 +191,8 @@ export function mapAnalysisToWorkspace(result) {
       id: `gap-${b.key}`,
       key: b.key,
       title: b.label,
-      baselineStatus: b.status, // 'covered' | 'unclear' | 'missing'
+      baselineStatus: b.status, // 'covered' | 'unclear' | 'missing' | 'partial'
+      originalBaselineStatus: b.status,
       status: isCovered ? 'resolved' : 'open',
       description: isCovered
         ? `Confirmed from the client message (${b.itemIds?.length || 1} verified ${
@@ -203,12 +216,17 @@ export function mapAnalysisToWorkspace(result) {
     applied: false,
   }));
 
-  const checklistTasks = (result.checklist || []).map((c, idx) => ({
-    id: c.id || `task-${idx + 1}`,
-    title: c.text,
-    done: c.kind !== 'open',
-    kind: c.kind === 'open' ? 'Needs answer' : 'Confirmed',
-  }));
+  const checklistTasks = (result.checklist || [])
+    .map((c, idx) => {
+      const text = String(c?.text ?? c?.title ?? '').trim();
+      return {
+        id: c.id || `task-${idx + 1}`,
+        text,
+        done: c.kind !== 'open',
+        kind: c.kind === 'open' ? 'Needs answer' : 'Confirmed',
+      };
+    })
+    .filter((c) => c.text.length > 0);
 
   const briefValues = {};
   for (const s of result.brief?.sections || []) {
@@ -233,11 +251,12 @@ export const SPEC_SECTIONS = [
 ];
 
 export function computeReadiness(gaps = []) {
-  const total = gaps.length || 5;
-  const confirmed = gaps.filter((g) => g.status === 'resolved').length;
+  if (!Array.isArray(gaps) || gaps.length === 0) return null;
+  const total = gaps.length;
+  const confirmed = gaps.filter((g) => g.status === 'resolved' || g.baselineStatus === 'covered').length;
   const partial = gaps.filter((g) => g.status !== 'resolved' && g.baselineStatus === 'partial').length;
   const unresolved = Math.max(0, total - confirmed - partial);
-  const ready = confirmed === total && total > 0;
+  const ready = total === 5 && confirmed === 5;
   const statusLabel = ready ? 'READY TO BUILD' : 'NOT READY';
   const banner = ready
     ? `SCOPE STATUS: READY TO BUILD (${confirmed}/${total} Confirmed)`
@@ -246,33 +265,40 @@ export function computeReadiness(gaps = []) {
 }
 
 export function buildMarkdownSpec({
-  title = INITIAL_TITLE,
-  brief,
+  title = '',
+  brief = '',
   questions = [],
   gaps = [],
   analysisResult,
   briefValues = {},
   checklist = [],
 }) {
-  const sections = analysisResult?.brief?.sections || INITIAL_ANALYSIS_RESULT.brief.sections;
-  const items = analysisResult?.items || [];
+  if (!analysisResult) return '';
+
+  const sections = analysisResult.brief?.sections || [];
+  const items = analysisResult.items || [];
   const readiness = computeReadiness(gaps);
+  const sourceText = String(analysisResult.source || brief || '').trim();
 
   const confirmedLines = [];
   const blockerLines = [];
 
   for (const s of sections) {
     const gapMatch = gaps.find((g) => g.key === s.key);
-    const val = (briefValues[s.key] ?? s.value ?? '').trim();
-    const hasConcreteVal = Boolean(val) && val.toLowerCase() !== 'to be confirmed';
+    const baselineMatch = (analysisResult.baseline || []).find((b) => b.key === s.key);
+    const effectiveStatus = gapMatch?.baselineStatus || baselineMatch?.status || s.status;
+    const val = String(briefValues[s.key] ?? s.value ?? '').trim();
+    const hasConcreteVal =
+      Boolean(val) && val.toLowerCase() !== 'to be confirmed' && !isNonAnswer(val);
     const linkedQuestion = questions.find((q) => q.baselineKey === s.key);
 
     const isConfirmed =
-      gapMatch?.status === 'resolved' ||
-      (s.status === 'covered' && hasConcreteVal) ||
-      (hasConcreteVal && linkedQuestion?.status === 'resolved');
+      hasConcreteVal &&
+      (gapMatch?.status === 'resolved' ||
+        effectiveStatus === 'covered' ||
+        linkedQuestion?.status === 'resolved');
 
-    if (isConfirmed && hasConcreteVal) {
+    if (isConfirmed) {
       let sourceNote = '';
       if (linkedQuestion?.status === 'resolved' && linkedQuestion.answer) {
         const qIdx = questions.indexOf(linkedQuestion) + 1;
@@ -288,17 +314,17 @@ export function buildMarkdownSpec({
         sourceNote = ' *(Source: Confirmed in Brief)*';
       }
       confirmedLines.push(`- **${s.label}:** ${val}${sourceNote}`);
-    } else if (linkedQuestion?.status === 'partial') {
-      const reason = linkedQuestion.verification?.reason || 'Partially answered — missing required details.';
+    } else if (linkedQuestion?.status === 'partial' || effectiveStatus === 'partial') {
+      const reason = linkedQuestion?.verification?.reason || 'Partially answered — missing required details.';
       blockerLines.push(
-        `- **${s.label}:** Partial — ${reason} *(Client responded: "${linkedQuestion.answer}")*`
+        `- **${s.label}:** Partial — ${reason}${linkedQuestion?.answer ? ` *(Client responded: "${linkedQuestion.answer}")*` : ''}`
       );
     } else if (linkedQuestion?.status === 'unresolved') {
       const reason = linkedQuestion.verification?.reason || 'Client response did not establish concrete criteria.';
       blockerLines.push(
         `- **${s.label}:** Unresolved — ${reason} *(Client responded: "${linkedQuestion.answer}")*`
       );
-    } else if (s.status === 'unclear') {
+    } else if (effectiveStatus === 'unclear') {
       const uncQuotes = items
         .filter((i) => i.baseline === s.key && i.status === 'unclear')
         .map((i) => `"${i.quote}"`)
@@ -307,11 +333,11 @@ export function buildMarkdownSpec({
         `- **${s.label}:** Unclear${uncQuotes ? ` *(Client wrote: ${uncQuotes} — needs concrete definition)*` : ' *(Needs concrete definition)*'}`
       );
     } else {
-      blockerLines.push(`- **${s.label}:** Not Stated by Client`);
+      blockerLines.push(`- **${s.label}:** Missing — Not stated by client`);
     }
   }
 
-  for (const extra of analysisResult?.brief?.otherConfirmed || []) {
+  for (const extra of analysisResult.brief?.otherConfirmed || []) {
     if (extra?.text) {
       confirmedLines.push(`- **Additional requirement:** ${extra.text} *(Source: Original Request — "${extra.text}")*`);
     }
@@ -321,7 +347,7 @@ export function buildMarkdownSpec({
   for (const q of questions) {
     if (q.baselineKey) continue;
     const qIdx = questions.indexOf(q) + 1;
-    if (q.status === 'resolved' && q.answer) {
+    if (q.status === 'resolved' && q.answer && !isNonAnswer(q.answer)) {
       confirmedLines.push(`- **${q.title}:** ${q.answer} *(Source: Q${qIdx} — "${q.answer}")*`);
     } else if (q.status === 'unresolved' && q.answer) {
       blockerLines.push(
@@ -339,25 +365,33 @@ export function buildMarkdownSpec({
     : '- None confirmed yet — do not assume requirements.';
   const blockerBlock = blockerLines.length
     ? blockerLines.join('\n')
-    : '- None — all 5 baseline areas confirmed.';
+    : readiness?.ready
+      ? '- None — all 5 baseline areas confirmed.'
+      : '- Open baseline areas still require confirmation.';
 
   const unclearItems = items.filter((i) => i.status === 'unclear');
   const unclearLines = unclearItems.length
     ? unclearItems.map((i) => `- “${i.quote}”: ${i.reason ?? 'Needs a concrete definition'}`)
     : ['- None'];
 
-  const checklistLines = checklist.length
-    ? checklist.map((c) => `- [${c.done ? 'x' : ' '}] ${c.title ?? c.text}`)
+  const validChecklist = (checklist || [])
+    .map((c) => ({ ...c, text: String(c?.text ?? c?.title ?? '').trim() }))
+    .filter((c) => c.text.length > 0);
+  const checklistLines = validChecklist.length
+    ? validChecklist.map((c) => `- [${c.done ? 'x' : ' '}] ${c.text}`)
     : ['- [ ] No checklist items yet'];
 
-  return `# Project Brief: ${title}
+  const quoteLines = sourceText
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\n');
 
-**${readiness.banner}**
+  return `# Project Brief: ${title || deriveTitleFromBrief(sourceText)}
 
 ## 1. Original Request
-${brief}
+${quoteLines}
 
-## 2. Confirmed Scope (Client-Stated Only)
+${readiness ? `**${readiness.banner}**\n\n` : ''}## 2. Confirmed Scope (Client-Stated Only)
 ${confirmedBlock}
 
 ## 3. Open Blockers (Not Yet Confirmed — Do Not Assume)

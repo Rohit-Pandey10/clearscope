@@ -1,11 +1,27 @@
 import { RotateCcw, Share2 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { EmptyAnalysisState } from '../components/ui/EmptyAnalysisState.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 
 export default function SettingsPage() {
-  const { requestTitle, setRequestTitle, serverHealth, saveShareableDraft, clearWorkspace } =
-    useScope();
+  const {
+    analysisResult,
+    requestTitle,
+    setRequestTitle,
+    serverHealth,
+    saveShareableDraft,
+    clearWorkspace,
+  } = useScope();
+
+  if (!analysisResult) {
+    return (
+      <EmptyAnalysisState
+        title="Settings"
+        description="Analyse a client request to manage settings for the active session."
+      />
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -69,7 +85,7 @@ export default function SettingsPage() {
           )}
           <Button variant="outline" size="sm" onClick={clearWorkspace}>
             <RotateCcw className="h-3.5 w-3.5" />
-            Reset Workspace
+            Reset workspace
           </Button>
         </CardContent>
       </Card>

@@ -380,7 +380,11 @@ export default function IntakePage() {
                 </div>
                 <ul className="mt-2.5 space-y-1.5">
                   {missingItems.length === 0 ? (
-                    <li className="text-xs text-[#757068]">All 5 baseline areas addressed.</li>
+                    <li className="text-xs text-[#757068]">
+                      {metrics.allBaselineCovered
+                        ? 'All baseline areas covered.'
+                        : 'No unmentioned areas — clarify remaining vague items.'}
+                    </li>
                   ) : (
                     missingItems.map((item) => (
                       <li key={item.id} className="text-sm font-medium text-[#F3EFE8] break-words">
@@ -391,7 +395,11 @@ export default function IntakePage() {
                 </ul>
               </div>
               <div className="text-[11px] text-[#757068] leading-snug border-t border-[#2B2B2B] pt-2.5 break-words">
-                {missingItems.length > 0 ? 'Not mentioned in message' : 'All baseline areas covered'}
+                {missingItems.length > 0
+                  ? 'Not mentioned in message'
+                  : metrics.allBaselineCovered
+                    ? 'All baseline areas covered'
+                    : 'Some areas still need clarification'}
               </div>
             </div>
           </div>
@@ -422,7 +430,9 @@ export default function IntakePage() {
 
             {questions.length === 0 ? (
               <CardContent className="py-8 text-center text-sm text-[#A39E96]">
-                No open questions — all 5 baseline areas are covered.
+                {metrics.allBaselineCovered
+                  ? 'No open questions — all baseline areas covered.'
+                  : 'No open questions generated for this message.'}
               </CardContent>
             ) : (
               <div className="divide-y divide-[#2B2B2B]">
@@ -556,8 +566,9 @@ export default function IntakePage() {
             <CardContent className="space-y-3">
               <Progress value={metrics.clarityPct} />
               <p className="text-xs leading-relaxed text-[#A39E96]">
-                {metrics.coveredCount} stated clearly · {metrics.unclearCount} vague ·{' '}
-                {metrics.missingCount} not mentioned.
+                {metrics.coveredCount} covered
+                {metrics.partialCount > 0 ? ` · ${metrics.partialCount} partial` : ''} ·{' '}
+                {metrics.unclearCount} unclear · {metrics.missingCount} missing.
               </p>
             </CardContent>
           </Card>
@@ -571,18 +582,25 @@ export default function IntakePage() {
               </Button>
             </CardHeader>
             <CardContent className="space-y-3">
-              {briefSections.map((sec) => (
+              {briefSections.map((sec) => {
+                const gapMatch = gaps.find((g) => g.key === sec.key);
+                const status = gapMatch?.baselineStatus || sec.status;
+                const statusLabel =
+                  gapMatch?.status === 'resolved' || status === 'covered'
+                    ? 'Covered'
+                    : status === 'partial'
+                      ? 'Partial'
+                      : status === 'unclear'
+                        ? 'Unclear'
+                        : 'Missing';
+                return (
                 <div key={sec.key} className="space-y-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <label htmlFor={`brief-${sec.key}`} className="min-w-0 font-medium text-[#A39E96] break-words">
                       {sec.label}
                     </label>
                     <span className="shrink-0 text-[11px] text-[#757068]">
-                      {sec.status === 'covered'
-                        ? 'Clear'
-                        : sec.status === 'unclear'
-                          ? 'Vague'
-                          : 'Missing'}
+                      {statusLabel}
                     </span>
                   </div>
                   <AutoTextarea
@@ -592,7 +610,8 @@ export default function IntakePage() {
                     className="rounded-[8px] border border-[#2B2B2B] bg-[#1C1C1C] px-3 py-2 text-xs leading-relaxed text-[#F3EFE8] focus:border-[#FF6A1A] focus:outline-none"
                   />
                 </div>
-              ))}
+                );
+              })}
 
               <div className="pt-1 flex flex-col gap-2">
                 <Link

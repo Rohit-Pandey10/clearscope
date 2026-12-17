@@ -1,11 +1,21 @@
 import { Copy, Download, Share2 } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card.jsx';
+import { EmptyAnalysisState } from '../components/ui/EmptyAnalysisState.jsx';
 import { useScope } from '../context/ScopeContext.jsx';
 import { copyText } from '../lib/export.js';
 
 export default function IntegrationsPage() {
-  const { requestTitle, markdownSpec, serverHealth, saveShareableDraft, notify } = useScope();
+  const { analysisResult, requestTitle, markdownSpec, serverHealth, saveShareableDraft, notify } = useScope();
+
+  if (!analysisResult) {
+    return (
+      <EmptyAnalysisState
+        pageTitle="Export & Sharing"
+        description="Paste and analyse a client message first to copy, download, or share your project brief."
+      />
+    );
+  }
 
   const handleCopy = async () => {
     const ok = await copyText(markdownSpec);

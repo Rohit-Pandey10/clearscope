@@ -1,0 +1,16 @@
+{
+  "name": "ClearScope",
+  "short_name": "ClearScope",
+  "description": "Turn vague client requests into clear decisions — tracing every requirement back to the exact words that started it.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0A0A0A",
+  "theme_color": "#0A0A0A",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

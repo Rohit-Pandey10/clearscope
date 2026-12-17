@@ -6,14 +6,7 @@
   font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
-/* Precision engineering faint dot-grid canvas + subtle optical vignette */
-.explode-dot-grid {
-  background-image:
-    radial-gradient(circle at 50% 48%, rgba(240, 112, 48, 0.055) 0%, transparent 56%),
-    radial-gradient(rgba(255, 255, 255, 0.13) 1px, transparent 1px);
-  background-size: 100% 100%, 26px 26px;
-  background-position: center center, center center;
-}
+/* Subtle optical vignette over the particle wave canvas */
 
 .explode-vignette {
   background: radial-gradient(

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { EXPLODE_STATES } from './explodeConfig.js';
 
 /**
@@ -29,8 +30,12 @@ export function ExplodeHudOverlay({
     phase === EXPLODE_STATES.FOCUSED ||
     phase === EXPLODE_STATES.ZOOMING_OUT;
 
+  const { authenticated, user } = useAuth();
   const isFocused = phase === EXPLODE_STATES.FOCUSED || phase === EXPLODE_STATES.ZOOMING;
   const activeTelemetryPart = hoveredPart || focusedPart || null;
+  const authLabel = authenticated && user
+    ? (user.name || user.email || 'ACCOUNT').split(' ')[0].toUpperCase()
+    : 'SIGN IN';
 
   return (
     <>
@@ -71,29 +76,37 @@ export function ExplodeHudOverlay({
             }}
           >
             <div className="text-primary/90">
-              &gt; {phase === EXPLODE_STATES.EXPLODING ? 'exploding' : 'analysing'}
+              &gt; {phase === EXPLODE_STATES.EXPLODING ? 'breaking down brief' : 'analysis ready'}
               <span className="explode-terminal-cursor ml-1 inline-block w-1.5 h-3 bg-primary align-middle" />
             </div>
-            <div>&gt; {model.counts.tokens} tokens scanned</div>
+            <div>&gt; {model.counts.tokens} words analysed</div>
             <div>
               &gt; <span className="text-primary">{model.counts.vague} vague</span> ·{' '}
               <span className="text-on-success-container">{model.counts.clear} clear</span>
             </div>
             <div>
-              &gt; {model.counts.missing} baseline missing
+              &gt; {model.counts.missing} requirements missing
             </div>
           </div>
         )}
       </div>
 
-      {/* Top-Right: Workspace link in IDLE state */}
+      {/* Top-Right: History + Sign-In chips in IDLE state */}
       {phase === EXPLODE_STATES.IDLE && (
         <div className="fixed top-7 right-8 z-30 flex items-center gap-2">
           <Link
-            to="/intake"
+            to="/history"
+            data-testid="home-history-btn"
             className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
           >
-            WORKSPACE ↗
+            HISTORY
+          </Link>
+          <Link
+            to="/auth"
+            data-testid="home-auth-btn"
+            className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors"
+          >
+            {authLabel}
           </Link>
         </div>
       )}
@@ -106,7 +119,7 @@ export function ExplodeHudOverlay({
         >
           <div className="explode-hud-chip rounded-md px-3 py-1.5 flex items-center gap-3 font-mono-stitch text-[11px] tracking-wider">
             <span className="text-on-surface">
-              OBJ <strong className="font-semibold">{model.counts.objects}</strong>
+              ITEMS <strong className="font-semibold">{model.counts.objects}</strong>
             </span>
             <span className="text-white/20">|</span>
             <span className="text-primary">
@@ -138,10 +151,18 @@ export function ExplodeHudOverlay({
           </button>
 
           <Link
-            to="/intake"
+            to="/history"
+            data-testid="home-history-btn"
             className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
           >
-            WORKSPACE ↗
+            HISTORY
+          </Link>
+
+          <Link
+            to="/auth"
+            className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors"
+          >
+            {authLabel}
           </Link>
         </div>
       )}
@@ -154,7 +175,7 @@ export function ExplodeHudOverlay({
           className="fixed right-7 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2 select-none"
         >
           <span className="font-mono-stitch text-[10px] tracking-[0.14em] text-primary">
-            CLR
+            CLARITY
           </span>
           <div className="relative w-3 h-[240px] rounded-full bg-white/10 p-[2px] border border-white/15">
             <div className="w-full h-full rounded-full explode-clarity-gauge-track opacity-90" />
@@ -196,10 +217,10 @@ export function ExplodeHudOverlay({
                 <>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="text-primary tracking-wider">
-                      TARGET // {activeTelemetryPart.tag}
+                      {activeTelemetryPart.category}
                     </span>
                     <span className="text-on-surface-variant text-[10px]">
-                      {activeTelemetryPart.category}
+                      {activeTelemetryPart.answered ? 'RESOLVED' : activeTelemetryPart.status}
                     </span>
                   </div>
                   <div className="text-on-surface truncate mb-0.5">
@@ -214,10 +235,10 @@ export function ExplodeHudOverlay({
               ) : (
                 <>
                   <div className="text-on-surface-variant tracking-wider mb-0.5">
-                    TARGET // STANDBY
+                    INSPECTOR
                   </div>
                   <div className="text-[10px] text-on-surface-variant/75">
-                    Hover a part to inspect · Click or press Enter to zoom in
+                    Hover an item to inspect · Click or press Enter to edit
                   </div>
                 </>
               )}
@@ -241,7 +262,7 @@ export function ExplodeHudOverlay({
                   ORIGINAL MESSAGE
                 </span>
                 <span className="w-px h-3.5 bg-white/15 shrink-0" aria-hidden="true" />
-                <span className="font-quote italic text-[14px] text-on-surface/90 truncate min-w-0">
+                <span className="text-[13px] font-medium text-on-surface/90 truncate min-w-0">
                   “{model.text}”
                 </span>
                 <span className="font-mono-stitch text-[10px] text-on-surface-variant group-hover:text-primary shrink-0">

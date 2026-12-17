@@ -19,9 +19,8 @@ export function ExplodeBriefCard({
   };
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-6 pointer-events-none">
-      <div className="pointer-events-auto relative w-[800px] max-w-[92vw]">
-
+    <div className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 pointer-events-none">
+      <div className="pointer-events-auto relative w-[800px] max-w-[94vw]">
         <article
           role="region"
           aria-label="Generated Project Brief"
@@ -53,12 +52,12 @@ export function ExplodeBriefCard({
               <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-primary block mb-1">
                 1. ORIGINAL REQUEST
               </span>
-              <p className="font-quote italic text-[20px] leading-[27px] text-on-surface">
+              <p className="text-[17px] font-medium leading-[25px] tracking-[-0.01em] text-on-surface">
                 “{brief.originalRequest}”
               </p>
             </section>
 
-            <div className="grid grid-cols-2 gap-3.5 mb-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-3.5">
               {/* 2. Clarified Answers */}
               <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
                 <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-success-container block mb-2">
@@ -85,7 +84,7 @@ export function ExplodeBriefCard({
               {/* 3. Baseline Statuses */}
               <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
                 <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-surface-variant block mb-2">
-                  3. BASELINE STATUSES
+                  3. PROJECT REQUIREMENTS
                 </span>
                 <ul className="space-y-1.5">
                   {brief.baselineStatuses.map((b) => (

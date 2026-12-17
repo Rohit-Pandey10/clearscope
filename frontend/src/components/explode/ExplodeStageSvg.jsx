@@ -7,7 +7,7 @@ import { LINE_DRAW_TIME } from './explodeConfig.js';
  * Draws:
  *  - Faint dashed tether lines from every floating part back to the bottom-center dock
  *  - Thin dashed arcs connecting word parts in their original reading order (with stroke-dashoffset draw-in)
- *  - Dynamic hover leader line + small floating technical readout card on the clear side of the hovered part
+ *  - Dynamic collision-free hover leader line + opaque floating technical readout card on a top SVG layer
  */
 export function ExplodeStageSvg({
   parts,
@@ -171,7 +171,12 @@ export function ExplodeStageSvg({
     }
 
     const { cardX, cardY, dir } = best;
-    let anchorX, anchorY, elbowX, elbowY, connectX, connectY;
+    let anchorX;
+    let anchorY;
+    let elbowX;
+    let elbowY;
+    let connectX;
+    let connectY;
     if (dir === 'right') {
       anchorX = pos.x + pos.w / 2 + 6;
       anchorY = pos.y;
@@ -237,60 +242,59 @@ export function ExplodeStageSvg({
           transition: 'opacity 260ms ease-out',
         }}
       >
-      {/* Faint dashed tether lines back to bottom-center dock */}
-      <g>
-        {dockLines.map((line) => {
-          const isHovered = hoveredPartId === line.partId;
-          const dimmed = hoveredPartId && !isHovered;
-          const strokeColor = isHovered
-            ? line.status === 'VAGUE'
-              ? '#F07030'
-              : '#F5F5F5'
-            : line.status === 'VAGUE'
-              ? 'rgba(240, 112, 48, 0.24)'
-              : 'rgba(255, 255, 255, 0.13)';
-          return (
-            <path
-              key={line.id}
-              data-explode-line
-              d={line.d}
-              fill="none"
-              stroke={strokeColor}
-              strokeWidth={isHovered ? 1.4 : 1}
-              strokeDasharray="3 6"
-              opacity={dimmed ? 0.22 : isHovered ? 0.92 : 0.78}
-            />
-          );
-        })}
-      </g>
+        {/* Faint dashed tether lines back to bottom-center dock */}
+        <g>
+          {dockLines.map((line) => {
+            const isHovered = hoveredPartId === line.partId;
+            const dimmed = hoveredPartId && !isHovered;
+            const strokeColor = isHovered
+              ? line.status === 'VAGUE'
+                ? '#F07030'
+                : '#F5F5F5'
+              : line.status === 'VAGUE'
+                ? 'rgba(240, 112, 48, 0.24)'
+                : 'rgba(255, 255, 255, 0.13)';
+            return (
+              <path
+                key={line.id}
+                data-explode-line
+                d={line.d}
+                fill="none"
+                stroke={strokeColor}
+                strokeWidth={isHovered ? 1.4 : 1}
+                strokeDasharray="3 6"
+                opacity={dimmed ? 0.22 : isHovered ? 0.92 : 0.78}
+              />
+            );
+          })}
+        </g>
 
-      {/* Thin dashed arcs connecting word parts in reading order */}
-      <g>
-        {readingArcs.map((arc) => {
-          const touchesHover =
-            hoveredPartId === arc.fromId || hoveredPartId === arc.toId;
-          const dimmed = hoveredPartId && !touchesHover;
-          return (
-            <path
-              key={arc.id}
-              data-explode-line
-              d={arc.d}
-              fill="none"
-              stroke={
-                touchesHover
-                  ? '#F07030'
-                  : arc.isOrange
-                    ? 'rgba(240, 112, 48, 0.48)'
-                    : 'rgba(255, 255, 255, 0.28)'
-              }
-              strokeWidth={touchesHover ? 1.8 : 1.25}
-              strokeDasharray="6 5"
-              opacity={dimmed ? 0.18 : 0.92}
-            />
-          );
-        })}
-      </g>
-
+        {/* Thin dashed arcs connecting word parts in reading order */}
+        <g>
+          {readingArcs.map((arc) => {
+            const touchesHover =
+              hoveredPartId === arc.fromId || hoveredPartId === arc.toId;
+            const dimmed = hoveredPartId && !touchesHover;
+            return (
+              <path
+                key={arc.id}
+                data-explode-line
+                d={arc.d}
+                fill="none"
+                stroke={
+                  touchesHover
+                    ? '#F07030'
+                    : arc.isOrange
+                      ? 'rgba(240, 112, 48, 0.48)'
+                      : 'rgba(255, 255, 255, 0.28)'
+                }
+                strokeWidth={touchesHover ? 1.8 : 1.25}
+                strokeDasharray="6 5"
+                opacity={dimmed ? 0.18 : 0.92}
+              />
+            );
+          })}
+        </g>
       </svg>
 
       {/* Top-layer hover leader line & opaque mini readout card (strictly above z-30 part cards) */}
@@ -357,4 +361,3 @@ export function ExplodeStageSvg({
     </>
   );
 }
-

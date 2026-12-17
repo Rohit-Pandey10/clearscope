@@ -2,11 +2,12 @@ const STATUS_LABEL = { covered: 'Confirmed', unclear: 'Unclear', missing: 'Missi
 
 // Plain-text version of everything on screen, using the user's edits.
 export function buildExportText({ source, result, briefValues, checklist, questions }) {
+  if (!result) return '';
   const lines = ['PROJECT BRIEF (draft)', '', 'Original request:', ...source.split('\n').map((l) => `> ${l}`), ''];
   lines.push('Brief');
   for (const s of result.brief.sections) {
     const v = (briefValues[s.key] ?? s.value).trim() || 'To be confirmed';
-    lines.push(`- ${s.label} [${STATUS_LABEL[s.status]}]: ${v}`);
+    lines.push(`- ${s.label} [${STATUS_LABEL[s.status] ?? 'Missing'}]: ${v}`);
   }
   if (result.brief.otherConfirmed.length) {
     lines.push('', 'Other confirmed details');
@@ -18,7 +19,10 @@ export function buildExportText({ source, result, briefValues, checklist, questi
     unclear.forEach((i) => lines.push(`- "${i.quote}": ${i.reason ?? 'needs a concrete value'}`));
   }
   lines.push('', 'Deliverables checklist');
-  checklist.forEach((c) => lines.push(`${c.done ? '[x]' : '[ ]'} ${c.text}`));
+  checklist
+    .map((c) => ({ ...c, text: String(c?.text ?? c?.title ?? '').trim() }))
+    .filter((c) => c.text.length > 0)
+    .forEach((c) => lines.push(`${c.done ? '[x]' : '[ ]'} ${c.text}`));
   lines.push('', 'Questions for the client');
   questions.forEach((q, i) => lines.push(`${i + 1}. ${q.text}`));
   return lines.join('\n') + '\n';

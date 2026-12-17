@@ -7,14 +7,19 @@ import {
   ListChecks,
   Settings,
   Share2,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 import { useScope } from '../../context/ScopeContext.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { cn } from '../../lib/utils.js';
 
 export default function Sidebar({ open, onClose }) {
-  const { questions, serverHealth } = useScope();
-  const pendingQuestions = questions.filter((q) => q.status !== 'resolved').length;
+  const { analysisResult, questions } = useScope();
+  const { authenticated, user } = useAuth();
+  const pendingQuestions = analysisResult
+    ? questions.filter((q) => q.status !== 'resolved').length
+    : 0;
 
   const navItems = [
     { to: '/dashboard', label: 'Overview', icon: Inbox },
@@ -28,6 +33,7 @@ export default function Sidebar({ open, onClose }) {
     { to: '/gap-radar', label: 'Baseline Coverage', icon: AlertCircle },
     { to: '/deliverables', label: 'Brief', icon: FileText },
     { to: '/integrations', label: 'Export & Sharing', icon: Share2 },
+    { to: '/auth', label: authenticated ? 'Account' : 'Sign in', icon: ShieldCheck },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
@@ -50,11 +56,12 @@ export default function Sidebar({ open, onClose }) {
       <aside
         aria-label="Floating workspace sidebar"
         aria-hidden={!open}
+        data-open={open ? 'true' : 'false'}
         className={cn(
-          'workspace-glass fixed left-4 top-20 bottom-4 z-40 flex w-60 flex-col rounded-[14px] border border-white/[0.1] transition-[transform,opacity] duration-200 ease-out',
+          'workspace-glass fixed left-4 top-20 bottom-4 z-40 flex w-60 flex-col rounded-[14px] border border-white/[0.1] transition-[transform,opacity,visibility] duration-200 ease-out',
           open
-            ? 'translate-x-0 opacity-100 pointer-events-auto'
-            : '-translate-x-[calc(100%+2rem)] opacity-0 pointer-events-none'
+            ? 'translate-x-0 opacity-100 visible pointer-events-auto'
+            : '-translate-x-[calc(100%+2rem)] opacity-0 invisible pointer-events-none'
         )}
       >
         <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
@@ -111,20 +118,14 @@ export default function Sidebar({ open, onClose }) {
           })}
         </nav>
 
-        {/* Server status footer */}
+        {/* Session footer */}
         <div className="border-t border-white/[0.08] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                'h-2 w-2 shrink-0 rounded-full',
-                serverHealth.ok
-                  ? 'bg-[#F07030] shadow-[0_0_8px_rgba(240,112,48,0.8)]'
-                  : 'bg-[#757068]'
-              )}
-              aria-hidden="true"
-            />
-            <span className="text-xs text-[#A39E96]">
-              {serverHealth.ok ? 'Backend online' : 'Backend offline'}
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="truncate text-[#F3EFE8]">
+              {authenticated && user ? user.name || user.email : 'Guest mode'}
+            </span>
+            <span className="shrink-0 text-[11px] text-[#757068]">
+              {authenticated ? 'Synced' : 'Browser only'}
             </span>
           </div>
         </div>
