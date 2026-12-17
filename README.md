@@ -36,16 +36,14 @@ Standard AI summaries silently guess what *"modern"* or *"clean"* means and inve
 
 ## How It Works
 
-```text
-Raw Client Message
-   ↓
-Extractor Chain (Groq → Gemini → Deterministic Rules)
-   ↓
-Verbatim & Constraint Verifier (blocks unquoted claims, vague deferrals & illogical values)
-   ↓
-Exploded Scope Canvas (Unclear · Confirmed · Missing)
-   ↕  Inline answers or multi-turn Client Reply Re-Scan
-Verified Project Brief (Copy · .md · PDF · Follow-up)
+```mermaid
+flowchart LR
+  A["Raw Client Message"] --> B["Extractor Chain (Groq / Gemini / Rules)"]
+  B --> C["Verbatim & Constraint Verifier"]
+  C --> D["Exploded Scope Canvas"]
+  D --> E["Inline Answers or Reply Re-Scan"]
+  E --> D
+  D --> F["Verified Brief (Copy / .md / PDF / Follow-up)"]
 ```
 
 ---
