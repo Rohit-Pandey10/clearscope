@@ -1,10 +1,20 @@
+<div align="center">
+
 # ClearScope
 
 **Turn vague client requests into clear decisions.**
 
-**Live demo:** https://clearscope-eight.vercel.app
+[![CI](https://img.shields.io/github/actions/workflow/status/Rohit-Pandey10/clearscope/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/Rohit-Pandey10/clearscope/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D18-339933?style=flat-square)](package.json)
+
+[**Live Demo**](https://clearscope-eight.vercel.app) · [**Quick Start**](#quick-start) · [**API Reference**](backend/API.md) · [**Report an Issue**](https://github.com/Rohit-Pandey10/clearscope/issues)
+
+<br />
 
 ![ClearScope — Turn vague requests into clear decisions](frontend/public/og-image.png)
+
+</div>
 
 ClearScope analyses raw client messages (emails, Slack notes, WhatsApp briefs, or mixed-language requests) and separates **confirmed requirements**, **vague wording**, and **missing project details** — tracing every finding back to the exact verbatim words that started it, without presenting an assumption as a client fact.
 
@@ -16,22 +26,89 @@ Client requests often arrive like:
 > *"We need a modern website with a clean dashboard and Stripe checkout by Friday."*
 
 Standard AI summaries silently guess what *"modern"* or *"clean"* means and invent missing scope. ClearScope refuses to hallucinate:
-1. **Verbatim Quote Verification:** Every extracted item is verified against the original message (`source.slice(start, end) === quote`). Unverified LLM claims are rejected before reaching the UI.
-2. **Vague-Word, Baseline & Constraint Guards:** Subjective terms (`modern`, `clean`, `fast`, `soon`) are flagged as unclear, 5 core project dimensions (`scope`, `timeline`, `content`, `acceptance`, `budget`) plus project-type slots are checked for coverage, and illogical values (negative budgets, past dates, vague deferrals) are blocked.
-3. **Multi-Turn Client Reply Re-Scan:** Paste follow-up replies from clients to automatically resolve open items, measure clarity improvement, and link every confirmed detail back to its exact quoted source.
-4. **Source-Traced Brief & Client-Ready Exports:** Answers update the Project Brief in real time — ready to copy, download as Markdown, export as PDF, or turn into a concise follow-up message.
+
+1. **Verbatim Quote Verification** — Every extracted item is verified against the original message (`source.slice(start, end) === quote`). Unverified LLM claims are rejected before reaching the UI.
+2. **Vague-Word, Baseline & Constraint Guards** — Subjective terms (`modern`, `clean`, `fast`, `soon`) are flagged as unclear, 5 core project dimensions (`scope`, `timeline`, `content`, `acceptance`, `budget`) plus project-type slots are checked for coverage, and illogical values (negative budgets, past dates, vague deferrals) are blocked.
+3. **Multi-Turn Client Reply Re-Scan** — Paste follow-up replies from clients to automatically resolve open items, measure clarity improvement, and link every confirmed detail back to its exact quoted source.
+4. **Source-Traced Brief & Client-Ready Exports** — Answers update the Project Brief in real time — ready to copy, download as Markdown, export as PDF, or turn into a concise follow-up message.
+
+---
+
+## How It Works
+
+```mermaid
+flowchart LR
+  A["Raw Client Message"] --> B["Extractor Chain (Groq / Gemini / Rules)"]
+  B --> C["Verbatim & Constraint Verifier"]
+  C --> D["Exploded Scope Canvas"]
+  D --> E["Inline Answers or Reply Re-Scan"]
+  E --> D
+  D --> F["Verified Brief (Copy / .md / PDF / Follow-up)"]
+```
 
 ---
 
 ## Key Features
 
-- **Exploded Scope Workspace (`/`):** Paste any client message or pick a sample, explode it into overlap-free interactive phrase and requirement tiles, inspect clarity/vagueness in the focus panel, answer questions inline, and generate a structured brief.
-- **Adaptive & Custom Project-Type Checklists:** Automatically detects project types (`Marketing Site`, `Web App`, `E-commerce`, `Mobile App`), supports multi-select overrides, and lets you enter a custom project type (`+ Custom`) to generate tailored LLM-suggested decision tiles.
-- **Client Reply Re-Scan & Provenance Citations:** Paste client follow-up messages across multiple turns to promote newly answered slots, track clarity deltas, edit saved replies, and inspect verbatim quote provenance.
-- **Export & Follow-Up Suite:** Copy the brief, download `.md`, export a print-ready PDF, or draft ready-to-send WhatsApp, Slack, and Email follow-ups listing only unresolved questions.
-- **Idea History & Chat Workspace (`/history`):** Revisit past client requests, clarify open questions through an interactive chat thread, and switch seamlessly between chat and the exploded canvas.
-- **Resilient Extractor Chain:** Runs **Groq → Gemini → deterministic rule-based fallback** (including mixed-language/Hinglish handling), so the app works reliably even offline or without LLM API keys.
-- **Optional Google OAuth & Cloud Sync (`/auth`):** Works in local guest mode out of the box, with optional Google sign-in and MongoDB-backed workspace, idea history, and 30-day TTL draft persistence.
+- **Exploded Scope Workspace (`/`)** — Paste any client message or pick a sample, explode it into overlap-free interactive phrase and requirement tiles, inspect items in the focus panel, answer inline, and generate a structured brief.
+- **Adaptive & Custom Project-Type Checklists** — Auto-detects project types (`Marketing Site`, `Web App`, `E-commerce`, `Mobile App`), supports multi-select overrides, and lets you add a custom project type (`+ Custom`) for tailored LLM-suggested decision tiles.
+- **Client Reply Re-Scan & Provenance Citations** — Paste client follow-up messages across multiple turns to promote newly answered slots, track clarity deltas, edit saved replies, and inspect verbatim quote provenance.
+- **Export & Follow-Up Suite** — Copy the brief, download `.md`, export a print-ready PDF, or draft ready-to-send WhatsApp, Slack, and Email follow-ups listing only unresolved questions.
+- **Idea History & Chat Workspace (`/history`)** — Revisit past client requests, clarify open questions through an interactive chat thread, and switch seamlessly between chat and the exploded canvas.
+- **Resilient Extractor Chain** — Runs **Groq → Gemini → deterministic rule-based fallback** (including mixed-language/Hinglish handling), so the app works reliably even offline or without LLM API keys.
+- **Optional Google OAuth & Cloud Sync (`/auth`)** — Works in local guest mode out of the box, with optional Google sign-in and MongoDB-backed workspace, idea history, and 30-day TTL draft persistence.
+
+---
+
+## Quick Start
+
+**Prerequisites:** [Node.js](https://nodejs.org/) `>= 18`
+
+```bash
+git clone https://github.com/Rohit-Pandey10/clearscope.git
+cd clearscope
+npm install
+npm run dev             # builds frontend and starts the app on http://localhost:3000
+```
+
+For hot-reloading frontend development alongside the API server:
+
+```bash
+# Terminal 1 (API on :8080)
+PORT=8080 npm run dev:backend
+
+# Terminal 2 (Vite dev server on http://localhost:5173, proxies /api to :8080)
+npm run dev:frontend
+```
+
+> **Works out of the box:** No API keys or database are required to run locally — ClearScope falls back to its deterministic rule-based extractor when LLM keys are unset, and stores guest state in browser `localStorage` when MongoDB is unset.
+
+### Optional Environment Variables
+
+Copy `.env.example` to `.env` if you want to enable optional integrations:
+
+| Variable(s) | Unlocks |
+| :--- | :--- |
+| `GROQ_API_KEY`, `GEMINI_API_KEY` | LLM extraction, project-type classification & custom slot suggestions (auto-falls back to deterministic rules) |
+| `MONGODB_URI`, `MONGODB_DB` | Cloud workspace sync, idea history persistence & 30-day TTL drafts |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_URL` | Google OAuth sign-in (`/auth`) |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Distributed rate limiting (falls back to in-memory limiter locally) |
+
+### Available Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Build `frontend/dist` and start `backend` on `http://localhost:3000` (or `PORT`) |
+| `npm run dev:backend` | Run `backend` in watch mode (`node --watch src/server.js`) |
+| `npm run dev:frontend` | Run Vite dev server on `http://localhost:5173` (proxies `/api` and `/auth/callback` to `:8080`) |
+| `npm run build` | Build production frontend bundle into `frontend/dist` |
+| `npm start` | Start `backend` (serves `frontend/dist` automatically unless `SERVE_STATIC=false`) |
+| `npm test` | Run all backend (`node --test`) and frontend (`node --test` + `vitest`) tests |
+| `npm run test:backend` | Run backend tests only |
+| `npm run test:frontend` | Run frontend unit & component tests only |
+| `npm run eval` | Run offline rule-mode evaluation (`backend/eval/report-rules.md`) |
+| `npm run eval:llm` | Run Groq/Gemini + plain-chatbot baseline evaluation (requires API key) |
+| `npm run fixtures` | Regenerate `backend/fixtures/*.json` |
 
 ---
 
@@ -45,7 +122,8 @@ Standard AI summaries silently guess what *"modern"* or *"clean"* means and inve
 | **Persistence** | MongoDB (optional) | User accounts, idea history threads, workspace sync, and 30-day TTL draft snapshots |
 | **Testing & Eval** | `node --test`, Vitest, custom eval harness | Unit, component, integration, adversarial, failover, and 20-message evaluation suite |
 
-### Repository Structure
+<details>
+<summary><strong>Repository Structure</strong></summary>
 
 ```text
 clearscope/
@@ -75,43 +153,7 @@ clearscope/
 └── scripts/dev.mjs      # Concurrent frontend + backend dev runner
 ```
 
----
-
-## Quick Start
-
-```bash
-npm install
-cp .env.example .env    # optional: add GROQ_API_KEY / GEMINI_API_KEY / MONGODB_URI
-npm run dev             # builds frontend and starts the app on http://localhost:3000
-```
-
-For hot-reloading frontend development alongside the API server:
-
-```bash
-# Terminal 1 (API on :8080)
-PORT=8080 npm run dev:backend
-
-# Terminal 2 (Vite dev server on http://localhost:5173, proxies /api to :8080)
-npm run dev:frontend
-```
-
-> **Works out of the box:** No API keys or database are required to run locally — ClearScope automatically uses its deterministic rule-based extractor when `GROQ_API_KEY` and `GEMINI_API_KEY` are unset, and stores guest state in browser `localStorage` when `MONGODB_URI` is unset.
-
-### Available Scripts
-
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Build `frontend/dist` and start `backend` on `http://localhost:3000` (or `PORT`) |
-| `npm run dev:backend` | Run `backend` in watch mode (`node --watch src/server.js`) |
-| `npm run dev:frontend` | Run Vite dev server on `http://localhost:5173` (proxies `/api` and `/auth/callback` to `:8080`) |
-| `npm run build` | Build production frontend bundle into `frontend/dist` |
-| `npm start` | Start `backend` (serves `frontend/dist` automatically unless `SERVE_STATIC=false`) |
-| `npm test` | Run all backend (`node --test`) and frontend (`node --test` + `vitest`) tests |
-| `npm run test:backend` | Run backend tests only |
-| `npm run test:frontend` | Run frontend unit & component tests only |
-| `npm run eval` | Run offline rule-mode evaluation (`backend/eval/report-rules.md`) |
-| `npm run eval:llm` | Run Groq/Gemini + plain-chatbot baseline evaluation (requires API key) |
-| `npm run fixtures` | Regenerate `backend/fixtures/*.json` |
+</details>
 
 ---
 
@@ -125,3 +167,11 @@ Full contract in [`backend/API.md`](backend/API.md). Key endpoints:
 - `GET/POST /api/history`, `GET/PATCH/DELETE /api/history/:id` — Authenticated idea history and chat thread persistence.
 - `POST /api/drafts` & `GET /api/drafts/:id` — Optional 30-day TTL draft persistence (when `MONGODB_URI` is configured).
 - `GET /api/auth/url`, `GET /api/auth/me`, `POST /api/auth/logout`, `GET/PUT/DELETE /api/workspace` — Optional Google OAuth and cloud workspace sync.
+
+---
+
+## Contributing & License
+
+Pull requests are welcome. Run `npm test` before opening a PR to verify both backend and frontend suites pass.
+
+Distributed under the [MIT License](LICENSE).
