@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import fixture from './test/real-estate.json';
 import { AppRoutes } from './App.jsx';
+import { computeTooltipPlacement } from './components/explode/ExplodeTooltipPortal.jsx';
 
 afterEach(() => {
   cleanup();
@@ -418,5 +419,237 @@ describe('ClearScope Unified Main View & Auth', () => {
     expect(screen.getByTestId('chat-message-list').textContent).toContain(
       'Build a modern SaaS analytics dashboard for 500 users.'
     );
+  });
+
+  it('shows AI-assisted detection, prompts when empty, lets users switch Marketing to E-commerce, and handles 429 rate-limit cooldown gracefully', async () => {
+    const analyzeCalls = [];
+    let simulateRateLimit = false;
+
+    globalThis.fetch = vi.fn(async (url, init) => {
+      const s = String(url);
+      if (s.endsWith('/api/health')) {
+        return { ok: true, json: async () => ({ ok: true, drafts: false, mongodb: false, googleAuth: true }) };
+      }
+      if (s.endsWith('/api/auth/me')) {
+        return { ok: true, json: async () => ({ authenticated: false, connected: false, user: null, storageMode: 'local' }) };
+      }
+      if (s.endsWith('/api/analyze')) {
+        if (simulateRateLimit) {
+          return {
+            ok: false,
+            status: 429,
+            headers: new Headers({ 'Retry-After': '42' }),
+            json: async () => ({ error: 'rate_limited', retryAfter: 42 }),
+          };
+        }
+        const body = init?.body ? JSON.parse(init.body) : {};
+        analyzeCalls.push(body);
+        const text = body.text || '';
+        const detectedTypes = /law firm|landing page/i.test(text)
+          ? ['marketing']
+          : /amazon|clothing|candles/i.test(text)
+            ? ['ecommerce']
+            : [];
+        const selectedTypes = Array.isArray(body.projectTypes) ? body.projectTypes : detectedTypes;
+        return {
+          ok: true,
+          json: async () => ({
+            ...fixture,
+            source: text,
+            detectedTypes,
+            selectedTypes,
+            projectTypeDetection: {
+              types: detectedTypes,
+              confidence: detectedTypes.length ? 'high' : 'none',
+            },
+          }),
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    // Before analysis, no chip is selected and prompt asks "What kind of project is this?"
+    expect(screen.getByTestId('project-type-detected-note').textContent).toContain('What kind of project is this?');
+    for (const typeId of ['marketing', 'webapp', 'ecommerce', 'mobile']) {
+      expect(document.querySelector(`[data-project-type-chip="${typeId}"]`).getAttribute('aria-pressed')).toBe('false');
+    }
+
+    const textarea = screen.getByLabelText(/original client message/i, { selector: 'textarea' });
+    await user.clear(textarea);
+    await user.type(textarea, 'Need a landing page for my law firm');
+
+    // Analyse -> server AI classifies as Marketing Site (AI-assisted)
+    await user.click(screen.getByRole('button', { name: /analyse/i }));
+    expect(await screen.findByTestId('explode-counters')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByTestId('project-type-detected-note').textContent).toContain('Detected: Marketing Site (AI-assisted)');
+    });
+    expect(document.querySelector('[data-project-type-chip="marketing"]').getAttribute('aria-pressed')).toBe('true');
+
+    // Switch from Marketing Site to E-commerce while in results
+    await user.click(document.querySelector('[data-project-type-chip="marketing"]'));
+    await user.click(document.querySelector('[data-project-type-chip="ecommerce"]'));
+
+    // Re-ran /api/analyze with the updated projectTypes
+    await waitFor(() => {
+      expect(analyzeCalls.some((c) => Array.isArray(c.projectTypes) && c.projectTypes.includes('ecommerce'))).toBe(true);
+    });
+
+    // Open Brief card and confirm Universal & E-commerce specific groupings + To be confirmed slots
+    await user.click(screen.getByRole('button', { name: /generate brief/i }));
+    const reqs = await screen.findByTestId('brief-grouped-requirements');
+    expect(reqs.textContent).toContain('Universal');
+    expect(reqs.textContent).toContain('E-commerce specific');
+    expect(reqs.textContent).toContain('Payment gateway');
+    expect(reqs.textContent).toContain('Catalog size');
+    expect(reqs.textContent).toContain('Shipping rules');
+    expect(reqs.textContent).toContain('Tax rules');
+    expect(reqs.textContent).toContain('To be confirmed');
+
+    // Verify 429 rate-limit shows friendly message and disables Analyse button
+    cleanup();
+    localStorage.clear();
+    simulateRateLimit = true;
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+    await user.click(screen.getByRole('button', { name: /analyse/i }));
+    const alert = await screen.findByTestId('analyze-status-alert');
+    expect(alert.textContent).toMatch(/Too many requests\. Please try again in 4\d seconds\./i);
+    expect(document.getElementById('explode-analyse-btn').disabled).toBe(true);
+
+    // Also verify 390px mobile grouped results view with gibberish (empty types -> none selected)
+    cleanup();
+    localStorage.clear();
+    simulateRateLimit = false;
+    const originalWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { value: 390, writable: true, configurable: true });
+    try {
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      );
+      const mobileTextarea = screen.getByLabelText(/original client message/i, { selector: 'textarea' });
+      await user.clear(mobileTextarea);
+      await user.type(mobileTextarea, 'blorb flibberish qwertyuiop');
+      await user.click(screen.getByRole('button', { name: /analyse/i }));
+      await screen.findByTestId('mobile-exploded-parts');
+      expect(screen.getByTestId('project-type-detected-note').textContent).toContain('What kind of project is this?');
+      for (const typeId of ['marketing', 'webapp', 'ecommerce', 'mobile']) {
+        expect(document.querySelector(`[data-project-type-chip="${typeId}"]`).getAttribute('aria-pressed')).toBe('false');
+      }
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: originalWidth, writable: true, configurable: true });
+    }
+  });
+
+  it('renders a single top-level portal tooltip above every tile on desktop (1440px) and tap-to-toggle / tap-outside-to-close on mobile (390px)', async () => {
+    // 1) Unit check: flips below when no room above, clamps to viewport edges
+    const topEdgePlacement = computeTooltipPlacement({
+      anchorRect: { left: 20, top: 18, right: 200, bottom: 88, width: 180, height: 70 },
+      vw: 390,
+      vh: 844,
+      isMobile: true,
+    });
+    expect(topEdgePlacement.dir).toBe('below');
+    expect(topEdgePlacement.cardX).toBeGreaterThanOrEqual(12);
+    expect(topEdgePlacement.cardX + topEdgePlacement.cardW).toBeLessThanOrEqual(390 - 12);
+    expect(topEdgePlacement.cardY).toBeGreaterThanOrEqual(88);
+
+    const user = userEvent.setup();
+    const originalW = window.innerWidth;
+    const originalH = window.innerHeight;
+
+    // 2) Desktop (1440x900): hover every tile, confirm single body-portal tooltip at z-index 9999 + pointer-events none + tile wrapper z-index 50
+    Object.defineProperty(window, 'innerWidth', { value: 1440, writable: true, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 900, writable: true, configurable: true });
+    try {
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      );
+
+      await user.click(screen.getByRole('button', { name: /online store/i }));
+      await user.click(screen.getByRole('button', { name: /analyse/i }));
+      const stage = await screen.findByTestId('explode-stage');
+
+      const tiles = Array.from(stage.querySelectorAll('[data-explode-part]'));
+      expect(tiles.length).toBeGreaterThan(0);
+
+      for (const tile of tiles) {
+        await user.hover(tile);
+        const tooltips = document.querySelectorAll('[data-testid="explode-portal-tooltip"]');
+        expect(tooltips.length).toBe(1);
+        const tip = tooltips[0];
+        // Attached to document.body, NOT trapped inside explode-stage (z-10)
+        expect(stage.contains(tip)).toBe(false);
+        expect(document.body.contains(tip)).toBe(true);
+        expect(Number(tip.style.zIndex)).toBeGreaterThanOrEqual(9999);
+        expect(tip.style.pointerEvents).toBe('none');
+        expect(tip.getAttribute('data-tooltip-part-id')).toBe(tile.getAttribute('data-explode-part'));
+        // Hovered tile wrapper raised to z-index 50
+        const wrap = tile.closest('[data-explode-part-wrap]');
+        expect(Number(wrap.style.zIndex)).toBe(50);
+        // Clamped within 1440x900 viewport
+        const left = parseFloat(tip.style.left);
+        const top = parseFloat(tip.style.top);
+        const width = parseFloat(tip.style.width);
+        expect(left).toBeGreaterThanOrEqual(12);
+        expect(left + width).toBeLessThanOrEqual(1440 - 12);
+        expect(top).toBeGreaterThanOrEqual(12);
+        expect(top).toBeLessThanOrEqual(900 - 12);
+      }
+    } finally {
+      cleanup();
+      localStorage.clear();
+    }
+
+    // 3) Mobile (390px): tap opens one tooltip, tapping another replaces it, tapping outside closes it
+    Object.defineProperty(window, 'innerWidth', { value: 390, writable: true, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 844, writable: true, configurable: true });
+    try {
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      );
+
+      await user.click(screen.getByRole('button', { name: /analyse/i }));
+      const mobileList = await screen.findByTestId('mobile-exploded-parts');
+      const mobileTiles = Array.from(mobileList.querySelectorAll('[data-explode-part]'));
+      expect(mobileTiles.length).toBeGreaterThan(1);
+
+      // Tap first tile -> opens 1 portal tooltip
+      await user.click(mobileTiles[0]);
+      expect(document.querySelectorAll('[data-testid="explode-portal-tooltip"]').length).toBe(1);
+      expect(
+        document.querySelector('[data-testid="explode-portal-tooltip"]').getAttribute('data-tooltip-part-id')
+      ).toBe(mobileTiles[0].getAttribute('data-explode-part'));
+
+      // Tap second tile -> still only 1 tooltip open, switched to second tile
+      await user.click(mobileTiles[1]);
+      expect(document.querySelectorAll('[data-testid="explode-portal-tooltip"]').length).toBe(1);
+      expect(
+        document.querySelector('[data-testid="explode-portal-tooltip"]').getAttribute('data-tooltip-part-id')
+      ).toBe(mobileTiles[1].getAttribute('data-explode-part'));
+
+      // Tap outside -> closes tooltip
+      await user.click(document.body);
+      expect(document.querySelectorAll('[data-testid="explode-portal-tooltip"]').length).toBe(0);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: originalW, writable: true, configurable: true });
+      Object.defineProperty(window, 'innerHeight', { value: originalH, writable: true, configurable: true });
+    }
   });
 });

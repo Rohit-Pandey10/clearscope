@@ -6,6 +6,7 @@ import { analyzeLandingLocally } from './landingAnalyzer.js';
 import { isNonAnswer, verifyAnswer } from './answerCheck.js';
 import { buildMarkdownSpec, computeReadiness, mapAnalysisToWorkspace } from '../data/defaultScope.js';
 import { buildExplodedModel } from '../components/explode/explodeParts.js';
+import { computeExplodedLayout, getHudExclusionZones } from '../components/explode/explodeLayout.js';
 
 test('segments reassemble to the original text and mark exact spans', () => {
   const source = 'Build a modern website quickly.';
@@ -184,5 +185,47 @@ test('buildMarkdownSpec returns empty without analysisResult, puts original requ
   assert.doesNotMatch(md, /undefined/);
   assert.match(md, /Timeline & launch date:\*\* Unclear/);
   assert.match(md, /Budget & constraints:\*\* Missing/);
+});
+
+test('computeExplodedLayout keeps all tiles (including Content & assets) clear of the top-left terminal and each other at 1440x900', () => {
+  const model = buildExplodedModel({
+    rawText:
+      'Hey, I want a website like Amazon but for my clothing brand. People should be able to order and pay easily. Let me know the price and how soon you can finish it.',
+    selectedTypes: ['ecommerce'],
+  });
+  const vw = 1440;
+  const vh = 900;
+  const items = computeExplodedLayout(model.parts, vw, vh);
+  const { obstacles } = getHudExclusionZones(vw, vh);
+
+  // Every tile must stay completely outside every HUD exclusion zone (including top-left terminal)
+  for (const item of items) {
+    const r = {
+      l: item.x - item.w / 2,
+      r: item.x + item.w / 2,
+      t: item.y - item.h / 2,
+      b: item.y + item.h / 2,
+    };
+    for (const obs of obstacles) {
+      const ox = Math.max(0, Math.min(r.r, obs.right) - Math.max(r.l, obs.left));
+      const oy = Math.max(0, Math.min(r.b, obs.bottom) - Math.max(r.t, obs.top));
+      assert.equal(
+        ox * oy,
+        0,
+        `Tile ${item.id} overlaps HUD obstacle (${JSON.stringify(obs)})`
+      );
+    }
+  }
+
+  // No two tiles may overlap each other
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i];
+      const b = items[j];
+      const ox = Math.max(0, Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2));
+      const oy = Math.max(0, Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2));
+      assert.equal(ox * oy, 0, `Tiles ${a.id} and ${b.id} overlap`);
+    }
+  }
 });
 

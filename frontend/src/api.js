@@ -39,16 +39,39 @@ async function request(path, options = {}) {
   let data = null;
   try { data = await res.json(); } catch { /* non-JSON error page */ }
   if (!res.ok) {
-    const err = new Error(data?.error?.message ?? `The server answered with an error (${res.status}).`);
+    const code = typeof data?.error === 'string' ? data.error : (data?.error?.code || null);
+    const retryAfterRaw =
+      data?.retryAfter !== undefined && data?.retryAfter !== null
+        ? Number(data.retryAfter)
+        : Number(res.headers.get('Retry-After'));
+    const retryAfter = Number.isFinite(retryAfterRaw) && retryAfterRaw > 0 ? Math.ceil(retryAfterRaw) : null;
+    const isRateLimited = res.status === 429 || code === 'rate_limited';
+    const message = isRateLimited
+      ? `Too many requests. Please try again in ${retryAfter ?? 60} ${(retryAfter ?? 60) === 1 ? 'second' : 'seconds'}.`
+      : (data?.error?.message ?? (typeof data?.message === 'string' ? data.message : null) ?? `The server answered with an error (${res.status}).`);
+    const err = new Error(message);
     err.status = res.status;
-    err.code = data?.error?.code || null;
+    err.code = code;
+    err.retryAfter = retryAfter;
     err.data = data;
     throw err;
   }
   return data;
 }
 
-export const analyze = (text, signal) => request('/api/analyze', { method: 'POST', body: JSON.stringify({ text }), signal });
+export const analyze = (text, signalOrOptions) => {
+  const isOptionsObj =
+    signalOrOptions &&
+    typeof signalOrOptions === 'object' &&
+    !('aborted' in signalOrOptions);
+  const signal = isOptionsObj ? signalOrOptions.signal : signalOrOptions;
+  const projectTypes =
+    isOptionsObj && Array.isArray(signalOrOptions.projectTypes)
+      ? signalOrOptions.projectTypes
+      : undefined;
+  const payload = projectTypes !== undefined ? { text, projectTypes } : { text };
+  return request('/api/analyze', { method: 'POST', body: JSON.stringify(payload), signal });
+};
 export const health = () => request('/api/health').catch(() => ({ ok: false, drafts: false, mongodb: false, googleAuth: false }));
 export const saveDraft = (payload) => request('/api/drafts', { method: 'POST', body: JSON.stringify({ payload }) });
 export const loadDraft = (id) => request(`/api/drafts/${encodeURIComponent(id)}`);

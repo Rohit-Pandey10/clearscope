@@ -1,6 +1,8 @@
 import { sanitizeInput } from './lib/sanitize.js';
 import { makeVerifier } from './lib/verifier.js';
-import { BASELINE, guardFor } from './lib/baseline.js';
+import { guardFor } from './lib/baseline.js';
+import { getSlotsForTypes, normalizeProjectTypes } from './lib/slots.js';
+import { getCachedDetection } from './lib/detectProjectType.js';
 import { vagueTermIn } from './lib/lexicon.js';
 import { normalizeWithMap } from './lib/normalize.js';
 import {
@@ -15,10 +17,39 @@ import {
 
 const VERSION = 1;
 
-export async function analyze(rawText, { extract }) {
+export async function analyze(rawText, { extract, detect = null, projectTypes } = {}) {
   const t0 = Date.now();
   const source = sanitizeInput(rawText);
-  const ex = await extract(source);
+
+  // 0) Server-side AI project-type detection with in-memory cache.
+  // When the user clicks a chip (explicit projectTypes array), never re-run detection —
+  // reuse any cached detection result and only re-run extraction for the chosen slot set.
+  const hasExplicitTypes = Array.isArray(projectTypes);
+  let projectTypeDetection;
+  if (hasExplicitTypes) {
+    const cached = typeof detect === 'function'
+      ? await detect(source, { cacheOnly: true }).catch(() => null)
+      : getCachedDetection(source);
+    projectTypeDetection = cached && Array.isArray(cached.types)
+      ? cached
+      : { types: [], confidence: 'none' };
+  } else if (typeof detect === 'function') {
+    const rawDetect = await detect(source).catch(() => null);
+    projectTypeDetection =
+      rawDetect && Array.isArray(rawDetect.types)
+        ? { types: normalizeProjectTypes(rawDetect.types).slice(0, 2), confidence: rawDetect.confidence || (rawDetect.types.length ? 'medium' : 'none') }
+        : { types: [], confidence: 'none' };
+  } else {
+    projectTypeDetection = { types: [], confidence: 'none' };
+  }
+
+  const selectedTypes = hasExplicitTypes
+    ? normalizeProjectTypes(projectTypes)
+    : projectTypeDetection.types;
+  const activeSlots = getSlotsForTypes(selectedTypes);
+  const activeSlotMap = new Map(activeSlots.map((s) => [s.id, s]));
+
+  const ex = await extract(source, { slots: activeSlots, projectTypes: selectedTypes });
   const verify = makeVerifier(source);
 
   // 1) Deterministic quote verification. Failures are removed (and their slot falls back to Missing).
@@ -31,7 +62,8 @@ export async function analyze(rawText, { extract }) {
     const key = `${v.start}:${v.end}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    verified.push({ ...it, quote: v.quote, start: v.start, end: v.end });
+    const baseline = activeSlotMap.has(it.baseline) ? it.baseline : 'none';
+    verified.push({ ...it, baseline, quote: v.quote, start: v.start, end: v.end });
   }
 
   // 2) Deterministic guards: a "confirmed" item must be concrete and non-vague.
@@ -49,12 +81,21 @@ export async function analyze(rawText, { extract }) {
   verified.sort((a, b) => a.start - b.start);
   const items = verified.map((it, i) => ({ id: `i${i + 1}`, ...it }));
 
-  // 3) Baseline gap check (fixed list, no model).
-  const baseline = BASELINE.map((b) => {
-    const conf = items.filter((i) => i.baseline === b.key && i.status === 'confirmed');
-    const unc = items.filter((i) => i.baseline === b.key && i.status === 'unclear');
+  // 3) Dynamic slot gap check (universal + selected project-type slots, no model decides what is missing).
+  const baseline = activeSlots.map((slot) => {
+    const conf = items.filter((i) => i.baseline === slot.id && i.status === 'confirmed');
+    const unc = items.filter((i) => i.baseline === slot.id && i.status === 'unclear');
     const status = conf.length ? 'covered' : unc.length ? 'unclear' : 'missing';
-    return { key: b.key, label: b.label, status, itemIds: [...conf, ...unc].map((i) => i.id) };
+    return {
+      id: slot.id,
+      key: slot.id,
+      label: slot.label,
+      question: slot.question,
+      group: slot.group,
+      risk: slot.risk,
+      status,
+      itemIds: [...conf, ...unc].map((i) => i.id),
+    };
   });
 
   // 4) Questions: 2-3 distinct questions per vague span + missing baseline/number detectors + contradictions.
@@ -179,7 +220,29 @@ export async function analyze(rawText, { extract }) {
   // 4e) Missing baseline areas: anchor each to an exact literal substring of `source`
   for (const b of baseline) {
     if (b.status === 'missing' && (llmCountByMissingKey.get(b.key) || 0) === 0) {
-      draft.push(...questionsForMissing(b.key, anchorQuote, ctx, source));
+      if (b.group === 'universal') {
+        draft.push(
+          ...questionsForMissing(b.key, anchorQuote, ctx, source).map((q) => ({
+            ...q,
+            slotId: b.id,
+            group: b.group,
+            risk: b.risk,
+          }))
+        );
+      } else if (anchorQuote && source.includes(anchorQuote)) {
+        const slot = activeSlotMap.get(b.key);
+        draft.push({
+          baselineArea: slot?.baselineArea || 'scope',
+          slotId: b.id,
+          group: b.group,
+          risk: b.risk,
+          verbatimQuote: anchorQuote,
+          questionText: b.question,
+          priority: b.risk >= 3 ? 'blocking' : 'nice_to_know',
+          linkedTo: { type: 'missing', key: b.key },
+          tier: 2.5,
+        });
+      }
     }
   }
 
@@ -191,8 +254,12 @@ export async function analyze(rawText, { extract }) {
     sections: baseline.map((b) => {
       const conf = items.filter((i) => i.baseline === b.key && i.status === 'confirmed');
       return {
+        id: b.id,
         key: b.key,
         label: b.label,
+        question: b.question,
+        group: b.group,
+        risk: b.risk,
         status: b.status,
         value: conf.length ? conf.map((i) => i.quote).join('; ') : 'To be confirmed',
         itemIds: conf.map((i) => i.id),
@@ -212,7 +279,14 @@ export async function analyze(rawText, { extract }) {
       .map((i) => ({ id: `c-${i.id}`, text: i.label, kind: 'deliverable', itemId: i.id })),
     ...baseline
       .filter((b) => b.status !== 'covered')
-      .map((b) => ({ id: `c-${b.key}`, text: `Resolve with client: ${b.label}`, kind: 'open', key: b.key })),
+      .map((b) => ({
+        id: `c-${b.key}`,
+        text: `Resolve with client: ${b.label}`,
+        kind: 'open',
+        key: b.key,
+        group: b.group,
+        risk: b.risk,
+      })),
   ];
 
   const warnings = [...ex.warnings];
@@ -224,6 +298,9 @@ export async function analyze(rawText, { extract }) {
   return {
     version: VERSION,
     source,
+    detectedTypes: projectTypeDetection.types,
+    selectedTypes,
+    projectTypeDetection,
     items,
     baseline,
     questions,

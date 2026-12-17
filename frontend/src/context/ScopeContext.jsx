@@ -368,8 +368,8 @@ export function ScopeProvider({ children }) {
     const qResolved = questions.filter((q) => q.status === 'resolved').length;
     const readiness = computeReadiness(gaps);
     const allBaselineCovered =
-      resultBaseline.length === 5 &&
-      resultBaseline.filter((b) => b.status === 'covered').length === 5;
+      resultBaseline.length > 0 &&
+      resultBaseline.filter((b) => b.status === 'covered').length === resultBaseline.length;
 
     const axisValue = (key) => {
       const gap = gaps.find((g) => g.key === key);

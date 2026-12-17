@@ -191,6 +191,9 @@ export function mapAnalysisToWorkspace(result) {
       id: `gap-${b.key}`,
       key: b.key,
       title: b.label,
+      group: b.group || 'universal',
+      risk: b.risk ?? 2,
+      question: b.question || null,
       baselineStatus: b.status, // 'covered' | 'unclear' | 'missing' | 'partial'
       originalBaselineStatus: b.status,
       status: isCovered ? 'resolved' : 'open',
@@ -256,7 +259,7 @@ export function computeReadiness(gaps = []) {
   const confirmed = gaps.filter((g) => g.status === 'resolved' || g.baselineStatus === 'covered').length;
   const partial = gaps.filter((g) => g.status !== 'resolved' && g.baselineStatus === 'partial').length;
   const unresolved = Math.max(0, total - confirmed - partial);
-  const ready = total === 5 && confirmed === 5;
+  const ready = total > 0 && confirmed === total;
   const statusLabel = ready ? 'READY TO BUILD' : 'NOT READY';
   const banner = ready
     ? `SCOPE STATUS: READY TO BUILD (${confirmed}/${total} Confirmed)`

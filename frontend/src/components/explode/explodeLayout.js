@@ -11,14 +11,18 @@
  *    clarity gauge, or the bottom-center "ORIGINAL MESSAGE" dock.
  */
 
-function estimatePartSize(part) {
+function estimatePartSize(part, dense = false) {
   const charLen = Math.max(part.label.length, part.tag.length * 0.72);
   if (part.kind === 'baseline') {
-    const w = Math.max(176, Math.min(224, Math.round(126 + charLen * 5.2)));
-    return { w, h: 72 };
+    const minW = dense ? 156 : 176;
+    const maxW = dense ? 196 : 224;
+    const w = Math.max(minW, Math.min(maxW, Math.round(118 + charLen * 4.8)));
+    return { w, h: dense ? 66 : 72 };
   }
-  const w = Math.max(154, Math.min(228, Math.round(98 + charLen * 7.6)));
-  return { w, h: 76 };
+  const minW = dense ? 144 : 154;
+  const maxW = dense ? 204 : 228;
+  const w = Math.max(minW, Math.min(maxW, Math.round(94 + charLen * 7.2)));
+  return { w, h: dense ? 70 : 76 };
 }
 
 /**
@@ -33,18 +37,18 @@ export function getHudExclusionZones(vw, vh) {
       top: 94,
       bottom: vh - 122, // reserves bottom-center dock & bottom HUD row
     },
-    // Corner HUD obstacle rectangles (padded by 16px breathing room)
+    // Corner HUD obstacle rectangles (padded by generous breathing room so no tile collides with HUD/terminal)
     obstacles: [
-      // Top-left logo + terminal telemetry readout
-      { left: 0, top: 0, right: Math.min(350, vw * 0.25), bottom: 204 },
-      // Top-right object/status counters + sound control
-      { left: vw - Math.min(370, vw * 0.27), top: 0, right: vw, bottom: 138 },
+      // Top-left logo + full terminal telemetry readout (including Universal + project-type group lines)
+      { left: 0, top: 0, right: Math.max(336, Math.min(372, vw * 0.28)), bottom: 262 },
+      // Top-right object/status counters + project-type chip bar
+      { left: vw - Math.min(548, vw * 0.44), top: 0, right: vw, bottom: 184 },
       // Bottom-left hovered part readout terminal
-      { left: 0, top: vh - 170, right: Math.min(370, vw * 0.27), bottom: vh },
+      { left: 0, top: vh - 178, right: Math.min(370, vw * 0.27), bottom: vh },
       // Bottom-right Generate brief CTA
       { left: vw - Math.min(330, vw * 0.24), top: vh - 118, right: vw, bottom: vh },
       // Bottom-center shrunk dock ("ORIGINAL MESSAGE")
-      { left: vw * 0.5 - 205, top: vh - 116, right: vw * 0.5 + 205, bottom: vh },
+      { left: vw * 0.5 - 210, top: vh - 118, right: vw * 0.5 + 210, bottom: vh },
     ],
   };
 }
@@ -87,13 +91,14 @@ export function computeExplodedLayout(parts, vw, vh) {
 
   const wordParts = parts.filter((p) => p.kind === 'word');
   const baseParts = parts.filter((p) => p.kind === 'baseline');
+  const dense = parts.length > 9;
 
   const placed = new Map();
 
   // 1. Place word parts along a crisp left-to-right arc around the center so reading-order arcs flow cleanly
   const wordCount = wordParts.length;
   wordParts.forEach((p, idx) => {
-    const { w, h } = estimatePartSize(p);
+    const { w, h } = estimatePartSize(p, dense);
     const norm = wordCount === 1 ? 0.5 : idx / (wordCount - 1);
     // Spread across the central 68% width, alternating gentle wave heights to mimic an exploded blueprint
     const spreadX = safeW * (wordCount <= 2 ? 0.32 : 0.64);
@@ -119,18 +124,25 @@ export function computeExplodedLayout(parts, vw, vh) {
     });
   });
 
-  // 2. Place the 5 baseline parts on a balanced outer ring (avoiding corner HUD boxes)
-  const baseAngles = [-142, -90, -34, 34, 146]; // degrees around center — avoids top/bottom corners cleanly
-  const rx = safeW * 0.42;
-  const ry = safeH * 0.39;
+  // 2. Place baseline parts (universal + project-type specific) on balanced outer ellipse(s)
+  const defaultFiveAngles = [-142, -90, -34, 34, 146];
+  const rx = safeW * 0.43;
+  const ry = safeH * 0.4;
 
   baseParts.forEach((p, idx) => {
-    const { w, h } = estimatePartSize(p);
-    const deg = baseAngles[idx % baseAngles.length];
+    const { w, h } = estimatePartSize(p, dense);
+    let deg;
+    if (baseParts.length <= 5) {
+      deg = defaultFiveAngles[idx % defaultFiveAngles.length];
+    } else {
+      // Evenly distribute around the outer ring starting from -155°
+      deg = -155 + (idx * 360) / baseParts.length;
+    }
     const rad = (deg * Math.PI) / 180;
-    const x = cx + Math.cos(rad) * rx;
-    const y = cy + Math.sin(rad) * ry;
-    const rot = (idx % 2 === 0 ? 1 : -1) * (1.2 + (idx % 3) * 0.7);
+    const ringScale = baseParts.length > 8 && idx % 2 === 1 ? 0.82 : 1;
+    const x = cx + Math.cos(rad) * rx * ringScale;
+    const y = cy + Math.sin(rad) * ry * ringScale;
+    const rot = (idx % 2 === 0 ? 1 : -1) * (1.1 + (idx % 3) * 0.65);
 
     placed.set(p.id, {
       id: p.id,
@@ -140,8 +152,8 @@ export function computeExplodedLayout(parts, vw, vh) {
       h,
       rotation: Number(rot.toFixed(2)),
       floatPhase: (idx + 7) * 0.92,
-      floatAmpX: 2.8 + (idx % 2) * 1.0,
-      floatAmpY: 3.6 + (idx % 3) * 0.9,
+      floatAmpX: 2.6 + (idx % 2) * 0.9,
+      floatAmpY: 3.2 + (idx % 3) * 0.8,
     });
   });
 
@@ -149,10 +161,10 @@ export function computeExplodedLayout(parts, vw, vh) {
   const items = parts.map((p) => placed.get(p.id));
 
   // 3. Deterministic iterative AABB collision separation + obstacle avoidance
-  const padX = 24;
-  const padY = 22;
+  const padX = dense ? 18 : 24;
+  const padY = dense ? 16 : 22;
 
-  for (let iter = 0; iter < 72; iter++) {
+  for (let iter = 0; iter < 88; iter++) {
     // Pairwise separation
     for (let i = 0; i < items.length; i++) {
       for (let j = i + 1; j < items.length; j++) {
@@ -182,6 +194,16 @@ export function computeExplodedLayout(parts, vw, vh) {
     }
 
     // Push out of corner HUD & dock exclusion zones, then clamp to viewport playfield
+    for (const item of items) {
+      for (const obs of obstacles) {
+        pushOutOfObstacle(item, obs, 12);
+      }
+      clampToBounds(item, bounds);
+    }
+  }
+
+  // Final guarantee pass: keep every tile strictly outside HUD exclusion zones
+  for (let pass = 0; pass < 4; pass++) {
     for (const item of items) {
       for (const obs of obstacles) {
         pushOutOfObstacle(item, obs, 12);
