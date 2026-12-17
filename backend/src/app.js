@@ -24,6 +24,7 @@ import {
   requireRole,
   requireTrustedOrigin,
 } from './middleware/auth.js';
+import { createAnalyzeRateLimiter } from './middleware/rateLimit.js';
 import { createMemoryModels } from './models/index.js';
 import { SESSION_TTL_MS } from './models/Session.js';
 import { ROLES, ROLE_PERMISSIONS } from './models/schemas.js';
@@ -44,10 +45,12 @@ const STATE_COOKIE_BASE = {
 
 export function createApp({
   extract,
+  detect = null,
   drafts = null,
   models = null,
   env = process.env,
   exchangeGoogleCodeFn = exchangeGoogleCode,
+  analyzeRateLimiter = null,
   corsOrigin = '',
   staticDir = '',
 }) {
@@ -362,7 +365,8 @@ export function createApp({
   );
 
   // --- Core Analyzer & Shareable Draft Routes ---
-  const limiter = rateLimit({
+  const analyzeLimiter = analyzeRateLimiter || createAnalyzeRateLimiter({ env });
+  const draftsLimiter = rateLimit({
     windowMs: 60_000,
     limit: 20,
     standardHeaders: true,
@@ -370,11 +374,14 @@ export function createApp({
     message: { error: { code: 'rate_limited', message: 'Too many requests. Please wait a minute and try again.' } },
   });
 
-  app.post('/api/analyze', limiter, async (req, res, next) => {
-    try { res.json(await analyze(req.body?.text, { extract })); } catch (e) { next(e); }
+  app.post('/api/analyze', analyzeLimiter, async (req, res, next) => {
+    try {
+      const projectTypes = Array.isArray(req.body?.projectTypes) ? req.body.projectTypes : undefined;
+      res.json(await analyze(req.body?.text, { extract, detect, projectTypes }));
+    } catch (e) { next(e); }
   });
 
-  app.post('/api/drafts', limiter, async (req, res, next) => {
+  app.post('/api/drafts', draftsLimiter, async (req, res, next) => {
     try {
       if (!activeDrafts) throw new ApiError(503, 'drafts_disabled', 'Saving drafts is not enabled on this server.');
       const payload = req.body?.payload;

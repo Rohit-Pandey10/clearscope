@@ -1,3 +1,5 @@
+import { PROJECT_TYPE_LABELS } from '../../lib/slots.js';
+
 /**
  * Collapsed Project Brief card (BRIEF state) generated dynamically from the exploded parts & answers.
  * Includes working Copy Brief and Download .md buttons plus return to exploded view.
@@ -10,13 +12,25 @@ export function ExplodeBriefCard({
   onBackToExploded,
   onStartOver,
 }) {
-  const { brief, clarityScore } = model;
+  const { brief, clarityScore, detectedTypes = [], selectedTypes = [] } = model;
 
   const badgeClass = (status) => {
     if (status === 'CLEAR') return 'bg-success-container text-on-success-container';
     if (status === 'VAGUE') return 'bg-primary-container text-on-primary-container';
     return 'bg-white/10 text-on-surface-variant';
   };
+
+  const requirementGroups =
+    Array.isArray(brief.groupedBaselineStatuses) && brief.groupedBaselineStatuses.length > 0
+      ? brief.groupedBaselineStatuses
+      : [{ group: 'universal', heading: 'Universal', items: brief.baselineStatuses || [] }];
+
+  const detectedSummary = detectedTypes.length
+    ? `${detectedTypes.map((t) => PROJECT_TYPE_LABELS[t] || t).join(' + ')} (AI-assisted)`
+    : 'Not auto-detected';
+  const activeSummary = selectedTypes.length
+    ? selectedTypes.map((t) => PROJECT_TYPE_LABELS[t] || t).join(' + ')
+    : 'Universal';
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 pointer-events-none">
@@ -27,17 +41,20 @@ export function ExplodeBriefCard({
           data-testid="explode-brief-card"
           className="explode-glass border border-white/15 rounded-xl flex flex-col max-h-[86dvh] text-left overflow-hidden"
         >
-          <div className="overflow-y-auto overflow-x-hidden px-6 pt-5 pb-4">
+          <div className="overflow-y-auto overflow-x-hidden px-4 sm:px-6 pt-5 pb-4">
             <header className="flex items-start justify-between gap-4 pb-3.5 mb-4 border-b border-white/10">
-              <div>
+              <div className="min-w-0">
                 <span className="font-mono-stitch text-[11px] tracking-[0.14em] uppercase text-primary block mb-0.5">
                   ASSEMBLED SPECIFICATION // BRIEF v1.0
                 </span>
-                <h2 className="font-headline text-[26px] leading-[32px] font-bold text-on-surface tracking-tight">
+                <h2 className="font-headline text-[24px] sm:text-[26px] leading-[32px] font-bold text-on-surface tracking-tight">
                   Project Brief
                 </h2>
+                <span className="font-mono-stitch text-[10px] text-on-surface-variant block mt-1">
+                  Checklist: {activeSummary} · Detected: {detectedSummary}
+                </span>
               </div>
-              <div className="text-right">
+              <div className="text-right shrink-0">
                 <span className="font-mono-stitch text-[10px] text-on-surface-variant block">
                   CLARITY SCORE
                 </span>
@@ -81,33 +98,45 @@ export function ExplodeBriefCard({
                 )}
               </section>
 
-              {/* 3. Baseline Statuses */}
-              <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
+              {/* 3. Project Requirements (grouped under Universal and <Type> specific) */}
+              <section
+                data-testid="brief-grouped-requirements"
+                className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5"
+              >
                 <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-surface-variant block mb-2">
                   3. PROJECT REQUIREMENTS
                 </span>
-                <ul className="space-y-1.5">
-                  {brief.baselineStatuses.map((b) => (
-                    <li
-                      key={b.id}
-                      className="flex items-start justify-between gap-2 text-[12.5px] leading-[17px]"
-                    >
-                      <div className="min-w-0">
-                        <span className="text-on-surface font-medium block">{b.label}</span>
-                        <span className="text-[11px] text-on-surface-variant block truncate">
-                          {b.detail}
-                        </span>
-                      </div>
-                      <span
-                        className={`font-mono-stitch text-[10px] px-2 py-0.5 rounded shrink-0 ${badgeClass(
-                          b.status
-                        )}`}
-                      >
-                        {b.status}
-                      </span>
-                    </li>
+                <div className="space-y-3">
+                  {requirementGroups.map((grp) => (
+                    <div key={grp.group} data-slot-group={grp.group}>
+                      <h3 className="font-mono-stitch text-[10px] uppercase tracking-[0.12em] text-primary/90 pb-1 mb-1.5 border-b border-white/10">
+                        {grp.heading}
+                      </h3>
+                      <ul className="space-y-1.5">
+                        {grp.items.map((b) => (
+                          <li
+                            key={b.id}
+                            className="flex items-start justify-between gap-2 text-[12.5px] leading-[17px]"
+                          >
+                            <div className="min-w-0">
+                              <span className="text-on-surface font-medium block">{b.label}</span>
+                              <span className="text-[11px] text-on-surface-variant block truncate">
+                                {b.detail}
+                              </span>
+                            </div>
+                            <span
+                              className={`font-mono-stitch text-[10px] px-2 py-0.5 rounded shrink-0 ${badgeClass(
+                                b.status
+                              )}`}
+                            >
+                              {b.status}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   ))}
-                </ul>
+                </div>
               </section>
             </div>
 

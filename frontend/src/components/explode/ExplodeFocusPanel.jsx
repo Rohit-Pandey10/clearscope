@@ -139,10 +139,12 @@ export function ExplodeFocusPanel({
           {/* Word or Baseline Area Heading */}
           <div className="mb-4">
             <span className="font-mono-stitch text-[10px] uppercase tracking-widest text-on-surface-variant block mb-1">
-              {part.kind === 'word' ? 'CLIENT PHRASE' : 'PROJECT REQUIREMENT'}
+              {part.kind === 'word'
+                ? 'CLIENT PHRASE'
+                : `${(part.groupHeading || 'UNIVERSAL').toUpperCase()} REQUIREMENT`}
             </span>
             <h2 className="text-[26px] sm:text-[28px] leading-[34px] font-semibold tracking-[-0.02em] text-on-surface">
-              {part.kind === 'word' ? `“${part.label}”` : part.label}
+              {part.kind === 'word' ? `“${part.label}”` : part.fullLabel || part.label}
             </h2>
           </div>
 

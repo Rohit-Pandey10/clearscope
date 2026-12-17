@@ -1,6 +1,13 @@
 import { analyzeLandingLocally, mapApiResultToLanding } from '../../lib/landingAnalyzer.js';
 import { verifyAnswer } from '../../lib/answerCheck.js';
-import { MAX_TOTAL_PARTS } from './explodeConfig.js';
+import {
+  getGroupHeading,
+  getSlotById,
+  normalizeProjectTypes,
+  PROJECT_TYPE_LABELS,
+} from '../../lib/slots.js';
+
+const MAX_WORD_PARTS = 6;
 
 const BASELINE_META = {
   scope: {
@@ -129,8 +136,15 @@ function parseCategoryFromBadge(badge) {
   return (parts[1] || 'SCOPE').trim().toUpperCase();
 }
 
+function sameTypeSet(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  const sa = [...a].sort();
+  const sb = [...b].sort();
+  return sa.every((v, i) => v === sb[i]);
+}
+
 /**
- * Builds the full live Exploded Prompt model from raw client text + user answers.
+ * Builds the full live Exploded Prompt model from raw client text + user answers + project types.
  * 100% reuses ClearScope's existing landingAnalyzer (local + optional API merge).
  */
 export function buildExplodedModel({
@@ -138,14 +152,38 @@ export function buildExplodedModel({
   rawApiData = null,
   wordAnswers = {},
   baselineAnswers = {},
+  selectedTypes = null,
 }) {
   const cleanText = (rawText || '').trim();
   const effectiveText = cleanText || 'website';
 
-  const analysis =
-    rawApiData && rawApiData.source === effectiveText
-      ? mapApiResultToLanding(effectiveText, rawApiData, wordAnswers)
-      : analyzeLandingLocally(effectiveText, wordAnswers);
+  const apiMatchesText = Boolean(rawApiData && rawApiData.source === effectiveText);
+  const projectTypeDetection =
+    apiMatchesText && rawApiData.projectTypeDetection
+      ? rawApiData.projectTypeDetection
+      : apiMatchesText && Array.isArray(rawApiData.detectedTypes)
+        ? {
+            types: normalizeProjectTypes(rawApiData.detectedTypes),
+            confidence: rawApiData.detectedTypes.length ? 'medium' : 'none',
+          }
+        : { types: [], confidence: 'none' };
+
+  const effectiveTypes = Array.isArray(selectedTypes)
+    ? normalizeProjectTypes(selectedTypes)
+    : Array.isArray(rawApiData?.selectedTypes)
+      ? normalizeProjectTypes(rawApiData.selectedTypes)
+      : projectTypeDetection.types;
+
+  const apiTypesMatch =
+    rawApiData &&
+    rawApiData.source === effectiveText &&
+    (Array.isArray(rawApiData.selectedTypes)
+      ? sameTypeSet(normalizeProjectTypes(rawApiData.selectedTypes), effectiveTypes)
+      : effectiveTypes.length === 0);
+
+  const analysis = apiTypesMatch
+    ? mapApiResultToLanding(effectiveText, rawApiData, wordAnswers, { projectTypes: effectiveTypes })
+    : analyzeLandingLocally(effectiveText, wordAnswers, { projectTypes: effectiveTypes });
 
   // Map questions by spanId and vagueId for instant lookup
   const questionBySpan = new Map();
@@ -153,8 +191,7 @@ export function buildExplodedModel({
     if (q.spanId) questionBySpan.set(q.spanId, q);
   }
 
-  // Cap word parts so total parts (word + 5 baseline) <= MAX_TOTAL_PARTS (12), keeping vague words first
-  const maxWordParts = Math.max(1, MAX_TOTAL_PARTS - analysis.baseline.length);
+  // Cap word parts independently so adding project-type slots never starves extracted words
   const rawClassifications = [...analysis.classifications];
 
   const prioritizedWords = [...rawClassifications]
@@ -163,7 +200,7 @@ export function buildExplodedModel({
       const bScore = b.kind === 'vague' ? 0 : 1;
       return aScore - bScore;
     })
-    .slice(0, maxWordParts);
+    .slice(0, MAX_WORD_PARTS);
 
   // Restore original reading order using index in classifications
   const originalOrderMap = new Map(rawClassifications.map((c, idx) => [c.spanId || c.id, idx]));
@@ -238,12 +275,16 @@ export function buildExplodedModel({
     };
   });
 
-  // Build 5 baseline parts (live status combines analysis.baseline + verified wordAnswers + verified baselineAnswers)
+  // Build dynamic baseline parts (universal + selected project-type slots)
   const baselineParts = analysis.baseline.map((b, idx) => {
-    const meta = BASELINE_META[b.key] || BASELINE_META.scope;
+    const slotDef = getSlotById(b.key);
+    const meta = BASELINE_META[b.key] || null;
+    const group = b.group || slotDef?.group || 'universal';
+    const groupHeading = getGroupHeading(group);
+    const risk = b.risk ?? slotDef?.risk ?? 2;
     const answerText = (baselineAnswers[b.key] || '').trim();
     const verification = answerText
-      ? verifyAnswer({ answerText, baselineKey: b.key })
+      ? verifyAnswer({ answerText, baselineKey: group === 'universal' ? b.key : null })
       : null;
     const isAnswered = Boolean(answerText) && verification?.status === 'resolved';
 
@@ -260,35 +301,57 @@ export function buildExplodedModel({
           : 'MISSING';
 
     const vagueness = statusUpper === 'CLEAR' ? 0.0 : statusUpper === 'VAGUE' ? 0.6 : 1.0;
-    const code = meta.code || `0${idx + 1}`;
+    const code = meta?.code || String(idx + 1).padStart(2, '0');
+    const shortTag =
+      group === 'universal'
+        ? b.key.toUpperCase()
+        : (PROJECT_TYPE_LABELS[group] || group).toUpperCase();
 
     return {
       id: `part-base-${b.key}`,
+      slotId: b.key,
       answerKey: b.key,
       code,
-      tag: b.key.toUpperCase(),
+      tag: shortTag,
       kind: 'baseline',
+      group,
+      groupHeading,
+      risk,
       readingIndex: 100 + idx,
       label: b.label,
-      category: b.key.toUpperCase(),
+      fullLabel: b.fullLabel || slotDef?.label || b.label,
+      category: group === 'universal' ? b.key.toUpperCase() : `${shortTag} · ${b.label.toUpperCase()}`,
       status: statusUpper, // 'CLEAR' | 'VAGUE' | 'MISSING'
       originallyVague: b.status !== 'Clear',
       answered: isAnswered || linkedWordAnswered,
       answer: answerText,
+      confirmedQuote: b.confirmedQuote || null,
       verification,
       vagueness,
       baselineKey: b.key,
       reason: isAnswered
         ? `Confirmed: ${answerText}`
         : statusUpper === 'CLEAR'
-          ? meta.clearReason
+          ? b.confirmedQuote
+            ? `Stated: “${b.confirmedQuote}”`
+            : meta?.clearReason || 'Confirmed from client message'
           : statusUpper === 'VAGUE'
-            ? meta.vagueReason
-            : meta.missingReason,
-      question: meta.question,
-      chips: meta.chips,
+            ? meta?.vagueReason || 'Mentioned vaguely — needs a concrete decision'
+            : meta?.missingReason || 'To be confirmed — not mentioned in client message',
+      question: meta?.question || b.question || slotDef?.question || `Could you confirm ${b.label.toLowerCase()}?`,
+      chips: meta?.chips || slotDef?.chips || [],
     };
   });
+
+  // Group all baseline slots under "Universal" and "<Type> specific" headings
+  const groupOrder = ['universal', ...effectiveTypes];
+  const groupedBaseline = groupOrder
+    .map((group) => ({
+      group,
+      heading: getGroupHeading(group),
+      slots: baselineParts.filter((p) => p.group === group),
+    }))
+    .filter((g) => g.slots.length > 0);
 
   // Never repeat a baseline card when an extracted word card already represents that exact baseline area
   // (e.g., "quickly" already covers Timeline; "website" already covers Scope; "Rs 15000" already covers Budget).
@@ -300,6 +363,14 @@ export function buildExplodedModel({
   const visibleBaselineParts = baselineParts.filter(
     (b) => !coveredBaselineKeys.has(b.baselineKey)
   );
+
+  const groupedVisibleBaseline = groupOrder
+    .map((group) => ({
+      group,
+      heading: getGroupHeading(group),
+      slots: visibleBaselineParts.filter((p) => p.group === group),
+    }))
+    .filter((g) => g.slots.length > 0);
 
   const parts = [...wordParts, ...visibleBaselineParts];
 
@@ -331,7 +402,7 @@ export function buildExplodedModel({
       .filter((b) => b.answered && Boolean(b.answer))
       .map((b) => ({
         id: b.id,
-        source: `${b.label} (Baseline)`,
+        source: `${b.label} (${b.groupHeading})`,
         answer: b.answer,
       })),
   ];
@@ -342,6 +413,7 @@ export function buildExplodedModel({
       .map((w) => ({
         id: w.id,
         tag: w.code,
+        group: 'universal',
         topic: `“${w.label}” · ${w.category}`,
         question: w.question,
       })),
@@ -350,15 +422,52 @@ export function buildExplodedModel({
       .map((b) => ({
         id: b.id,
         tag: b.code,
-        topic: `${b.label} · MISSING`,
+        group: b.group,
+        risk: b.risk,
+        topic: `${b.label} · ${b.group === 'universal' ? 'MISSING' : b.groupHeading.toUpperCase()}`,
         question: b.question,
       })),
   ];
 
+  const baselineStatusEntries = baselineParts.map((b) => ({
+    id: b.id,
+    slotId: b.slotId,
+    code: b.code,
+    label: b.label,
+    group: b.group,
+    groupHeading: b.groupHeading,
+    risk: b.risk,
+    question: b.question,
+    status: b.status,
+    detail: b.answer || (b.status === 'CLEAR' ? (b.confirmedQuote || b.reason) : 'To be confirmed'),
+  }));
+
+  const groupedBaselineStatuses = groupOrder
+    .map((group) => ({
+      group,
+      heading: getGroupHeading(group),
+      items: baselineStatusEntries.filter((b) => b.group === group),
+    }))
+    .filter((g) => g.items.length > 0);
+
+  const markdownRequirementLines = [];
+  for (const grp of groupedBaselineStatuses) {
+    markdownRequirementLines.push(`### ${grp.heading}`);
+    for (const b of grp.items) {
+      markdownRequirementLines.push(`- **${b.label}** [${b.status}]: ${b.detail}`);
+    }
+    markdownRequirementLines.push('');
+  }
+
+  const detectedLabel = projectTypeDetection.types.length
+    ? projectTypeDetection.types.map((t) => PROJECT_TYPE_LABELS[t] || t).join(', ')
+    : 'Universal baseline only';
+
   const markdownLines = [
     '# Project Brief — ClearScope',
     '',
-    `**Clarity Score:** ${clarityScore}% (${baseClearCount}/${baselineParts.length} baseline areas clear · ${totalVagueCount} vague · ${baseMissingCount} missing)`,
+    `**Clarity Score:** ${clarityScore}% (${baseClearCount}/${baselineParts.length} checklist items clear · ${totalVagueCount} vague · ${baseMissingCount} missing)`,
+    `**Project Type:** ${effectiveTypes.length ? effectiveTypes.map((t) => PROJECT_TYPE_LABELS[t] || t).join(', ') : 'Universal'} (Detected: ${detectedLabel})`,
     '',
     '## 1. Original Request',
     `> "${analysis.text}"`,
@@ -368,15 +477,12 @@ export function buildExplodedModel({
       ? clarifiedAnswers.map((a) => `- **${a.source}:** ${a.answer}`)
       : ['- No clarifications recorded yet.']),
     '',
-    '## 3. Baseline Statuses',
-    ...baselineParts.map(
-      (b) => `- **${b.label}** [${b.status}]: ${b.answer || b.reason}`
-    ),
-    '',
+    '## 3. Project Requirements',
+    ...markdownRequirementLines,
     `## 4. Open Questions (${openQuestions.length})`,
     ...(openQuestions.length
       ? openQuestions.map((q, i) => `${i + 1}. **${q.topic}:** ${q.question}`)
-      : ['- All detected ambiguities and baseline gaps are resolved.']),
+      : ['- All detected ambiguities and checklist gaps are resolved.']),
     '',
     '---',
     '*Generated from ClearScope Exploded Prompt HUD.*',
@@ -385,8 +491,13 @@ export function buildExplodedModel({
   return {
     text: analysis.text,
     analysis,
+    detectedTypes: projectTypeDetection.types,
+    selectedTypes: effectiveTypes,
+    projectTypeDetection,
     wordParts,
     baselineParts,
+    groupedBaseline,
+    groupedVisibleBaseline,
     parts,
     counts: {
       tokens: tokenCount,
@@ -402,13 +513,8 @@ export function buildExplodedModel({
     brief: {
       originalRequest: analysis.text,
       clarifiedAnswers,
-      baselineStatuses: baselineParts.map((b) => ({
-        id: b.id,
-        code: b.code,
-        label: b.label,
-        status: b.status,
-        detail: b.answer || b.reason,
-      })),
+      baselineStatuses: baselineStatusEntries,
+      groupedBaselineStatuses,
       openQuestions,
       markdown: markdownLines.join('\n'),
     },

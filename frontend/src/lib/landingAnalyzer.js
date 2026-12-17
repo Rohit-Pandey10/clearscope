@@ -1,5 +1,10 @@
 import { analyze as apiAnalyze } from '../api.js';
 import { verifyAnswer } from './answerCheck.js';
+import {
+  getSlotById,
+  getSlotsForTypes,
+  normalizeProjectTypes,
+} from './slots.js';
 
 export const DEFAULT_LANDING_MESSAGE = 'Build a modern website quickly.';
 
@@ -150,6 +155,26 @@ const CLEAR_PATTERNS = [
     re: /\b\d+\s+(?:rounds? of\s+)?revisions?\b|\bsign[- ]?off\b|\bapproval\b/gi,
   },
 ];
+
+// Conservative local matchers for domain-specific slots (only applied when that slot is active).
+const DOMAIN_CLEAR_PATTERNS = {
+  page_count: /\b(\d+\s*(?:pages?|sections?)|one[- ]?page|single[- ]?page)\b/gi,
+  cms_editing: /\b(wordpress|webflow|sanity|contentful|strapi|framer|squarespace|wix|ghost)\b/gi,
+  domain_hosting: /\b(godaddy|namecheap|cloudflare|vercel|netlify|cpanel|aws|digitalocean|(?:my|our)\s+domain|(?:my|our)\s+hosting)\b/gi,
+  copy_provider: /\b((?:i|we)(?:'ll| will)\s+(?:write|provide|supply)\s+(?:the\s+)?(?:copy|text|headlines?)|copywriting\s+included|(?:my|our)\s+copy\s+is\s+ready)\b/gi,
+  auth_method: /\b(google\s+(?:login|auth|oauth|sign[- ]?in)|github\s+login|oauth|saml|sso|magic\s+links?|email\s*(?:\/|and|\+)\s*password|clerk|auth0|firebase\s+auth|2fa|mfa)\b/gi,
+  user_roles: /\b(admin\s+and\s+(?:staff|users?|clients?|members?|viewers?)|rbac|role[- ]?based|multi[- ]?tenant|read[- ]?only\s+(?:users?|roles?))\b/gi,
+  api_integrations: /\b(zapier|hubspot|salesforce|twilio|sendgrid|mailchimp|google\s+calendar|calendly|slack\s+integration|webhooks?|rest\s+api)\b/gi,
+  admin_data_needs: /\b(postgres(?:ql)?|mongodb|supabase|csv\s+export|audit\s+log|data\s+migration)\b/gi,
+  payment_gateway: /\b(stripe|paypal|razorpay|square|shopify\s+payments|braintree|adyen|upi|apple\s+pay|google\s+pay|cash\s+on\s+delivery)\b/gi,
+  catalog_size: /\b(\d+\+?\s*(?:products?|skus?|items?)|under\s+\d+\s*(?:products?|skus?))\b/gi,
+  shipping_rules: /\b(flat[- ]?rate\s+shipping|free\s+shipping(?:\s+over\s+[$₹€£]?\d[\d,.]*)?|fedex|usps|dhl|shiprocket|local\s+pickup|international\s+shipping|domestic\s+shipping)\b/gi,
+  tax_rules: /\b(gst|vat|sales\s+tax|tax[- ]?inclusive|tax[- ]?exclusive|stripe\s+tax|avalara)\b/gi,
+  mobile_platforms: /\b(ios\s+and\s+android|android\s+and\s+ios|ios\s+only|android\s+only|ios|android|iphone|ipad)\b/gi,
+  native_vs_cross: /\b(react\s+native|flutter|expo|swift(?:ui)?|kotlin|capacitor|ionic|cross[- ]?platform|native\s+(?:ios|android|apps?))\b/gi,
+  app_store_publishing: /\b(apple\s+developer|google\s+play\s+(?:console|account)|app\s+store\s+(?:account|submission)|play\s+store|app\s+store|testflight)\b/gi,
+  push_and_backend: /\b(push\s+notifications?|fcm|apns|onesignal|offline\s+(?:mode|support)|firebase|existing\s+(?:api|backend))\b/gi,
+};
 
 const VAGUE_ENTRIES = Object.entries(VAGUE_TERMS)
   .flatMap(([category, terms]) => terms.map((term) => ({ term, category })))
@@ -340,11 +365,34 @@ function collectLocalSpans(text) {
   return spans;
 }
 
+function collectDomainSlotQuotes(text, activeSlots) {
+  const quotesBySlot = new Map();
+  for (const slot of activeSlots) {
+    if (slot.group === 'universal') continue;
+    const re = DOMAIN_CLEAR_PATTERNS[slot.id];
+    if (!re) continue;
+    re.lastIndex = 0;
+    const found = [];
+    for (const m of text.matchAll(re)) {
+      if (m[0] && !found.includes(m[0])) found.push(m[0]);
+    }
+    if (found.length) quotesBySlot.set(slot.id, found);
+  }
+  return quotesBySlot;
+}
+
 /**
  * Deterministic local analyzer (used immediately while typing and as offline fallback).
  */
-export function analyzeLandingLocally(rawText, selectedAnswers = {}) {
+export function analyzeLandingLocally(rawText, selectedAnswers = {}, options = {}) {
   const text = (rawText || '').trim() || DEFAULT_LANDING_MESSAGE;
+  const projectTypeDetection = { types: [], confidence: 'none' };
+  const selectedTypes = Array.isArray(options?.projectTypes)
+    ? normalizeProjectTypes(options.projectTypes)
+    : [];
+  const activeSlots = getSlotsForTypes(selectedTypes);
+  const domainQuotesBySlot = collectDomainSlotQuotes(text, activeSlots);
+
   let rawSpans = collectLocalSpans(text);
 
   // Fallback: if nothing in dictionary matched, mark the whole phrase VAGUE · SCOPE
@@ -396,15 +444,36 @@ export function analyzeLandingLocally(rawText, selectedAnswers = {}) {
     questions,
     selectedAnswers,
     sourceMode: 'local',
+    activeSlots,
+    selectedTypes,
+    projectTypeDetection,
+    domainQuotesBySlot,
   });
 }
 
 /**
  * Merges an optional live /api/analyze response with local dictionary word extraction.
  */
-export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
+export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}, options = {}) {
   const text = apiData?.source || (rawText || '').trim() || DEFAULT_LANDING_MESSAGE;
   const items = Array.isArray(apiData?.items) ? apiData.items : [];
+  const projectTypeDetection = apiData?.projectTypeDetection || {
+    types: Array.isArray(apiData?.detectedTypes) ? normalizeProjectTypes(apiData.detectedTypes) : [],
+    confidence: Array.isArray(apiData?.detectedTypes) && apiData.detectedTypes.length ? 'medium' : 'none',
+  };
+  const selectedTypes = Array.isArray(options?.projectTypes)
+    ? normalizeProjectTypes(options.projectTypes)
+    : Array.isArray(apiData?.selectedTypes)
+      ? normalizeProjectTypes(apiData.selectedTypes)
+      : [];
+  const activeSlots = getSlotsForTypes(selectedTypes);
+
+  const apiBaselineByKey = new Map(
+    (Array.isArray(apiData?.baseline) ? apiData.baseline : []).map((b) => [b.key || b.id, b])
+  );
+  const apiBriefByKey = new Map(
+    (Array.isArray(apiData?.brief?.sections) ? apiData.brief.sections : []).map((s) => [s.key || s.id, s])
+  );
 
   const apiSpans = items
     .filter(
@@ -476,6 +545,26 @@ export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
     };
   });
 
+  // Collect verified quotes for domain-specific slots from backend response (falling back to local match only if backend didn't return that slot)
+  const domainQuotesBySlot = new Map();
+  for (const slot of activeSlots) {
+    if (slot.group === 'universal') continue;
+    const apiEntry = apiBaselineByKey.get(slot.id);
+    if (apiEntry) {
+      if (apiEntry.status === 'covered') {
+        const briefSec = apiBriefByKey.get(slot.id);
+        const quoteVal = briefSec?.value && briefSec.value !== 'To be confirmed' ? [briefSec.value] : [];
+        const matchedQuotes = items
+          .filter((it) => it.baseline === slot.id && it.status === 'confirmed')
+          .map((it) => it.quote);
+        domainQuotesBySlot.set(slot.id, matchedQuotes.length ? matchedQuotes : quoteVal);
+      }
+    } else {
+      const localMap = collectDomainSlotQuotes(text, [slot]);
+      if (localMap.has(slot.id)) domainQuotesBySlot.set(slot.id, localMap.get(slot.id));
+    }
+  }
+
   return assembleLandingResult({
     text,
     tokens,
@@ -483,6 +572,11 @@ export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}) {
     questions,
     selectedAnswers,
     sourceMode: apiData?.meta?.mode || 'api',
+    activeSlots,
+    selectedTypes,
+    projectTypeDetection,
+    domainQuotesBySlot,
+    apiBaselineByKey,
   });
 }
 
@@ -514,27 +608,58 @@ const BASELINE_MISSING_QUESTIONS = {
   },
 };
 
-function assembleLandingResult({ text, tokens, kept, questions, selectedAnswers, sourceMode }) {
+function assembleLandingResult({
+  text,
+  tokens,
+  kept,
+  questions,
+  selectedAnswers,
+  sourceMode,
+  activeSlots = getSlotsForTypes([]),
+  selectedTypes = [],
+  projectTypeDetection = null,
+  domainQuotesBySlot = new Map(),
+  apiBaselineByKey = new Map(),
+}) {
   const clearItems = kept.filter((s) => s.kind === 'clear');
   const vagueItems = kept.filter((s) => s.kind === 'vague');
 
-  const hasClear = (key) => clearItems.some((i) => i.baseline === key);
-  const hasVague = (key) => vagueItems.some((i) => i.baseline === key);
+  const hasClear = (key) => {
+    const apiEntry = apiBaselineByKey.get(key);
+    if (apiEntry && apiEntry.group !== 'universal') {
+      return apiEntry.status === 'covered';
+    }
+    if (clearItems.some((i) => i.baseline === key)) return true;
+    const domainQuotes = domainQuotesBySlot.get(key);
+    return Array.isArray(domainQuotes) && domainQuotes.length > 0;
+  };
+  const hasVague = (key) => {
+    const apiEntry = apiBaselineByKey.get(key);
+    if (apiEntry && apiEntry.group !== 'universal') {
+      return apiEntry.status === 'unclear';
+    }
+    return vagueItems.some((i) => i.baseline === key);
+  };
 
-  const missingQuestions = ['scope', 'timeline', 'content', 'acceptance', 'budget']
-    .filter((key) => !hasClear(key) && !hasVague(key))
-    .map((key) => {
-      const id = `baseline-${key}`;
-      const meta = BASELINE_MISSING_QUESTIONS[key];
+  const missingQuestions = activeSlots
+    .filter((slot) => !hasClear(slot.id) && !hasVague(slot.id))
+    .map((slot) => {
+      const id = `baseline-${slot.id}`;
+      const legacyMeta = BASELINE_MISSING_QUESTIONS[slot.id];
+      const slotDef = getSlotById(slot.id) || slot;
       return {
         id,
         spanId: null,
         vagueId: null,
         word: null,
-        category: meta.category,
-        baseline: key,
-        question: meta.question,
-        chips: meta.chips,
+        category: legacyMeta ? legacyMeta.category : slotDef.label.toUpperCase(),
+        baseline: slot.id,
+        group: slotDef.group,
+        risk: slotDef.risk,
+        question: legacyMeta ? legacyMeta.question : slotDef.question,
+        chips: legacyMeta
+          ? legacyMeta.chips
+          : (slotDef.chips || []).map((label) => ({ label })),
         defaultResolution: null,
         selectedAnswer: selectedAnswers[id] || null,
       };
@@ -558,16 +683,31 @@ function assembleLandingResult({ text, tokens, kept, questions, selectedAnswers,
     return 'Missing';
   };
 
-  const baseline = [
-    { key: 'scope', label: 'Scope', status: statusFor('scope') },
-    { key: 'timeline', label: 'Timeline', status: statusFor('timeline') },
-    { key: 'content', label: 'Content & assets', status: statusFor('content') },
-    { key: 'acceptance', label: 'Definition of done', status: statusFor('acceptance') },
-    { key: 'budget', label: 'Budget', status: statusFor('budget') },
-  ];
+  const confirmedQuoteFor = (slot) => {
+    const domainQuotes = domainQuotesBySlot.get(slot.id);
+    if (Array.isArray(domainQuotes) && domainQuotes.length) {
+      return domainQuotes.join('; ');
+    }
+    const clearQuotes = clearItems
+      .filter((i) => i.baseline === slot.id)
+      .map((i) => i.quote);
+    return clearQuotes.length ? clearQuotes.join('; ') : null;
+  };
+
+  const baseline = activeSlots.map((slot) => ({
+    id: slot.id,
+    key: slot.id,
+    label: slot.shortLabel || slot.label,
+    fullLabel: slot.label,
+    question: slot.question,
+    group: slot.group,
+    risk: slot.risk,
+    status: statusFor(slot.id),
+    confirmedQuote: confirmedQuoteFor(slot),
+  }));
 
   const clearCount = baseline.filter((b) => b.status === 'Clear').length;
-  const clarityPct = Math.round((clearCount / baseline.length) * 100);
+  const clarityPct = baseline.length ? Math.round((clearCount / baseline.length) * 100) : 0;
 
   // One box per extracted word/phrase (capped at 6)
   const classifications = kept.map((item, idx) => ({
@@ -619,8 +759,8 @@ function assembleLandingResult({ text, tokens, kept, questions, selectedAnswers,
 
   const openGapsLine = brief.openGaps.length
     ? brief.openGaps.map((g) => `- ${g}`).join('\n')
-    : clearCount === 5
-      ? '- None — all 5 baseline areas confirmed.'
+    : clearCount === baseline.length
+      ? '- None — all baseline areas confirmed.'
       : '- No missing areas — clarify remaining vague details.';
 
   const markdown = `# Project Brief
@@ -646,6 +786,8 @@ ${openGapsLine}
 *Generated by ClearScope — Every requirement traced to the words that started it.*
 `;
 
+  const detection = projectTypeDetection || { types: [], confidence: 'none' };
+
   return {
     text,
     tokens,
@@ -653,6 +795,9 @@ ${openGapsLine}
     questions,
     allQuestions,
     baseline,
+    detectedTypes: detection.types,
+    selectedTypes,
+    projectTypeDetection: detection,
     clearCount,
     clarityPct,
     brief,
@@ -665,12 +810,12 @@ ${openGapsLine}
  * Calls ClearScope's real /api/analyze endpoint when the backend is available,
  * and falls back silently to local deterministic rules if offline.
  */
-export async function analyzeLandingWithFallback(rawText, selectedAnswers = {}, backendOnline = false, signal) {
-  const local = analyzeLandingLocally(rawText, selectedAnswers);
+export async function analyzeLandingWithFallback(rawText, selectedAnswers = {}, backendOnline = false, signal, options = {}) {
+  const local = analyzeLandingLocally(rawText, selectedAnswers, options);
   if (!backendOnline) return local;
   try {
-    const apiData = await apiAnalyze(local.text, signal);
-    return mapApiResultToLanding(local.text, apiData, selectedAnswers);
+    const apiData = await apiAnalyze(local.text, { signal, projectTypes: options?.projectTypes });
+    return mapApiResultToLanding(local.text, apiData, selectedAnswers, options);
   } catch {
     return local;
   }

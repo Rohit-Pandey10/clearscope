@@ -97,7 +97,7 @@ test('worst-case inputs finish quickly (no regex blow-up)', async () => {
   const cases = ['budget '.repeat(700), '1 '.repeat(2400), 'a'.repeat(4990) + ' website', ('quick '.repeat(800)).trim(), '$'.repeat(2500) + ' site', 'by '.repeat(1600)];
   for (const t of cases) {
     const t0 = Date.now();
-    await analyze(t, { extract: rules }).catch((e) => assert.equal(e.status, 422));
+    await analyze(t, { extract: rules }).catch((e) => assert.ok(e.status === 422 || e.status === 400));
     assert.ok(Date.now() - t0 < 1500, `slow input: ${t.slice(0, 20)}`);
   }
 });

@@ -12,33 +12,59 @@ const extract = async (t) => ({ items: fallbackExtract(t), mode: 'fallback', pro
 let server, base;
 test.before(async () => { server = createApp({ extract }).listen(0); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
-const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const post = (path, body, headers = {}) =>
+  fetch(base + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
 
 test('health', async () => { assert.equal((await (await fetch(base + '/api/health')).json()).ok, true); });
 test('analyze happy path', async () => {
-  const res = await post('/api/analyze', { text: 'Build a modern website quickly.' });
+  const res = await post('/api/analyze', { text: 'Build a modern website quickly.' }, { 'x-forwarded-for': '198.51.100.1' });
   assert.equal(res.status, 200);
   const j = await res.json(); assert.ok(j.items.length && j.questions.length && j.brief.sections.length);
 });
-test('empty, junk and oversized input get a clear 422', async () => {
-  for (const [text, code] of [['', 'empty'], ['   ', 'empty'], ['??? !!! ...', 'not_actionable'], ['a'.repeat(6000), 'too_long'], [42, 'invalid_input']]) {
-    const res = await post('/api/analyze', { text });
-    assert.equal(res.status, 422); assert.equal((await res.json()).error.code, code);
+test('empty, junk, invalid get 422 and oversized input (>4000 chars) gets 400', async () => {
+  for (const [text, code, expectedStatus] of [
+    ['', 'empty', 422],
+    ['   ', 'empty', 422],
+    ['??? !!! ...', 'not_actionable', 422],
+    ['a'.repeat(4500), 'too_long', 400],
+    [42, 'invalid_input', 422],
+  ]) {
+    const res = await post('/api/analyze', { text }, { 'x-forwarded-for': '198.51.100.2' });
+    assert.equal(res.status, expectedStatus);
+    assert.equal((await res.json()).error.code, code);
   }
 });
 test('HTML in the message is returned as plain text data, not interpreted', async () => {
-  const j = await (await post('/api/analyze', { text: 'Build <script>alert(1)</script> a website for my shop' })).json();
+  const j = await (await post('/api/analyze', { text: 'Build <script>alert(1)</script> a website for my shop' }, { 'x-forwarded-for': '198.51.100.3' })).json();
   assert.ok(j.source.includes('<script>'));
 });
 test('bad JSON and drafts-disabled are handled', async () => {
-  const bad = await fetch(base + '/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{nope' });
+  const bad = await fetch(base + '/api/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.4' }, body: '{nope' });
   assert.equal(bad.status, 400);
   assert.equal((await post('/api/drafts', { payload: {} })).status, 503);
 });
-test('rate limit kicks in', async () => {
-  let last;
-  for (let i = 0; i < 25; i++) last = await post('/api/analyze', { text: 'Build a website for my shop' });
-  assert.equal(last.status, 429);
+test('rate limit allows 10/min and returns 429 with Retry-After on 11th and 12th requests', async () => {
+  const statuses = [];
+  const bodies = [];
+  const retryHeaders = [];
+  for (let i = 0; i < 12; i++) {
+    const res = await post('/api/analyze', { text: 'Build a website for my shop' }, { 'x-forwarded-for': '198.51.100.99' });
+    statuses.push(res.status);
+    retryHeaders.push(res.headers.get('retry-after'));
+    bodies.push(await res.json());
+  }
+  assert.deepEqual(statuses.slice(0, 10), Array(10).fill(200));
+  assert.equal(statuses[10], 429);
+  assert.equal(statuses[11], 429);
+  assert.equal(bodies[10].error, 'rate_limited');
+  assert.ok(Number.isInteger(bodies[10].retryAfter) && bodies[10].retryAfter >= 1);
+  assert.equal(retryHeaders[10], String(bodies[10].retryAfter));
+  assert.equal(bodies[11].error, 'rate_limited');
+  assert.ok(Number.isInteger(bodies[11].retryAfter) && bodies[11].retryAfter >= 1);
 });
 
 test('staticDir serves frontend SPA while preserving /api 404 JSON', async () => {

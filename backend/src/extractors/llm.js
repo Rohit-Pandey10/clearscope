@@ -1,4 +1,5 @@
-import { SYSTEM_PROMPT, userPrompt, validateExtractionPayload } from './prompt.js';
+import { buildSystemPrompt, userPrompt, validateExtractionPayload } from './prompt.js';
+import { UNIVERSAL_SLOTS } from '../lib/slots.js';
 
 export async function postJson(url, headers, body, timeoutMs) {
   const ctrl = new AbortController();
@@ -19,19 +20,21 @@ export function parseJson(raw) {
   }
 }
 
-export async function groqExtract(text, { apiKey, model, timeoutMs }) {
+export async function groqExtract(text, { apiKey, model, timeoutMs, slots = UNIVERSAL_SLOTS }) {
+  const systemPrompt = buildSystemPrompt(slots);
   const data = await postJson('https://api.groq.com/openai/v1/chat/completions', { Authorization: `Bearer ${apiKey}` }, {
     model, temperature: 0, response_format: { type: 'json_object' },
-    messages: [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: userPrompt(text) }],
+    messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt(text) }],
   }, timeoutMs);
-  return validateExtractionPayload(parseJson(data.choices?.[0]?.message?.content));
+  return validateExtractionPayload(parseJson(data.choices?.[0]?.message?.content), slots);
 }
 
-export async function geminiExtract(text, { apiKey, model, timeoutMs }) {
+export async function geminiExtract(text, { apiKey, model, timeoutMs, slots = UNIVERSAL_SLOTS }) {
+  const systemPrompt = buildSystemPrompt(slots);
   const data = await postJson(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { 'x-goog-api-key': apiKey }, {
-    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: [{ role: 'user', parts: [{ text: userPrompt(text) }] }],
     generationConfig: { temperature: 0, responseMimeType: 'application/json' },
   }, timeoutMs);
-  return validateExtractionPayload(parseJson((data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('')));
+  return validateExtractionPayload(parseJson((data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('')), slots);
 }

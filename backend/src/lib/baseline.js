@@ -1,17 +1,8 @@
-// Universal baseline of decisions every project needs. The MODEL does not decide what is missing;
-// this fixed list does.
-export const BASELINE = [
-  { key: 'scope', label: 'Deliverable scope (pages / features)', priority: 1,
-    question: 'Which pages or core features do you need at launch?' },
-  { key: 'timeline', label: 'Timeline / deadline', priority: 2,
-    question: 'Is there a specific date this has to be live by?' },
-  { key: 'content', label: 'Content & asset ownership', priority: 3,
-    question: 'Who will write the copy and supply images, logo and other assets?' },
-  { key: 'acceptance', label: 'Definition of done', priority: 4,
-    question: 'How will we both know the work is finished and accepted (for example, number of revision rounds and who signs off)?' },
-  { key: 'budget', label: 'Budget & constraints', priority: 5,
-    question: 'What budget range and constraints (tech stack, hosting, integrations) should I plan around?' },
-];
+import { UNIVERSAL_SLOTS } from './slots.js';
+
+// Universal baseline of decisions every project needs, sourced from slots.js.
+// The MODEL does not decide what is missing; this fixed list does.
+export const BASELINE = UNIVERSAL_SLOTS;
 export const BASELINE_KEYS = BASELINE.map((b) => b.key);
 
 const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
@@ -21,6 +12,81 @@ export const BUDGET_RE = /([$\u20B9\u20AC\u00A3]\s?\d[\d,.]*)|\b(rs\.?|inr|usd|e
 const CONTENT_RE = /\b(copy|copywriting|content|text|script|images?|photos?|videos?|logo|logos|brand\w*|colou?rs?|fonts?|assets?|graphics?|material|written|write)\b/i;
 const ACCEPT_RE = /\b(revisions?|rounds? of|sign[- ]?off|approv\w*|accept\w*|done when|complete when|delivered as|testing|qa)\b/i;
 
+// Domain-specific plausibility guards (used alongside verbatim quote verification)
+const DOMAIN_GUARDS = {
+  // Marketing
+  page_count: {
+    re: /\b(\d+\s*(?:pages?|sections?|screens?)|one[- ]?page|single[- ]?page|multi[- ]?page|home\s*,?\s*about|landing\s+page\s+only)\b/i,
+    reason: 'No concrete page or section count in this quote.',
+  },
+  cms_editing: {
+    re: /\b(cms|wordpress|webflow|sanity|contentful|strapi|framer|wix|squarespace|ghost|edit\s+(?:content|text|pages)|self[- ]?manage|static\s+site)\b/i,
+    reason: 'Quote does not specify a CMS or who edits content.',
+  },
+  domain_hosting: {
+    re: /\b(domain|hosting|dns|godaddy|namecheap|cloudflare|vercel|netlify|cpanel|aws|digitalocean|ssl|host\w*)\b/i,
+    reason: 'Quote does not specify domain or hosting ownership.',
+  },
+  copy_provider: {
+    re: /\b(copy|copywrit\w*|written\s+text|headlines?|content\s+is\s+ready|provide\s+(?:the\s+)?(?:copy|text|content)|write\s+the\s+copy)\b/i,
+    reason: 'Quote does not state who supplies the written copy.',
+  },
+
+  // Web App
+  auth_method: {
+    re: /\b(oauth|google\s+(?:login|auth|sign[- ]?in)|sso|saml|magic\s+links?|email\s*(?:\/|and|\+)\s*password|jwt|clerk|auth0|firebase\s+auth|2fa|mfa|passkeys?|github\s+login)\b/i,
+    reason: 'Quote does not specify a concrete authentication method.',
+  },
+  user_roles: {
+    re: /\b(roles?|permissions?|rbac|admin\b|moderator|editor|viewer|read[- ]?only|multi[- ]?tenant|access\s+control|staff\s+and\s+client)\b/i,
+    reason: 'Quote does not specify concrete user roles or permission levels.',
+  },
+  api_integrations: {
+    re: /\b(api|integrations?|webhooks?|zapier|slack|hubspot|salesforce|twilio|sendgrid|mailchimp|stripe|google\s+calendar|calendly|notion|airtable|crm\s+sync|third[- ]?party)\b/i,
+    reason: 'Quote does not name specific third-party APIs or integrations.',
+  },
+  admin_data_needs: {
+    re: /\b(database|postgres(?:ql)?|mysql|mongodb|supabase|firebase|csv\s+export|exports?|reports?|reporting|analytics|admin\s+panel|audit\s+log|data\s+migration)\b/i,
+    reason: 'Quote does not specify concrete admin or data requirements.',
+  },
+
+  // E-commerce
+  payment_gateway: {
+    re: /\b(stripe|paypal|razorpay|square|shopify\s+payments|braintree|adyen|payu|phonepe|upi|apple\s+pay|google\s+pay|cod|cash\s+on\s+delivery|credit\s+cards?|payment\s+gateway)\b/i,
+    reason: 'Quote does not name a specific payment gateway or payment method.',
+  },
+  catalog_size: {
+    re: /\b(\d+\+?\s*(?:products?|skus?|items?|variants?|categories|collections)|under\s+\d+\s*(?:products?|skus?)|catalog\s+of\s+\d+|size\s+and\s+color\s+variants?)\b/i,
+    reason: 'Quote does not state a concrete catalog size or product count.',
+  },
+  shipping_rules: {
+    re: /\b(shipping|flat[- ]?rate|free\s+shipping|fedex|ups|usps|dhl|shiprocket|delhivery|local\s+pickup|worldwide\s+shipping|international\s+shipping|domestic\s+shipping|delivery\s+zones?)\b/i,
+    reason: 'Quote does not state concrete shipping or fulfillment rules.',
+  },
+  tax_rules: {
+    re: /\b(gst|vat|sales\s+tax|tax[- ]?inclusive|tax[- ]?exclusive|stripe\s+tax|avalara|tax\s+rules?|invoic\w+)\b/i,
+    reason: 'Quote does not state concrete tax or invoicing rules.',
+  },
+
+  // Mobile App
+  mobile_platforms: {
+    re: /\b(ios\s+and\s+android|android\s+and\s+ios|ios\s+only|android\s+only|ios|android|iphone|ipad|both\s+platforms)\b/i,
+    reason: 'Quote does not specify target mobile platforms (iOS / Android).',
+  },
+  native_vs_cross: {
+    re: /\b(react\s+native|flutter|expo|swift(?:ui)?|kotlin|ionic|capacitor|cross[- ]?platform|native\s+(?:ios|android|apps?)|hybrid|pwa)\b/i,
+    reason: 'Quote does not specify native vs. cross-platform stack.',
+  },
+  app_store_publishing: {
+    re: /\b(app\s+store|play\s+store|google\s+play|apple\s+developer|testflight|store\s+submission|store\s+accounts?|app\s+review|publish\w*\s+to\s+(?:the\s+)?stores?)\b/i,
+    reason: 'Quote does not state App Store / Play Store account or publishing ownership.',
+  },
+  push_and_backend: {
+    re: /\b(push\s+notifications?|fcm|apns|onesignal|offline\s+(?:mode|support|sync)|firebase|supabase|existing\s+api|existing\s+backend|backend\s+api)\b/i,
+    reason: 'Quote does not specify push notifications or backend requirements.',
+  },
+};
+
 // Deterministic plausibility guards: a "confirmed" item must actually look like what its slot claims.
 export function guardFor(baselineKey, quote) {
   const fail = (reason) => ({ ok: false, reason });
@@ -29,6 +95,12 @@ export function guardFor(baselineKey, quote) {
     case 'budget': return BUDGET_RE.test(quote) ? { ok: true } : fail('No concrete amount in this quote.');
     case 'content': return CONTENT_RE.test(quote) ? { ok: true } : fail('Quote does not say who supplies content or assets.');
     case 'acceptance': return ACCEPT_RE.test(quote) ? { ok: true } : fail('Quote does not state how completion is decided.');
-    default: return { ok: true };
+    default: {
+      const domainGuard = DOMAIN_GUARDS[baselineKey];
+      if (domainGuard) {
+        return domainGuard.re.test(quote) ? { ok: true } : fail(domainGuard.reason);
+      }
+      return { ok: true };
+    }
   }
 }

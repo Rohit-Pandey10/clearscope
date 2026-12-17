@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { EXPLODE_STATES } from './explodeConfig.js';
+import { ProjectTypeChips } from './ProjectTypeChips.jsx';
 
 /**
  * Technical HUD framing & live telemetry overlays for /explode:
  * - Screen corner viewfinder brackets (always visible)
  * - Top-left: ClearScope logo + live mono terminal readout (in exploded state)
- * - Top-right: live OBJ / VAGUE / CLEAR / MISSING counters + optional Sound toggle
+ * - Top-right: live OBJ / VAGUE / CLEAR / MISSING counters + optional Sound toggle + project-type chips
  * - Right edge: vertical clarity gauge (blue bottom -> orange top) with animated marker
  * - Bottom-left: hovered part telemetry readout
  * - Bottom-right: "Generate brief" button
@@ -22,6 +23,13 @@ export function ExplodeHudOverlay({
   onGenerateBrief,
   onResetToStart,
   showBottomDock = false,
+  detectedTypes = [],
+  selectedTypes = [],
+  detectionConfidence = 'none',
+  isTypeOverridden = false,
+  onToggleProjectType,
+  onResetProjectTypes,
+  alertMessage = '',
 }) {
   const showExplodedHud =
     phase === EXPLODE_STATES.EXPLODED ||
@@ -87,6 +95,15 @@ export function ExplodeHudOverlay({
             <div>
               &gt; {model.counts.missing} requirements missing
             </div>
+            {Array.isArray(model.groupedBaseline) && model.groupedBaseline.length > 0 && (
+              <div className="mt-1 pt-1 border-t border-white/10 text-[10px] text-on-surface-variant/85">
+                {model.groupedBaseline.map((grp) => (
+                  <div key={grp.group} className="truncate">
+                    &gt; {grp.heading} ({grp.slots.length})
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -111,59 +128,86 @@ export function ExplodeHudOverlay({
         </div>
       )}
 
-      {/* Top-Right: Live Telemetry Counters + Sound Toggle */}
+      {/* Top-Right: Live Telemetry Counters + Sound Toggle + Project-Type Chip Row */}
       {showExplodedHud && !isFocused && (
-        <div
-          data-testid="explode-counters"
-          className="fixed top-7 right-8 z-30 flex items-center gap-2"
-        >
-          <div className="explode-hud-chip rounded-md px-3 py-1.5 flex items-center gap-3 font-mono-stitch text-[11px] tracking-wider">
-            <span className="text-on-surface">
-              ITEMS <strong className="font-semibold">{model.counts.objects}</strong>
-            </span>
-            <span className="text-white/20">|</span>
-            <span className="text-primary">
-              VAGUE <strong className="font-semibold">{model.counts.vague}</strong>
-            </span>
-            <span className="text-white/20">|</span>
-            <span className="text-on-success-container">
-              CLEAR <strong className="font-semibold">{model.counts.clear}</strong>
-            </span>
-            <span className="text-white/20">|</span>
-            <span className="text-on-surface-variant">
-              MISSING <strong className="font-semibold">{model.counts.missing}</strong>
-            </span>
+        <div className="fixed top-7 right-8 z-30 flex flex-col items-end gap-2">
+          <div
+            data-testid="explode-counters"
+            className="flex items-center gap-2"
+          >
+            <div className="explode-hud-chip rounded-md px-3 py-1.5 flex items-center gap-3 font-mono-stitch text-[11px] tracking-wider">
+              <span className="text-on-surface">
+                ITEMS <strong className="font-semibold">{model.counts.objects}</strong>
+              </span>
+              <span className="text-white/20">|</span>
+              <span className="text-primary">
+                VAGUE <strong className="font-semibold">{model.counts.vague}</strong>
+              </span>
+              <span className="text-white/20">|</span>
+              <span className="text-on-success-container">
+                CLEAR <strong className="font-semibold">{model.counts.clear}</strong>
+              </span>
+              <span className="text-white/20">|</span>
+              <span className="text-on-surface-variant">
+                MISSING <strong className="font-semibold">{model.counts.missing}</strong>
+              </span>
+            </div>
+
+            <button
+              id="explode-sound-toggle"
+              type="button"
+              aria-pressed={soundOn}
+              onClick={onToggleSound}
+              className={`explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider transition-colors ${
+                soundOn
+                  ? 'border-primary/70 text-primary'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              }`}
+              title="Toggle telemetry sound"
+            >
+              {soundOn ? 'SFX ON' : 'SFX OFF'}
+            </button>
+
+            <Link
+              to="/history"
+              data-testid="home-history-btn"
+              className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+            >
+              HISTORY
+            </Link>
+
+            <Link
+              to="/auth"
+              className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors"
+            >
+              {authLabel}
+            </Link>
           </div>
 
-          <button
-            id="explode-sound-toggle"
-            type="button"
-            aria-pressed={soundOn}
-            onClick={onToggleSound}
-            className={`explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider transition-colors ${
-              soundOn
-                ? 'border-primary/70 text-primary'
-                : 'text-on-surface-variant hover:text-on-surface'
-            }`}
-            title="Toggle telemetry sound"
-          >
-            {soundOn ? 'SFX ON' : 'SFX OFF'}
-          </button>
+          {onToggleProjectType && (
+            <div className="explode-hud-chip rounded-md px-3 py-2">
+              <ProjectTypeChips
+                compact
+                disabled={disabled}
+                detectedTypes={detectedTypes}
+                selectedTypes={selectedTypes}
+                detectionConfidence={detectionConfidence}
+                isOverridden={isTypeOverridden}
+                onToggleType={onToggleProjectType}
+                onResetToDetected={onResetProjectTypes}
+              />
+            </div>
+          )}
 
-          <Link
-            to="/history"
-            data-testid="home-history-btn"
-            className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
-          >
-            HISTORY
-          </Link>
-
-          <Link
-            to="/auth"
-            className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors"
-          >
-            {authLabel}
-          </Link>
+          {alertMessage && (
+            <div
+              role="alert"
+              data-testid="analyze-status-alert"
+              className="explode-hud-chip rounded-md border-primary/70 bg-[#1B120C]/95 px-3 py-2 font-mono-stitch text-[11px] text-primary max-w-[380px] text-right"
+            >
+              {alertMessage}
+            </div>
+          )}
         </div>
       )}
 

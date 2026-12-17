@@ -1,5 +1,6 @@
 import { createApp } from './app.js';
 import { makeExtractor } from './extractors/index.js';
+import { makeProjectTypeDetector, CLASSIFY_TIMEOUT_MS } from './lib/detectProjectType.js';
 import { connectDatabase } from './db.js';
 
 export async function buildApp({ env = process.env, staticDir = '' } = {}) {
@@ -9,6 +10,16 @@ export async function buildApp({ env = process.env, staticDir = '' } = {}) {
     geminiKey: env.GEMINI_API_KEY,
     geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',
     timeoutMs: Number(env.LLM_TIMEOUT_MS) || 15000,
+  });
+
+  const detect = makeProjectTypeDetector({
+    groqKey: env.GROQ_API_KEY,
+    groqClassifierModel: env.GROQ_CLASSIFIER_MODEL || 'openai/gpt-oss-20b',
+    groqModel: env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+    geminiKey: env.GEMINI_API_KEY,
+    geminiClassifierModel: env.GEMINI_CLASSIFIER_MODEL || 'gemini-2.5-flash-lite',
+    geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',
+    timeoutMs: CLASSIFY_TIMEOUT_MS,
   });
 
   let models = null;
@@ -24,6 +35,7 @@ export async function buildApp({ env = process.env, staticDir = '' } = {}) {
 
   return createApp({
     extract,
+    detect,
     drafts: models ? models.drafts : null,
     models,
     env,

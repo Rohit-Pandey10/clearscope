@@ -871,6 +871,9 @@ export function finalizeQuestions(candidates, source, { cap = 12 } = {}) {
   return kept.map((q, idx) => ({
     id: `q${idx + 1}`,
     baselineArea: q.baselineArea,
+    ...(q.slotId ? { slotId: q.slotId } : {}),
+    ...(q.group ? { group: q.group } : {}),
+    ...(q.risk != null ? { risk: q.risk } : {}),
     verbatimQuote: q.verbatimQuote,
     ...(q.secondaryQuote ? { secondaryQuote: q.secondaryQuote } : {}),
     questionText: q.questionText,

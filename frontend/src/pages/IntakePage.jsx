@@ -256,7 +256,7 @@ export default function IntakePage() {
                       }
                     }}
                     rows={4}
-                    maxLength={5000}
+                    maxLength={4000}
                     placeholder={selectedSample.text}
                     className="w-full resize-none rounded-[10px] border border-[#2B2B2B] bg-[#1C1C1C] p-4 font-serif text-[16px] leading-[1.75] text-[#F3EFE8] placeholder:text-[#757068] focus:border-[#F07030] focus:outline-none"
                   />
@@ -269,7 +269,7 @@ export default function IntakePage() {
                         <span className="text-[#A39E96]"> · Press Enter to analyse</span>
                       )}
                     </span>
-                    <span>{brief.length} / 5,000 characters</span>
+                    <span>{brief.length} / 4,000 characters</span>
                   </div>
                 </>
               )}
