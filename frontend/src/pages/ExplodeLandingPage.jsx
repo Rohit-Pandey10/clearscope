@@ -33,6 +33,7 @@ import { ExplodeBriefCard } from '../components/explode/ExplodeBriefCard.jsx';
 import { ExplodeTooltipPortal } from '../components/explode/ExplodeTooltipPortal.jsx';
 import { ProjectTypeChips } from '../components/explode/ProjectTypeChips.jsx';
 import { PrintableBrief } from '../components/explode/PrintableBrief.jsx';
+import { BrandGlyph } from '../components/ui/BrandLogo.jsx';
 
 const ClientReplyModal = lazy(() =>
   import('../components/explode/ClientReplyModal.jsx').then((m) => ({ default: m.ClientReplyModal }))
@@ -144,6 +145,8 @@ export default function ExplodeLandingPage() {
   const [activeCitation, setActiveCitation] = useState(null);
   // Keep selectedTypesOverride unset on the landing page so Analyse always auto-detects project types
   const [selectedTypesOverride, setSelectedTypesOverride] = useState(null);
+  const [customProjectType, setCustomProjectType] = useState('');
+  const [isSuggestingCustom, setIsSuggestingCustom] = useState(false);
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [apiErrorMsg, setApiErrorMsg] = useState('');
   const [isAnalysing, setIsAnalysing] = useState(false);
@@ -232,7 +235,7 @@ export default function ExplodeLandingPage() {
   const anyModalOrIntroOpen =
     showIntro || transitionCurtain.active || replyModalOpen || followUpModalOpen || Boolean(activeCitation);
 
-  // Dynamic exploded parts model (reuses existing ClearScope analyzer + Hinglish rules + adaptive project-type slots)
+  // Dynamic exploded parts model (reuses existing ClearScope analyzer + Hinglish rules + adaptive project-type & custom LLM slots)
   const model = useMemo(
     () =>
       buildExplodedModel({
@@ -241,11 +244,12 @@ export default function ExplodeLandingPage() {
         wordAnswers,
         baselineAnswers,
         selectedTypes: effectiveSelectedTypes,
+        customProjectType,
         citations,
         replies,
         clarityDiff,
       }),
-    [text, rawApiData, wordAnswers, baselineAnswers, effectiveSelectedTypes, citations, replies, clarityDiff]
+    [text, rawApiData, wordAnswers, baselineAnswers, effectiveSelectedTypes, customProjectType, citations, replies, clarityDiff]
   );
 
   const allBriefCitations = useMemo(() => {
@@ -514,6 +518,7 @@ export default function ExplodeLandingPage() {
         setCitations(restoredCitations);
         setClarityDiff(restoredClarityDiff);
         setSelectedTypesOverride(restoredSelectedTypes);
+        setCustomProjectType('');
         setActiveCitation(null);
         setEditingReply(null);
         setReplyModalOpen(false);
@@ -537,6 +542,7 @@ export default function ExplodeLandingPage() {
       setCitations({});
       setClarityDiff(null);
       setSelectedTypesOverride(null);
+      setCustomProjectType('');
       setActiveCitation(null);
       setReplyModalOpen(false);
       setFollowUpModalOpen(false);
@@ -649,18 +655,20 @@ export default function ExplodeLandingPage() {
     });
   }, [phase, layoutItems]);
 
-  // Live server-side analysis + AI project-type classification
+  // Live server-side analysis + AI project-type classification + custom LLM slot suggestion
   const runLiveBackendCheck = useCallback(
-    async (rawText, projectTypesOverride) => {
+    async (rawText, projectTypesOverride, customTypeOverride = '') => {
       const clean = (rawText || '').trim();
       if (!clean) return { ok: false };
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
+      const cleanCustom = String(customTypeOverride || '').trim();
       try {
         const res = await apiAnalyze(clean, {
           signal: ctrl.signal,
           projectTypes: Array.isArray(projectTypesOverride) ? projectTypesOverride : undefined,
+          customProjectType: cleanCustom || undefined,
         });
         if (!ctrl.signal.aborted && res) {
           setApiErrorMsg('');
@@ -701,6 +709,7 @@ export default function ExplodeLandingPage() {
     setClarityDiff(null);
     setEditingReply(null);
     setSelectedTypesOverride(null);
+    setCustomProjectType('');
     if (!val.trim()) {
       setApiErrorMsg('Original message cannot be empty.');
     } else if (val.trim().length > MAX_PROMPT_CHARS) {
@@ -721,6 +730,7 @@ export default function ExplodeLandingPage() {
     setReplies([]);
     setClarityDiff(null);
     setSelectedTypesOverride(null);
+    setCustomProjectType('');
     setApiErrorMsg('');
     promptInputRef.current?.focus();
   }, []);
@@ -748,16 +758,36 @@ export default function ExplodeLandingPage() {
         });
       }
       if (phaseRef.current !== EXPLODE_STATES.IDLE && !rateLimitActive) {
-        runLiveBackendCheck(text, next);
+        runLiveBackendCheck(text, next, customProjectType);
         setDrawTrigger((n) => n + 1);
       }
     },
-    [effectiveSelectedTypes, rateLimitActive, runLiveBackendCheck, text, rawApiData, wordAnswers, baselineAnswers, detectedTypes, replies, citations, clarityDiff, recordIdeaFromExplode]
+    [effectiveSelectedTypes, customProjectType, rateLimitActive, runLiveBackendCheck, text, rawApiData, wordAnswers, baselineAnswers, detectedTypes, replies, citations, clarityDiff, recordIdeaFromExplode]
+  );
+
+  const handleSetCustomProjectType = useCallback(
+    async (rawCustom) => {
+      hasEditedRef.current = true;
+      const nextCustom = String(rawCustom || '').trim();
+      setCustomProjectType(nextCustom);
+      setHoveredPartId(null);
+      if (phaseRef.current !== EXPLODE_STATES.IDLE && !rateLimitActive) {
+        setIsSuggestingCustom(Boolean(nextCustom));
+        try {
+          await runLiveBackendCheck(text, effectiveSelectedTypes, nextCustom);
+        } finally {
+          setIsSuggestingCustom(false);
+        }
+        setDrawTrigger((n) => n + 1);
+      }
+    },
+    [effectiveSelectedTypes, rateLimitActive, runLiveBackendCheck, text]
   );
 
   const handleResetProjectTypes = useCallback(() => {
     hasEditedRef.current = true;
     setSelectedTypesOverride(null);
+    setCustomProjectType('');
     setHoveredPartId(null);
     if (activeHistoryIdRef.current) {
       recordIdeaFromExplode({
@@ -774,7 +804,7 @@ export default function ExplodeLandingPage() {
       });
     }
     if (phaseRef.current !== EXPLODE_STATES.IDLE && !rateLimitActive) {
-      runLiveBackendCheck(text, detectedTypes);
+      runLiveBackendCheck(text, detectedTypes, '');
       setDrawTrigger((n) => n + 1);
     }
   }, [detectedTypes, rateLimitActive, runLiveBackendCheck, text, rawApiData, wordAnswers, baselineAnswers, replies, citations, clarityDiff, recordIdeaFromExplode]);
@@ -823,6 +853,7 @@ export default function ExplodeLandingPage() {
     setIsAnalysing(true);
     // Landing Analyse always lets the backend AI classifier auto-detect project types
     setSelectedTypesOverride(null);
+    setCustomProjectType('');
     setHoveredPartId(null);
     setFocusedPartId(null);
     setMobileTooltipPartId(null);
@@ -1550,10 +1581,7 @@ export default function ExplodeLandingPage() {
             }}
             className="inline-flex items-center gap-2.5 shrink-0 text-left"
           >
-            <span
-              className="w-2.5 h-2.5 rounded-none bg-[#FF4D2A] inline-block"
-              aria-hidden="true"
-            />
+            <BrandGlyph className="h-6 w-6" />
             <span className="font-sans text-[18px] font-semibold tracking-tight text-[#F5F2EB]">
               ClearScope
             </span>
@@ -1579,21 +1607,23 @@ export default function ExplodeLandingPage() {
 
         {phase === EXPLODE_STATES.IDLE && (
           <main className="relative z-10 my-auto py-4">
-            <h1 className="font-sans text-[24px] leading-[1.18] font-semibold tracking-[-0.02em] text-[#F5F2EB] mb-4 text-left">
+            <h1 className="font-sans text-[26px] leading-[1.16] font-bold tracking-[-0.025em] text-[#F5F2EB] mb-5 text-left">
               Turn vague client requests into clear decisions.
             </h1>
-            <article className="relative explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-5 sm:p-6 text-left">
+            <article className="relative explode-glass border border-[#F5F2EB]/[0.12] rounded-xl p-5 sm:p-6 text-left">
               <header className="flex items-center justify-between mb-3">
-                <span className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-[#969188]">
+                <span className="font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-[#969188]">
                   ORIGINAL CLIENT MESSAGE
                 </span>
-                <span
-                  className={`font-mono-stitch text-[12px] tabular-nums ${
-                    text.length >= MAX_PROMPT_CHARS ? 'text-[#FF4D2A]' : 'text-[#969188]'
-                  }`}
-                >
-                  {text.length.toLocaleString()} / {MAX_PROMPT_CHARS.toLocaleString()}
-                </span>
+                {text.length > 3000 && (
+                  <span
+                    className={`font-mono-stitch text-[12px] tabular-nums ${
+                      text.length >= MAX_PROMPT_CHARS ? 'text-[#FF4D2A]' : 'text-[#969188]'
+                    }`}
+                  >
+                    {text.length.toLocaleString()} / {MAX_PROMPT_CHARS.toLocaleString()}
+                  </span>
+                )}
               </header>
 
               <label htmlFor="explode-prompt-input" className="sr-only">
@@ -1613,10 +1643,10 @@ export default function ExplodeLandingPage() {
                   }
                 }}
                 placeholder="Paste any client message to analyse it..."
-                className="w-full min-h-[104px] resize-none bg-transparent border-0 p-0 mb-4 text-[20px] font-medium leading-snug tracking-[-0.015em] text-[#F5F2EB] focus:ring-0 focus:outline-none placeholder:text-[#969188]"
+                className="w-full min-h-[112px] resize-none bg-transparent border-0 p-0 mb-5 text-[20px] font-medium leading-snug tracking-[-0.015em] text-[#F5F2EB] focus:ring-0 focus:outline-none placeholder:text-[#969188]"
               />
 
-              <div className="space-y-3.5 pt-3.5 border-t border-[#F5F2EB]/[0.13]">
+              <div className="space-y-4 pt-4 border-t border-[#F5F2EB]/[0.12]">
                 {alertMessage && (
                   <div
                     role="alert"
@@ -1627,19 +1657,17 @@ export default function ExplodeLandingPage() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[14px] text-[#C9C4BA]">
-                  <span>Samples:</span>
-                  {EXPLODE_SAMPLES.map((s, idx) => (
-                    <span key={s.label} className="inline-flex items-center gap-2.5">
-                      {idx > 0 && <span className="text-[#969188]" aria-hidden="true">/</span>}
-                      <button
-                        type="button"
-                        onClick={() => handleSelectSample(s.sample)}
-                        className="text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:underline underline-offset-4 decoration-[#F5F2EB]/30 transition-colors"
-                      >
-                        {s.label}
-                      </button>
-                    </span>
+                <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#969188]">
+                  <span className="mr-0.5">Samples:</span>
+                  {EXPLODE_SAMPLES.map((s) => (
+                    <button
+                      key={s.label}
+                      type="button"
+                      onClick={() => handleSelectSample(s.sample)}
+                      className="px-3 py-1.5 rounded-lg border border-[#F5F2EB]/[0.14] bg-[#1C1C21]/45 text-[13px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.28] hover:bg-[#1C1C21]/80 transition-colors"
+                    >
+                      {s.label}
+                    </button>
                   ))}
                 </div>
 
@@ -1648,7 +1676,7 @@ export default function ExplodeLandingPage() {
                   type="button"
                   disabled={!text.trim() || isAnalysing || rateLimitActive}
                   onClick={handleMobileAnalyse}
-                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-lg bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors"
                 >
                   <span>
                     {rateLimitActive
@@ -1713,7 +1741,10 @@ export default function ExplodeLandingPage() {
                   selectedTypes={effectiveSelectedTypes}
                   detectionConfidence={detectionConfidence}
                   isOverridden={isTypeOverridden}
+                  customProjectType={customProjectType}
+                  isSuggestingCustom={isSuggestingCustom}
                   onToggleType={handleToggleProjectType}
+                  onSetCustomProjectType={handleSetCustomProjectType}
                   onResetToDetected={handleResetProjectTypes}
                 />
                 {alertMessage && (
@@ -2086,7 +2117,10 @@ export default function ExplodeLandingPage() {
         selectedTypes={effectiveSelectedTypes}
         detectionConfidence={detectionConfidence}
         isTypeOverridden={isTypeOverridden}
+        customProjectType={customProjectType}
+        isSuggestingCustom={isSuggestingCustom}
         onToggleProjectType={handleToggleProjectType}
+        onSetCustomProjectType={handleSetCustomProjectType}
         onResetProjectTypes={handleResetProjectTypes}
         alertMessage={alertMessage}
       />
@@ -2097,21 +2131,23 @@ export default function ExplodeLandingPage() {
       {phase === EXPLODE_STATES.IDLE && (
         <main className="fixed inset-0 z-20 flex flex-col items-center justify-center px-6 sm:px-8">
           <div className="w-full max-w-[900px]">
-            <h1 className="font-sans text-[28px] lg:text-[38px] leading-[1.14] font-semibold tracking-[-0.025em] text-[#F5F2EB] mb-5 text-left">
+            <h1 className="font-sans text-[30px] lg:text-[42px] leading-[1.12] font-bold tracking-[-0.028em] text-[#F5F2EB] mb-6 text-left">
               Turn vague client requests into clear decisions.
             </h1>
-            <article className="relative explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-7 sm:p-9 text-left">
+            <article className="relative explode-glass border border-[#F5F2EB]/[0.12] rounded-xl p-7 sm:p-9 text-left">
               <header className="flex items-center justify-between mb-3.5">
                 <span className="font-sans text-[12px] sm:text-[13px] font-medium uppercase tracking-[0.14em] text-[#969188]">
                   ORIGINAL CLIENT MESSAGE
                 </span>
-                <span
-                  className={`font-mono-stitch text-[12px] sm:text-[13px] tabular-nums ${
-                    text.length >= MAX_PROMPT_CHARS ? 'text-[#FF4D2A]' : 'text-[#969188]'
-                  }`}
-                >
-                  {text.length.toLocaleString()} / {MAX_PROMPT_CHARS.toLocaleString()}
-                </span>
+                {text.length > 3000 && (
+                  <span
+                    className={`font-mono-stitch text-[12px] sm:text-[13px] tabular-nums ${
+                      text.length >= MAX_PROMPT_CHARS ? 'text-[#FF4D2A]' : 'text-[#969188]'
+                    }`}
+                  >
+                    {text.length.toLocaleString()} / {MAX_PROMPT_CHARS.toLocaleString()}
+                  </span>
+                )}
               </header>
 
               <label htmlFor="explode-prompt-input" className="sr-only">
@@ -2131,7 +2167,7 @@ export default function ExplodeLandingPage() {
                   }
                 }}
                 placeholder="Paste any client message to explode it into parts..."
-                className="w-full min-h-[136px] resize-none bg-transparent border-0 p-0 mb-5 text-2xl sm:text-[26px] font-medium leading-snug tracking-[-0.02em] text-[#F5F2EB] focus:ring-0 focus:outline-none placeholder:text-[#969188]"
+                className="w-full min-h-[148px] resize-none bg-transparent border-0 p-0 mb-5 text-2xl sm:text-[26px] font-medium leading-snug tracking-[-0.02em] text-[#F5F2EB] focus:ring-0 focus:outline-none placeholder:text-[#969188]"
               />
 
               {alertMessage && (
@@ -2144,20 +2180,18 @@ export default function ExplodeLandingPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between gap-4 pt-4 border-t border-[#F5F2EB]/[0.13]">
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] text-[#C9C4BA]">
-                  <span>Samples:</span>
-                  {EXPLODE_SAMPLES.map((s, idx) => (
-                    <span key={s.label} className="inline-flex items-center gap-2.5">
-                      {idx > 0 && <span className="text-[#969188]" aria-hidden="true">/</span>}
-                      <button
-                        type="button"
-                        onClick={() => handleSelectSample(s.sample)}
-                        className="text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:underline underline-offset-4 decoration-[#F5F2EB]/30 transition-colors"
-                      >
-                        {s.label}
-                      </button>
-                    </span>
+              <div className="flex items-center justify-between gap-4 pt-5 border-t border-[#F5F2EB]/[0.12]">
+                <div className="flex flex-wrap items-center gap-2 text-[14px] text-[#969188]">
+                  <span className="mr-1">Samples:</span>
+                  {EXPLODE_SAMPLES.map((s) => (
+                    <button
+                      key={s.label}
+                      type="button"
+                      onClick={() => handleSelectSample(s.sample)}
+                      className="px-3.5 py-1.5 rounded-lg border border-[#F5F2EB]/[0.14] bg-[#1C1C21]/45 text-[13.5px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.28] hover:bg-[#1C1C21]/80 transition-colors"
+                    >
+                      {s.label}
+                    </button>
                   ))}
                 </div>
 
@@ -2166,7 +2200,7 @@ export default function ExplodeLandingPage() {
                   type="button"
                   disabled={!text.trim() || isTransitioning || isAnalysing || rateLimitActive}
                   onClick={triggerExplode}
-                  className="inline-flex items-center justify-center gap-2 px-7 py-3 min-h-[46px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] sm:text-[16px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-7 py-3 min-h-[46px] rounded-lg bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] sm:text-[16px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
                 >
                   <span>
                     {rateLimitActive
@@ -2302,7 +2336,9 @@ export default function ExplodeLandingPage() {
                       style={{
                         transform: isHovered ? 'scale(1.04)' : 'scale(1)',
                       }}
-                      className={`explode-part-card relative w-full h-full explode-glass rounded-md border px-3 py-2 flex flex-col justify-between ${borderStyle}`}
+                      className={`explode-part-card relative w-full h-full explode-glass rounded-md border ${
+                        pos.h < 68 ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                      } flex flex-col justify-between overflow-hidden ${borderStyle}`}
                     >
                       {/* Gentle orange scanning pulse ring for VAGUE parts */}
                       {isVague && (
@@ -2372,8 +2408,12 @@ export default function ExplodeLandingPage() {
                       {/* Word / Area Main Label */}
                       <div
                         className={`truncate ${part.kind === 'word'
-                            ? 'text-[18px] font-semibold leading-[23px] tracking-[-0.015em] text-[#F5F2EB]'
-                            : 'text-[15px] leading-[20px] font-semibold text-[#F5F2EB]'
+                            ? pos.h < 68
+                              ? 'text-[15px] font-semibold leading-[19px] tracking-[-0.015em] text-[#F5F2EB]'
+                              : 'text-[18px] font-semibold leading-[23px] tracking-[-0.015em] text-[#F5F2EB]'
+                            : pos.h < 68
+                              ? 'text-[13.5px] leading-[18px] font-semibold text-[#F5F2EB]'
+                              : 'text-[15px] leading-[20px] font-semibold text-[#F5F2EB]'
                           }`}
                       >
                         {part.kind === 'word' ? `“${part.label}”` : part.label}

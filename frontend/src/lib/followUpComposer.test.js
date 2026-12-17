@@ -61,7 +61,7 @@ test('composeFollowUpMessage formats WhatsApp, Slack, and Email presets with zer
     selectedTypes: [],
     baselineAnswers: {
       scope: 'Home, About, Contact pages',
-      timeline: 'Oct 15, 2026',
+      timeline: 'Oct 15, 2027',
       content: 'Client provides copy, images, and logo',
       acceptance: '2 revision rounds with founder sign-off',
       budget: '$2,000',

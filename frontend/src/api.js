@@ -70,7 +70,15 @@ export const analyze = (text, signalOrOptions) => {
     isOptionsObj && Array.isArray(signalOrOptions.projectTypes)
       ? signalOrOptions.projectTypes
       : undefined;
-  const payload = projectTypes !== undefined ? { text, projectTypes } : { text };
+  const customProjectType =
+    isOptionsObj && typeof signalOrOptions.customProjectType === 'string' && signalOrOptions.customProjectType.trim()
+      ? signalOrOptions.customProjectType.trim()
+      : undefined;
+  const payload = {
+    text,
+    ...(projectTypes !== undefined ? { projectTypes } : {}),
+    ...(customProjectType !== undefined ? { customProjectType } : {}),
+  };
   return request('/api/analyze', { method: 'POST', body: JSON.stringify(payload), signal });
 };
 export const rescanReply = (payload, signal) =>

@@ -24,7 +24,7 @@ const BASELINE_META = {
     vagueReason: 'Urgency mentioned without a specific date',
     clearReason: 'Target launch date or timeframe confirmed',
     question: 'What exact target date does this need to launch by, and is it a hard deadline?',
-    chips: ['Oct 15, 2026', 'Within 2 weeks', 'End of this month'],
+    chips: ['In 30 days', 'Within 2 weeks', 'End of next month'],
   },
   content: {
     code: '03',
@@ -55,7 +55,7 @@ const BASELINE_META = {
 function categoryChips(category) {
   switch (category) {
     case 'TIMELINE':
-      return ['Oct 15, 2026', 'Within 2 weeks', 'End of month'];
+      return ['In 30 days', 'Within 2 weeks', 'End of next month'];
     case 'AESTHETIC':
       return ['linear.app', 'stripe.com', 'vercel.com'];
     case 'BUDGET':
@@ -153,12 +153,15 @@ export function buildExplodedModel({
   wordAnswers = {},
   baselineAnswers = {},
   selectedTypes = null,
+  customProjectType = '',
+  customSlots = null,
   citations = {},
   replies = [],
   clarityDiff = null,
 }) {
   const cleanText = (rawText || '').trim();
   const effectiveText = cleanText || 'website';
+  const cleanCustomType = String(customProjectType || '').trim();
 
   const apiMatchesText = Boolean(rawApiData && rawApiData.source === effectiveText);
   const projectTypeDetection =
@@ -177,16 +180,29 @@ export function buildExplodedModel({
       ? normalizeProjectTypes(rawApiData.selectedTypes)
       : projectTypeDetection.types;
 
+  const apiCustomType =
+    apiMatchesText && typeof rawApiData?.customProjectType === 'string'
+      ? rawApiData.customProjectType.trim()
+      : '';
+  const apiCustomMatches = apiCustomType === cleanCustomType;
+
   const apiTypesMatch =
     rawApiData &&
     rawApiData.source === effectiveText &&
+    apiCustomMatches &&
     (Array.isArray(rawApiData.selectedTypes)
       ? sameTypeSet(normalizeProjectTypes(rawApiData.selectedTypes), effectiveTypes)
       : effectiveTypes.length === 0);
 
+  const analyzerOptions = {
+    projectTypes: effectiveTypes,
+    customProjectType: cleanCustomType,
+    customSlots: Array.isArray(customSlots) ? customSlots : undefined,
+  };
+
   const analysis = apiTypesMatch
-    ? mapApiResultToLanding(effectiveText, rawApiData, wordAnswers, { projectTypes: effectiveTypes })
-    : analyzeLandingLocally(effectiveText, wordAnswers, { projectTypes: effectiveTypes });
+    ? mapApiResultToLanding(effectiveText, rawApiData, wordAnswers, analyzerOptions)
+    : analyzeLandingLocally(effectiveText, wordAnswers, analyzerOptions);
 
   // Map questions by spanId and vagueId for instant lookup
   const questionBySpan = new Map();
@@ -279,16 +295,19 @@ export function buildExplodedModel({
     };
   });
 
-  // Build dynamic baseline parts (universal + selected project-type slots)
+  // Build dynamic baseline parts (universal + selected project-type + custom LLM-suggested slots)
   const baselineParts = analysis.baseline.map((b, idx) => {
     const slotDef = getSlotById(b.key);
     const meta = BASELINE_META[b.key] || null;
     const group = b.group || slotDef?.group || 'universal';
-    const groupHeading = getGroupHeading(group);
+    const groupHeading =
+      group === 'custom'
+        ? b.groupHeading || (cleanCustomType ? `${cleanCustomType} specific` : 'Custom specific')
+        : getGroupHeading(group);
     const risk = b.risk ?? slotDef?.risk ?? 2;
     const answerText = (baselineAnswers[b.key] || '').trim();
     const verification = answerText
-      ? verifyAnswer({ answerText, baselineKey: group === 'universal' ? b.key : null })
+      ? verifyAnswer({ answerText, baselineKey: b.key })
       : null;
     const isAnswered = Boolean(answerText) && verification?.status === 'resolved';
 
@@ -309,7 +328,9 @@ export function buildExplodedModel({
     const shortTag =
       group === 'universal'
         ? b.key.toUpperCase()
-        : (PROJECT_TYPE_LABELS[group] || group).toUpperCase();
+        : group === 'custom'
+          ? (cleanCustomType || 'CUSTOM').slice(0, 14).toUpperCase()
+          : (PROJECT_TYPE_LABELS[group] || group).toUpperCase();
 
     return {
       id: `part-base-${b.key}`,
@@ -347,16 +368,21 @@ export function buildExplodedModel({
             ? meta?.vagueReason || 'Mentioned vaguely — needs a concrete decision'
             : meta?.missingReason || 'To be confirmed — not mentioned in client message',
       question: meta?.question || b.question || slotDef?.question || `Could you confirm ${b.label.toLowerCase()}?`,
-      chips: meta?.chips || slotDef?.chips || [],
+      chips: meta?.chips || (Array.isArray(b.chips) && b.chips.length ? b.chips : slotDef?.chips) || [],
     };
   });
 
-  // Group all baseline slots under "Universal" and "<Type> specific" headings
-  const groupOrder = ['universal', ...effectiveTypes];
+  // Group all baseline slots under "Universal", "<Type> specific", and "<Custom> specific" headings
+  const groupOrder = ['universal', ...effectiveTypes, ...(cleanCustomType ? ['custom'] : [])];
+  const headingForGroup = (group) =>
+    group === 'custom'
+      ? `${cleanCustomType} specific`
+      : getGroupHeading(group);
+
   const groupedBaseline = groupOrder
     .map((group) => ({
       group,
-      heading: getGroupHeading(group),
+      heading: headingForGroup(group),
       slots: baselineParts.filter((p) => p.group === group),
     }))
     .filter((g) => g.slots.length > 0);
@@ -375,7 +401,7 @@ export function buildExplodedModel({
   const groupedVisibleBaseline = groupOrder
     .map((group) => ({
       group,
-      heading: getGroupHeading(group),
+      heading: headingForGroup(group),
       slots: visibleBaselineParts.filter((p) => p.group === group),
     }))
     .filter((g) => g.slots.length > 0);
@@ -456,7 +482,7 @@ export function buildExplodedModel({
   const groupedBaselineStatuses = groupOrder
     .map((group) => ({
       group,
-      heading: getGroupHeading(group),
+      heading: headingForGroup(group),
       items: baselineStatusEntries.filter((b) => b.group === group),
     }))
     .filter((g) => g.items.length > 0);
@@ -475,11 +501,16 @@ export function buildExplodedModel({
     ? projectTypeDetection.types.map((t) => PROJECT_TYPE_LABELS[t] || t).join(', ')
     : 'Universal baseline only';
 
+  const activeTypeLabels = [
+    ...effectiveTypes.map((t) => PROJECT_TYPE_LABELS[t] || t),
+    ...(cleanCustomType ? [cleanCustomType] : []),
+  ];
+
   const markdownLines = [
     '# Project Brief — ClearScope',
     '',
     `**Clarity Score:** ${clarityScore}% (${baseClearCount}/${baselineParts.length} checklist items clear · ${totalVagueCount} vague · ${baseMissingCount} missing)`,
-    `**Project Type:** ${effectiveTypes.length ? effectiveTypes.map((t) => PROJECT_TYPE_LABELS[t] || t).join(', ') : 'Universal'} (Detected: ${detectedLabel})`,
+    `**Project Type:** ${activeTypeLabels.length ? activeTypeLabels.join(', ') : 'Universal'} (Detected: ${detectedLabel})`,
     '',
     '## 1. Original Request',
     `> "${analysis.text}"`,
@@ -507,6 +538,7 @@ export function buildExplodedModel({
     analysis,
     detectedTypes: projectTypeDetection.types,
     selectedTypes: effectiveTypes,
+    customProjectType: cleanCustomType,
     projectTypeDetection,
     wordParts,
     baselineParts,

@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { makeExtractor } from './extractors/index.js';
 import { makeProjectTypeDetector, CLASSIFY_TIMEOUT_MS } from './lib/detectProjectType.js';
+import { makeCustomSlotSuggester, CUSTOM_SLOTS_TIMEOUT_MS } from './lib/suggestCustomSlots.js';
 import { connectDatabase } from './db.js';
 
 export async function buildApp({ env = process.env, staticDir = '' } = {}) {
@@ -22,6 +23,14 @@ export async function buildApp({ env = process.env, staticDir = '' } = {}) {
     timeoutMs: CLASSIFY_TIMEOUT_MS,
   });
 
+  const suggestCustomSlots = makeCustomSlotSuggester({
+    groqKey: env.GROQ_API_KEY,
+    groqModel: env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+    geminiKey: env.GEMINI_API_KEY,
+    geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',
+    timeoutMs: CUSTOM_SLOTS_TIMEOUT_MS,
+  });
+
   let models = null;
   try {
     models = await connectDatabase({
@@ -36,6 +45,7 @@ export async function buildApp({ env = process.env, staticDir = '' } = {}) {
   return createApp({
     extract,
     detect,
+    suggestCustomSlots,
     drafts: models ? models.drafts : null,
     models,
     env,

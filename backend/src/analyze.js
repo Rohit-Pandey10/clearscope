@@ -3,6 +3,11 @@ import { makeVerifier } from './lib/verifier.js';
 import { guardFor } from './lib/baseline.js';
 import { getSlotsForTypes, normalizeProjectTypes } from './lib/slots.js';
 import { getCachedDetection } from './lib/detectProjectType.js';
+import {
+  buildFallbackCustomSlots,
+  sanitizeCustomProjectType,
+  validateCustomSlotsOutput,
+} from './lib/suggestCustomSlots.js';
 import { vagueTermIn } from './lib/lexicon.js';
 import { normalizeWithMap } from './lib/normalize.js';
 import {
@@ -17,9 +22,13 @@ import {
 
 const VERSION = 1;
 
-export async function analyze(rawText, { extract, detect = null, projectTypes } = {}) {
+export async function analyze(
+  rawText,
+  { extract, detect = null, suggestCustomSlots = null, projectTypes, customProjectType = '' } = {}
+) {
   const t0 = Date.now();
   const source = sanitizeInput(rawText);
+  const cleanCustomType = sanitizeCustomProjectType(customProjectType);
 
   // 0) Server-side AI project-type detection with in-memory cache.
   // When the user clicks a chip (explicit projectTypes array), never re-run detection —
@@ -46,10 +55,29 @@ export async function analyze(rawText, { extract, detect = null, projectTypes } 
   const selectedTypes = hasExplicitTypes
     ? normalizeProjectTypes(projectTypes)
     : projectTypeDetection.types;
-  const activeSlots = getSlotsForTypes(selectedTypes);
+
+  // 0b) If user added a custom project type, ask LLM (with deterministic fallback) to suggest tailored slots
+  let customSlots = [];
+  if (cleanCustomType) {
+    const rawSuggested =
+      typeof suggestCustomSlots === 'function'
+        ? await suggestCustomSlots(source, cleanCustomType).catch(() => null)
+        : null;
+    const validated = Array.isArray(rawSuggested) && rawSuggested.length
+      ? validateCustomSlotsOutput({ slots: rawSuggested }, cleanCustomType)
+      : [];
+    customSlots = validated.length ? validated : buildFallbackCustomSlots(cleanCustomType);
+  }
+
+  const baseActiveSlots = getSlotsForTypes(selectedTypes);
+  const activeSlots = [...baseActiveSlots, ...customSlots];
   const activeSlotMap = new Map(activeSlots.map((s) => [s.id, s]));
 
-  const ex = await extract(source, { slots: activeSlots, projectTypes: selectedTypes });
+  const ex = await extract(source, {
+    slots: activeSlots,
+    projectTypes: selectedTypes,
+    customProjectType: cleanCustomType || undefined,
+  });
   const verify = makeVerifier(source);
 
   // 1) Deterministic quote verification. Failures are removed (and their slot falls back to Missing).
@@ -90,8 +118,11 @@ export async function analyze(rawText, { extract, detect = null, projectTypes } 
       id: slot.id,
       key: slot.id,
       label: slot.label,
+      shortLabel: slot.shortLabel || slot.label,
       question: slot.question,
       group: slot.group,
+      ...(slot.groupHeading ? { groupHeading: slot.groupHeading } : {}),
+      ...(Array.isArray(slot.chips) && slot.group === 'custom' ? { chips: slot.chips } : {}),
       risk: slot.risk,
       status,
       itemIds: [...conf, ...unc].map((i) => i.id),
@@ -300,6 +331,8 @@ export async function analyze(rawText, { extract, detect = null, projectTypes } 
     source,
     detectedTypes: projectTypeDetection.types,
     selectedTypes,
+    customProjectType: cleanCustomType || null,
+    customSlots,
     projectTypeDetection,
     items,
     baseline,

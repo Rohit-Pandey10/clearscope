@@ -1,5 +1,5 @@
 import { analyze as apiAnalyze } from '../api.js';
-import { verifyAnswer } from './answerCheck.js';
+import { validateLogicalConstraints, verifyAnswer } from './answerCheck.js';
 import {
   getSlotById,
   getSlotsForTypes,
@@ -214,8 +214,8 @@ function templateQuestionForVague(word, category) {
   if (cat === 'TIMELINE') {
     return {
       question: `You mentioned “${word}”. What exact date does this need to be live by, and what is driving that date?`,
-      chips: [{ label: 'Oct 15, 2026', icon: 'calendar_today' }],
-      defaultResolution: 'Target launch: Oct 15, 2026',
+      chips: [{ label: 'In 30 days', icon: 'calendar_today' }, { label: 'Within 2 weeks', icon: 'calendar_today' }],
+      defaultResolution: 'Target launch: In 30 days',
     };
   }
   if (cat === 'AESTHETIC') {
@@ -336,17 +336,77 @@ function buildTokensFromSpans(text, spans) {
   return tokens;
 }
 
+export function buildLocalCustomSlots(rawCustomType) {
+  const customType = String(rawCustomType ?? '')
+    .replace(/[\u0000-\u001F\u007F<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 48);
+  const alnum = (customType.match(/[\p{L}\p{N}]/gu) || []).length;
+  if (alnum < 2) return [];
+  const groupHeading = `${customType} specific`;
+  return [
+    {
+      id: 'custom_core_workflow',
+      key: 'custom_core_workflow',
+      label: `${customType} core workflow`,
+      shortLabel: 'Core workflow',
+      question: `What are the 2–3 must-have user flows or actions for this ${customType} in v1?`,
+      group: 'custom',
+      groupHeading,
+      customType,
+      risk: 3,
+      baselineArea: 'scope',
+      hints: ['workflow', 'flow', 'features', 'mvp'],
+      chips: ['Single core user flow', 'Admin + end-user flows', 'Interactive prototype first'],
+    },
+    {
+      id: 'custom_integrations',
+      key: 'custom_integrations',
+      label: 'Tools & integrations',
+      shortLabel: 'Integrations',
+      question: `Does this ${customType} need to connect with any existing tools, APIs, or data sources?`,
+      group: 'custom',
+      groupHeading,
+      customType,
+      risk: 2,
+      baselineArea: 'scope',
+      hints: ['api', 'integration', 'database', 'webhook'],
+      chips: ['Standalone (no external APIs)', 'Connects to 1–2 existing APIs', 'Needs database + export'],
+    },
+    {
+      id: 'custom_deployment',
+      key: 'custom_deployment',
+      label: 'Delivery & hosting target',
+      shortLabel: 'Delivery & hosting',
+      question: `How and where will this ${customType} be hosted, packaged, or handed off at launch?`,
+      group: 'custom',
+      groupHeading,
+      customType,
+      risk: 2,
+      baselineArea: 'acceptance',
+      hints: ['hosting', 'deploy', 'cloud', 'handoff'],
+      chips: ['Deploy to client cloud account', 'Managed cloud + GitHub repo', 'Source handoff + setup docs'],
+    },
+  ];
+}
+
 function collectLocalSpans(text) {
   const spans = [];
   for (const matcher of CLEAR_PATTERNS) {
     for (const m of text.matchAll(matcher.re)) {
+      // Include preceding minus sign if present so negative budgets/durations aren't marked CLEAR
+      const start = m.index > 0 && text[m.index - 1] === '-' ? m.index - 1 : m.index;
+      const quote = text.slice(start, m.index + m[0].length);
+      const constraint = validateLogicalConstraints({ answerText: quote, baselineKey: matcher.baseline });
       spans.push({
-        start: m.index,
+        start,
         end: m.index + m[0].length,
-        quote: m[0],
-        kind: 'clear',
+        quote,
+        kind: constraint.ok ? 'clear' : 'vague',
         category: matcher.category,
         baseline: matcher.baseline,
+        constraintReason: constraint.ok ? null : constraint.reason,
       });
     }
   }
@@ -390,7 +450,15 @@ export function analyzeLandingLocally(rawText, selectedAnswers = {}, options = {
   const selectedTypes = Array.isArray(options?.projectTypes)
     ? normalizeProjectTypes(options.projectTypes)
     : [];
-  const activeSlots = getSlotsForTypes(selectedTypes);
+  const customProjectType =
+    typeof options?.customProjectType === 'string' ? options.customProjectType.trim() : '';
+  const customSlots =
+    Array.isArray(options?.customSlots) && options.customSlots.length
+      ? options.customSlots
+      : customProjectType
+        ? buildLocalCustomSlots(customProjectType)
+        : [];
+  const activeSlots = [...getSlotsForTypes(selectedTypes), ...customSlots];
   const domainQuotesBySlot = collectDomainSlotQuotes(text, activeSlots);
 
   let rawSpans = collectLocalSpans(text);
@@ -466,7 +534,27 @@ export function mapApiResultToLanding(rawText, apiData, selectedAnswers = {}, op
     : Array.isArray(apiData?.selectedTypes)
       ? normalizeProjectTypes(apiData.selectedTypes)
       : [];
-  const activeSlots = getSlotsForTypes(selectedTypes);
+  const customProjectType =
+    typeof options?.customProjectType === 'string'
+      ? options.customProjectType.trim()
+      : typeof apiData?.customProjectType === 'string'
+        ? apiData.customProjectType.trim()
+        : '';
+  const apiCustomSlots =
+    Array.isArray(apiData?.customSlots) &&
+    apiData.customSlots.length > 0 &&
+    (!customProjectType || !apiData.customProjectType || apiData.customProjectType === customProjectType)
+      ? apiData.customSlots
+      : [];
+  const customSlots =
+    Array.isArray(options?.customSlots) && options.customSlots.length
+      ? options.customSlots
+      : apiCustomSlots.length
+        ? apiCustomSlots
+        : customProjectType
+          ? buildLocalCustomSlots(customProjectType)
+          : [];
+  const activeSlots = [...getSlotsForTypes(selectedTypes), ...customSlots];
 
   const apiBaselineByKey = new Map(
     (Array.isArray(apiData?.baseline) ? apiData.baseline : []).map((b) => [b.key || b.id, b])
@@ -701,6 +789,8 @@ function assembleLandingResult({
     fullLabel: slot.label,
     question: slot.question,
     group: slot.group,
+    ...(slot.groupHeading ? { groupHeading: slot.groupHeading } : {}),
+    ...(Array.isArray(slot.chips) ? { chips: slot.chips } : {}),
     risk: slot.risk,
     status: statusFor(slot.id),
     confirmedQuote: confirmedQuoteFor(slot),

@@ -6,6 +6,7 @@ import { useHistoryStore } from '../context/HistoryContext.jsx';
 import { EXPLODE_SAMPLES } from '../components/explode/explodeConfig.js';
 import { filterIdeaHistory } from '../lib/ideaHistory.js';
 import { ParticleWaveBackground } from '../components/ParticleWaveBackground.jsx';
+import { BrandGlyph } from '../components/ui/BrandLogo.jsx';
 import { IdeaListSidebar } from '../components/history/IdeaListSidebar.jsx';
 import { IdeaChatPanel } from '../components/history/IdeaChatPanel.jsx';
 import '../styles/explode.css';
@@ -114,10 +115,7 @@ export default function HistoryPage() {
           to="/"
           className="inline-flex items-center gap-2.5 rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D2A] whitespace-nowrap shrink-0"
         >
-          <span
-            className="w-2.5 h-2.5 rounded-none bg-[#FF4D2A] inline-block"
-            aria-hidden="true"
-          />
+          <BrandGlyph className="h-6 w-6" />
           <span className="font-sans text-[18px] sm:text-[19px] font-semibold tracking-tight text-[#F5F2EB]">
             ClearScope
           </span>

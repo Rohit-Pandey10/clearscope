@@ -17,14 +17,14 @@ describe('Improvement 3 — Client-Ready Export Suite', () => {
       rawText: 'Build a modern website quickly for $3,000.',
       selectedTypes: ['marketing'],
       baselineAnswers: {
-        timeline: 'Oct 15, 2026',
+        timeline: 'Oct 15, 2027',
       },
       citations: {
         'baseline:timeline': {
           replyId: 'reply_1',
           turn: 1,
           sourceLabel: 'Client reply #1',
-          quote: 'Oct 15, 2026',
+          quote: 'Oct 15, 2027',
           start: 10,
           end: 22,
         },
@@ -34,7 +34,7 @@ describe('Improvement 3 — Client-Ready Export Suite', () => {
           id: 'reply_1',
           turn: 1,
           sourceLabel: 'Client reply #1',
-          text: 'Launch by Oct 15, 2026.',
+          text: 'Launch by Oct 15, 2027.',
           delta: 14,
         },
       ],
@@ -53,7 +53,7 @@ describe('Improvement 3 — Client-Ready Export Suite', () => {
     expect(root.textContent).toContain('Client reply #1');
     expect(root.textContent).toContain('Client Messages');
     expect(root.textContent).toContain('Build a modern website quickly for $3,000.');
-    expect(root.textContent).toContain('Launch by Oct 15, 2026.');
+    expect(root.textContent).toContain('Launch by Oct 15, 2027.');
     expect(root.textContent).toContain('CLIENT SIGN-OFF');
 
     // Also verify Ready to quote when all gaps are confirmed
@@ -63,7 +63,7 @@ describe('Improvement 3 — Client-Ready Export Suite', () => {
       selectedTypes: [],
       baselineAnswers: {
         scope: 'Home, About, Contact pages',
-        timeline: 'Oct 15, 2026',
+        timeline: 'Oct 15, 2027',
         content: 'Client provides copy, images, and logo',
         acceptance: '2 revision rounds with founder sign-off',
         budget: '$2,000',

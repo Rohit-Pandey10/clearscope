@@ -101,7 +101,7 @@ test('idk-style answers do not count as answered in answerCheck, landingAnalyzer
 
   const explodedValid = buildExplodedModel({
     rawText: 'Build a modern website quickly.',
-    wordAnswers: { 'vague-1': 'Oct 15, 2026' },
+    wordAnswers: { 'vague-1': 'Oct 15, 2027' },
     baselineAnswers: { budget: '$2,500' },
   });
   assert.equal(explodedValid.wordParts.find((w) => w.label.toLowerCase() === 'quickly').answered, true);
@@ -128,7 +128,7 @@ test('explodeParts does not repeat baseline cards already covered by extracted w
   const quicklyPart = model.wordParts.find((w) => w.label.toLowerCase() === 'quickly');
   const answeredModel = buildExplodedModel({
     rawText: 'Build a modern trading website quickly.',
-    wordAnswers: { [quicklyPart.answerKey]: 'Oct 15, 2026' },
+    wordAnswers: { [quicklyPart.answerKey]: 'Oct 15, 2027' },
   });
   assert.equal(
     answeredModel.baselineParts.find((b) => b.answerKey === 'timeline').status,
@@ -187,20 +187,31 @@ test('buildMarkdownSpec returns empty without analysisResult, puts original requ
   assert.match(md, /Budget & constraints:\*\* Missing/);
 });
 
-test('computeExplodedLayout keeps all tiles clear of HUD zones and each other at 1440x900 and 1060x860', () => {
-  const typeCases = [['ecommerce'], ['marketing'], ['webapp'], ['mobile']];
-  for (const selectedTypes of typeCases) {
+test('computeExplodedLayout keeps all tiles clear of HUD zones and each other at 1440x900, 1280x720, and 1060x860 (including dense multi-type layouts)', () => {
+  const cases = [
+    { selectedTypes: ['ecommerce'], customProjectType: '' },
+    { selectedTypes: ['marketing'], customProjectType: '' },
+    { selectedTypes: ['webapp'], customProjectType: '' },
+    { selectedTypes: ['mobile'], customProjectType: '' },
+    { selectedTypes: ['marketing', 'webapp'], customProjectType: '' },
+    { selectedTypes: ['webapp', 'ecommerce'], customProjectType: 'Chrome Extension' },
+    { selectedTypes: ['marketing', 'webapp', 'ecommerce', 'mobile'], customProjectType: 'Chrome Extension' },
+  ];
+  for (const { selectedTypes, customProjectType } of cases) {
     const model = buildExplodedModel({
       rawText:
-        'Hey, I want a website like Amazon but for my clothing brand. People should be able to order and pay easily. Let me know the price and how soon you can finish it.',
+        'Hey, I want a modern website like Amazon quickly for my clothing brand. People should be able to order and pay easily. Let me know the price and how soon you can finish it.',
       selectedTypes,
+      customProjectType,
     });
     for (const [vw, vh] of [
       [1440, 900],
+      [1280, 720],
       [1060, 860],
     ]) {
       const items = computeExplodedLayout(model.parts, vw, vh);
-      const { obstacles } = getHudExclusionZones(vw, vh);
+      const { obstacles } = getHudExclusionZones(vw, vh, model.parts.length);
+      const tag = `${selectedTypes.join('+')}${customProjectType ? `+${customProjectType}` : ''} (${items.length} parts)`;
 
       // Every tile must stay completely outside every HUD exclusion zone
       for (const item of items) {
@@ -216,7 +227,7 @@ test('computeExplodedLayout keeps all tiles clear of HUD zones and each other at
           assert.equal(
             ox * oy,
             0,
-            `Tile ${item.id} overlaps HUD obstacle at ${vw}x${vh} for ${selectedTypes.join(',')} (${JSON.stringify(obs)})`
+            `Tile ${item.id} overlaps HUD obstacle at ${vw}x${vh} for ${tag} (${JSON.stringify(obs)})`
           );
         }
       }
@@ -228,7 +239,7 @@ test('computeExplodedLayout keeps all tiles clear of HUD zones and each other at
           const b = items[j];
           const ox = Math.max(0, Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2));
           const oy = Math.max(0, Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2));
-          assert.equal(ox * oy, 0, `Tiles ${a.id} and ${b.id} overlap at ${vw}x${vh} for ${selectedTypes.join(',')}`);
+          assert.equal(ox * oy, 0, `Tiles ${a.id} and ${b.id} overlap at ${vw}x${vh} for ${tag}`);
         }
       }
     }

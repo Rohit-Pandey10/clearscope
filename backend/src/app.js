@@ -47,6 +47,7 @@ const STATE_COOKIE_BASE = {
 export function createApp({
   extract,
   detect = null,
+  suggestCustomSlots = null,
   drafts = null,
   models = null,
   env = process.env,
@@ -386,7 +387,17 @@ export function createApp({
   app.post('/api/analyze', analyzeLimiter, async (req, res, next) => {
     try {
       const projectTypes = Array.isArray(req.body?.projectTypes) ? req.body.projectTypes : undefined;
-      res.json(await analyze(req.body?.text, { extract, detect, projectTypes }));
+      const customProjectType =
+        typeof req.body?.customProjectType === 'string' ? req.body.customProjectType : '';
+      res.json(
+        await analyze(req.body?.text, {
+          extract,
+          detect,
+          suggestCustomSlots,
+          projectTypes,
+          customProjectType,
+        })
+      );
     } catch (e) { next(e); }
   });
 

@@ -41,7 +41,7 @@ export const UNIVERSAL_SLOTS = [
     risk: 3,
     baselineArea: 'timeline',
     hints: ['deadline', 'launch date', 'timeline', 'weeks', 'days', 'month', 'schedule', 'live by'],
-    chips: ['Oct 15, 2026', 'Within 2 weeks', 'End of this month'],
+    chips: ['In 30 days', 'Within 2 weeks', 'End of next month'],
   },
   {
     id: 'content',

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { validateLogicalConstraints } from '../../lib/answerCheck.js';
 
 /**
  * Zoomed-in detail inspector shown when a floating part is clicked (FOCUSED state).
@@ -44,10 +45,15 @@ export function ExplodeFocusPanel({
       ? 'text-[#FF4D2A]'
       : 'text-[#C9C4BA]';
 
+  const constraintKey = part.baselineKey || part.slotId || null;
+  const liveConstraint = draft.trim()
+    ? validateLogicalConstraints({ answerText: draft.trim(), baselineKey: constraintKey })
+    : { ok: true, reason: null };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     const clean = draft.trim();
-    if (!clean) return;
+    if (!clean || !liveConstraint.ok) return;
     onSaveAnswer(part, clean);
   };
 
@@ -211,19 +217,34 @@ export function ExplodeFocusPanel({
                 id="explode-part-answer-input"
                 type="text"
                 value={draft}
+                aria-invalid={!liveConstraint.ok ? 'true' : undefined}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Type client's answer to lock this part..."
-                className="flex-1 h-12 bg-[#0C0C0E] border border-[#F5F2EB]/[0.13] focus:border-[#FF4D2A] rounded px-4 text-[15px] text-[#F5F2EB] placeholder:text-[#969188] focus:outline-none"
+                className={`flex-1 h-12 bg-[#0C0C0E] border rounded px-4 text-[15px] text-[#F5F2EB] placeholder:text-[#969188] focus:outline-none ${
+                  !liveConstraint.ok
+                    ? 'border-[#FF4D2A] focus:border-[#FF4D2A]'
+                    : 'border-[#F5F2EB]/[0.13] focus:border-[#FF4D2A]'
+                }`}
               />
               <button
                 id="explode-save-answer-btn"
                 type="submit"
-                disabled={!draft.trim()}
+                disabled={!draft.trim() || !liveConstraint.ok}
                 className="h-12 px-5 rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
               >
                 Confirm
               </button>
             </form>
+
+            {!liveConstraint.ok && (
+              <div
+                role="alert"
+                data-testid="focus-constraint-error"
+                className="mt-3 rounded-md border border-[#FF4D2A]/70 bg-[#FF4D2A]/12 px-3.5 py-2.5 text-[14px] text-[#F5F2EB]"
+              >
+                {liveConstraint.reason}
+              </div>
+            )}
 
             {part.answered ? (
               <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#4ADE80]">
@@ -257,9 +278,11 @@ export function ExplodeFocusPanel({
                 className="mt-3.5 rounded-md border border-[#FF4D2A]/45 bg-[#FF4D2A]/10 px-3.5 py-2.5 text-[14px] text-[#F5F2EB] flex items-start justify-between gap-3"
               >
                 <span>
-                  {part.verification.status === 'partial'
-                    ? `Partial answer — ${part.verification.reason}`
-                    : `Not counted as answered — ${part.verification.reason}`}
+                  {part.verification.constraintViolation
+                    ? `Invalid value — ${part.verification.reason}`
+                    : part.verification.status === 'partial'
+                      ? `Partial answer — ${part.verification.reason}`
+                      : `Not counted as answered — ${part.verification.reason}`}
                 </span>
                 <button
                   type="button"

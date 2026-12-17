@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { BrandGlyph } from '../ui/BrandLogo.jsx';
 import { EXPLODE_STATES } from './explodeConfig.js';
 import { ProjectTypeChips } from './ProjectTypeChips.jsx';
 
@@ -30,7 +31,10 @@ export function ExplodeHudOverlay({
   selectedTypes = [],
   detectionConfidence = 'none',
   isTypeOverridden = false,
+  customProjectType = '',
+  isSuggestingCustom = false,
   onToggleProjectType,
+  onSetCustomProjectType,
   onResetProjectTypes,
   alertMessage = '',
 }) {
@@ -66,10 +70,7 @@ export function ExplodeHudOverlay({
             onClick={onResetToStart}
             className="inline-flex items-center gap-2.5 text-left rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D2A]"
           >
-            <span
-              className="w-2.5 h-2.5 rounded-none bg-[#FF4D2A] inline-block"
-              aria-hidden="true"
-            />
+            <BrandGlyph className="h-6 w-6" />
             <span className="font-sans text-[18px] sm:text-[19px] font-semibold tracking-tight text-[#F5F2EB]">
               ClearScope
             </span>
@@ -202,7 +203,10 @@ export function ExplodeHudOverlay({
                 selectedTypes={selectedTypes}
                 detectionConfidence={detectionConfidence}
                 isOverridden={isTypeOverridden}
+                customProjectType={customProjectType}
+                isSuggestingCustom={isSuggestingCustom}
                 onToggleType={onToggleProjectType}
+                onSetCustomProjectType={onSetCustomProjectType}
                 onResetToDetected={onResetProjectTypes}
               />
             </div>

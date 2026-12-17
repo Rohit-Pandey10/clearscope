@@ -1,0 +1,224 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { ProjectTypeChips } from './ProjectTypeChips.jsx';
+import { ExplodeFocusPanel } from './ExplodeFocusPanel.jsx';
+import { AppRoutes } from '../../App.jsx';
+import { INTRO_STORAGE_KEY } from '../KineticIntro.jsx';
+import fixture from '../../test/real-estate.json';
+
+beforeEach(() => {
+  sessionStorage.clear();
+  localStorage.clear();
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  window.scrollTo = vi.fn();
+  window.matchMedia = vi.fn().mockImplementation((query) => ({
+    matches: query === '(prefers-reduced-motion: reduce)',
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe('Custom Project Type & Logical Value Constraints', () => {
+  it('lets users add, clear, and reset a custom project type in ProjectTypeChips', () => {
+    const onSetCustom = vi.fn();
+    const onReset = vi.fn();
+    const { rerender } = render(
+      <ProjectTypeChips
+        detectedTypes={['ecommerce']}
+        selectedTypes={['ecommerce']}
+        detectionConfidence="high"
+        onToggleType={() => {}}
+        onSetCustomProjectType={onSetCustom}
+        onResetToDetected={onReset}
+      />
+    );
+
+    fireEvent.click(screen.getByTestId('custom-project-type-btn'));
+    const input = screen.getByTestId('custom-project-type-input');
+    fireEvent.change(input, { target: { value: 'Chrome Extension' } });
+    fireEvent.submit(screen.getByTestId('custom-project-type-form'));
+    expect(onSetCustom).toHaveBeenCalledWith('Chrome Extension');
+
+    rerender(
+      <ProjectTypeChips
+        detectedTypes={['ecommerce']}
+        selectedTypes={['ecommerce']}
+        detectionConfidence="high"
+        customProjectType="Chrome Extension"
+        onToggleType={() => {}}
+        onSetCustomProjectType={onSetCustom}
+        onResetToDetected={onReset}
+      />
+    );
+    expect(screen.getByTestId('custom-project-type-active').textContent).toContain('Chrome Extension');
+    expect(screen.getByTestId('project-type-detected-note').textContent).toContain('Custom: Chrome Extension');
+
+    fireEvent.click(screen.getByTestId('custom-project-type-clear'));
+    expect(onSetCustom).toHaveBeenCalledWith('');
+  });
+
+  it('blocks illogical values live in ExplodeFocusPanel (negative budget, past dates, zero page count)', () => {
+    const onSave = vi.fn();
+    const budgetPart = {
+      id: 'part-base-budget',
+      slotId: 'budget',
+      baselineKey: 'budget',
+      kind: 'baseline',
+      group: 'universal',
+      groupHeading: 'Universal',
+      category: 'BUDGET',
+      label: 'Budget',
+      fullLabel: 'Budget & constraints',
+      status: 'MISSING',
+      answered: false,
+      answer: '',
+      reason: 'Not mentioned',
+      question: 'What is your budget?',
+      chips: ['$1,500–$3,000'],
+    };
+
+    const { rerender } = render(
+      <ExplodeFocusPanel
+        part={budgetPart}
+        partIndex={0}
+        totalParts={5}
+        onSaveAnswer={onSave}
+        onZoomOut={() => {}}
+        onPrevPart={() => {}}
+        onNextPart={() => {}}
+        disabled={false}
+      />
+    );
+
+    const input = document.getElementById('explode-part-answer-input');
+    const confirmBtn = document.getElementById('explode-save-answer-btn');
+
+    // Negative budget -> inline error & Confirm disabled
+    fireEvent.change(input, { target: { value: '-$500' } });
+    expect(screen.getByTestId('focus-constraint-error').textContent).toMatch(/cannot be negative/i);
+    expect(confirmBtn.disabled).toBe(true);
+    fireEvent.click(confirmBtn);
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Valid budget -> error clears & Confirm saves
+    fireEvent.change(input, { target: { value: '$2,500' } });
+    expect(screen.queryByTestId('focus-constraint-error')).toBeNull();
+    expect(confirmBtn.disabled).toBe(false);
+    fireEvent.click(confirmBtn);
+    expect(onSave).toHaveBeenCalledWith(budgetPart, '$2,500');
+
+    // Past date on timeline -> inline error & Confirm disabled
+    const timelinePart = {
+      ...budgetPart,
+      id: 'part-base-timeline',
+      slotId: 'timeline',
+      baselineKey: 'timeline',
+      category: 'TIMELINE',
+      label: 'Timeline',
+      fullLabel: 'Timeline / deadline',
+      chips: ['In 30 days'],
+    };
+    rerender(
+      <ExplodeFocusPanel
+        part={timelinePart}
+        partIndex={1}
+        totalParts={5}
+        onSaveAnswer={onSave}
+        onZoomOut={() => {}}
+        onPrevPart={() => {}}
+        onNextPart={() => {}}
+        disabled={false}
+      />
+    );
+
+    fireEvent.change(input, { target: { value: 'Jan 10, 2020' } });
+    expect(screen.getByTestId('focus-constraint-error').textContent).toMatch(/in the past/i);
+    expect(confirmBtn.disabled).toBe(true);
+  });
+
+  it('sends customProjectType to /api/analyze and renders LLM-suggested custom tiles in exploded view', async () => {
+    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+    const analyzeCalls = [];
+    globalThis.fetch = vi.fn(async (url, init) => {
+      const s = String(url);
+      if (s.endsWith('/api/health')) {
+        return { ok: true, json: async () => ({ ok: true, drafts: false }) };
+      }
+      if (s.endsWith('/api/auth/me')) {
+        return { ok: true, json: async () => ({ authenticated: false, user: null, storageMode: 'local' }) };
+      }
+      if (s.endsWith('/api/analyze')) {
+        const body = init?.body ? JSON.parse(init.body) : {};
+        analyzeCalls.push(body);
+        const customType = body.customProjectType || null;
+        const customSlots = customType
+          ? [
+              {
+                id: 'custom_browser_targets',
+                key: 'custom_browser_targets',
+                label: 'Target Browsers',
+                shortLabel: 'Target Browsers',
+                question: 'Which browsers must this Chrome Extension support?',
+                group: 'custom',
+                groupHeading: `${customType} specific`,
+                risk: 3,
+                chips: ['Chrome + Edge (MV3)', 'Chrome + Firefox'],
+              },
+            ]
+          : [];
+        return {
+          ok: true,
+          json: async () => ({
+            ...fixture,
+            source: body.text || '',
+            detectedTypes: ['webapp'],
+            selectedTypes: Array.isArray(body.projectTypes) ? body.projectTypes : ['webapp'],
+            customProjectType: customType,
+            customSlots,
+            baseline: [
+              ...fixture.baseline,
+              ...customSlots.map((slot) => ({ ...slot, status: 'missing', itemIds: [] })),
+            ],
+            projectTypeDetection: { types: ['webapp'], confidence: 'high' },
+          }),
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /analyse/i }));
+    expect(await screen.findByTestId('explode-counters')).toBeTruthy();
+
+    // User disagrees with detected type and adds a custom option
+    fireEvent.click(screen.getByTestId('custom-project-type-btn'));
+    fireEvent.change(screen.getByTestId('custom-project-type-input'), {
+      target: { value: 'Chrome Extension' },
+    });
+    fireEvent.submit(screen.getByTestId('custom-project-type-form'));
+
+    await waitFor(() => {
+      expect(analyzeCalls.some((c) => c.customProjectType === 'Chrome Extension')).toBe(true);
+    });
+
+    // LLM-suggested tile renders on the exploded stage and in the HUD terminal
+    await waitFor(() => {
+      expect(screen.getByTestId('explode-stage').textContent).toContain('Target Browsers');
+      expect(screen.getByTestId('explode-terminal').textContent).toContain('Chrome Extension specific');
+    });
+  });
+});
+

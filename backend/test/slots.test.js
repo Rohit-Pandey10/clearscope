@@ -18,6 +18,11 @@ import {
   validateDetectionOutput,
 } from '../src/lib/detectProjectType.js';
 import {
+  buildFallbackCustomSlots,
+  sanitizeCustomProjectType,
+  validateCustomSlotsOutput,
+} from '../src/lib/suggestCustomSlots.js';
+import {
   FALLBACK_CLIENT_ID,
   RATE_LIMIT_PER_DAY,
   RATE_LIMIT_PER_MINUTE,
@@ -279,4 +284,63 @@ test('rate limiter enforces 10/min and 100/day per x-forwarded-for IP with fallb
   } finally {
     srv.close();
   }
+});
+
+test('custom project type sanitizer, LLM slot validator, fallback, and /api/analyze integration', async () => {
+  assert.equal(sanitizeCustomProjectType('  Chrome Extension  '), 'Chrome Extension');
+  assert.equal(sanitizeCustomProjectType('<script>'), 'script');
+  assert.equal(sanitizeCustomProjectType('!'), '');
+
+  const fallback = buildFallbackCustomSlots('Chrome Extension');
+  assert.equal(fallback.length, 3);
+  assert.ok(fallback.every((s) => s.group === 'custom' && s.groupHeading === 'Chrome Extension specific'));
+
+  const validated = validateCustomSlotsOutput(
+    {
+      slots: [
+        {
+          id: 'target_browsers',
+          label: 'Target Browsers',
+          shortLabel: 'Browsers',
+          question: 'Which browsers should this extension support',
+          risk: 3,
+          baselineArea: 'scope',
+          hints: ['chrome', 'firefox'],
+          chips: ['Chrome only', 'Chrome + Firefox'],
+        },
+        {
+          id: 'storage_sync',
+          label: 'Storage & Sync',
+          shortLabel: 'Storage & Sync',
+          question: 'Does it need cloud sync across devices?',
+          risk: 2,
+          baselineArea: 'scope',
+          hints: ['sync', 'local'],
+          chips: ['Local storage only', 'Chrome Sync'],
+        },
+      ],
+    },
+    'Chrome Extension'
+  );
+  assert.equal(validated.length, 2);
+  assert.equal(validated[0].id, 'custom_target_browsers');
+  assert.ok(validated[0].question.endsWith('?'));
+  assert.equal(validated[0].group, 'custom');
+
+  // analyze() calls suggestCustomSlots and includes customSlots in baseline & brief
+  let calledWith = null;
+  const res = await analyze('Build a browser tool that summarizes articles quickly.', {
+    extract: rules,
+    projectTypes: [],
+    customProjectType: 'Chrome Extension',
+    suggestCustomSlots: async (msg, customType) => {
+      calledWith = { msg, customType };
+      return validated;
+    },
+  });
+  assert.equal(calledWith.customType, 'Chrome Extension');
+  assert.equal(res.customProjectType, 'Chrome Extension');
+  assert.equal(res.customSlots.length, 2);
+  assert.ok(res.baseline.some((b) => b.id === 'custom_target_browsers' && b.group === 'custom'));
+  assert.ok(res.brief.sections.some((s) => s.id === 'custom_storage_sync'));
 });

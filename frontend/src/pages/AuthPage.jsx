@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { ParticleWaveBackground } from '../components/ParticleWaveBackground.jsx';
+import { BrandGlyph } from '../components/ui/BrandLogo.jsx';
 import '../styles/explode.css';
 
 function GoogleLogo({ className = 'h-4 w-4' }) {
@@ -80,10 +81,7 @@ export default function AuthPage() {
           to="/"
           className="inline-flex items-center gap-2.5 rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D2A]"
         >
-          <span
-            className="w-2.5 h-2.5 rounded-none bg-[#FF4D2A] inline-block"
-            aria-hidden="true"
-          />
+          <BrandGlyph className="h-6 w-6" />
           <span className="font-sans text-[18px] sm:text-[19px] font-semibold tracking-tight text-[#F5F2EB]">
             ClearScope
           </span>

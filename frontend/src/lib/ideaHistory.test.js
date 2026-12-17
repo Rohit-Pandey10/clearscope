@@ -105,14 +105,14 @@ test('syncExplodeAnswerToIdea appends Q&A turn from Explode HUD into chat transc
 
   const synced = syncExplodeAnswerToIdea(idea, {
     part: timelineBase,
-    answerText: 'Oct 15, 2026',
+    answerText: 'Oct 15, 2027',
     wordAnswers: {},
-    baselineAnswers: { timeline: 'Oct 15, 2026' },
+    baselineAnswers: { timeline: 'Oct 15, 2027' },
     now: '2026-12-13T10:03:00.000Z',
   });
 
   assert.ok(synced.clarityScore > idea.clarityScore);
-  assert.ok(synced.messages.some((m) => m.role === 'user' && m.text === 'Oct 15, 2026'));
+  assert.ok(synced.messages.some((m) => m.role === 'user' && m.text === 'Oct 15, 2027'));
 });
 
 test('filterIdeaHistory searches title/prompt/messages and filters by readiness', () => {

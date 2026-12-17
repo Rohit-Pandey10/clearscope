@@ -12,7 +12,7 @@ export function BrandGlyph({ className = 'h-7 w-7' }) {
         <path
           d="M15.4 15.2c-1.1 0-2 .9-2 2v6.1c0 .5.6.8 1 .5 5.2-1.4 9.1-6.1 9.1-11.8 0-.4-.5-.7-.9-.4-1.6 1.2-3.9 3.6-7.2 3.6z"
           fill="#FF6A1A"
-          fillOpacity="0.6"
+          fillOpacity="0.65"
         />
       </svg>
     </div>
