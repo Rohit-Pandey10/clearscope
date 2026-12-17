@@ -5,6 +5,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { analyze } from './analyze.js';
+import { rescanReply } from './rescan.js';
 import { ApiError } from './lib/sanitize.js';
 import {
   SESSION_COOKIE_NAME,
@@ -378,6 +379,27 @@ export function createApp({
     try {
       const projectTypes = Array.isArray(req.body?.projectTypes) ? req.body.projectTypes : undefined;
       res.json(await analyze(req.body?.text, { extract, detect, projectTypes }));
+    } catch (e) { next(e); }
+  });
+
+  app.post('/api/rescan', analyzeLimiter, async (req, res, next) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      res.json(
+        await rescanReply({
+          replyText: body.replyText,
+          turn: body.turn,
+          replyId: body.replyId,
+          projectTypes: body.projectTypes,
+          openSlots: body.openSlots,
+          openWords: body.openWords,
+          totalBaselineCount: body.totalBaselineCount,
+          clearBaselineCount: body.clearBaselineCount,
+          totalWordCount: body.totalWordCount,
+          clearWordCount: body.clearWordCount,
+          extract,
+        })
+      );
     } catch (e) { next(e); }
   });
 

@@ -32,6 +32,14 @@ import { ExplodeFocusPanel } from '../components/explode/ExplodeFocusPanel.jsx';
 import { ExplodeBriefCard } from '../components/explode/ExplodeBriefCard.jsx';
 import { ExplodeTooltipPortal } from '../components/explode/ExplodeTooltipPortal.jsx';
 import { ProjectTypeChips } from '../components/explode/ProjectTypeChips.jsx';
+import { ClientReplyModal } from '../components/explode/ClientReplyModal.jsx';
+import { ReplyProvenanceModal } from '../components/explode/ReplyProvenanceModal.jsx';
+import {
+  applyRescanResult,
+  loadIdeaReplyBundle,
+  saveIdeaReplyBundle,
+  stripReplyContributions,
+} from '../lib/rescanLocal.js';
 import { KineticIntro, shouldPlayIntro } from '../components/KineticIntro.jsx';
 import { ParticleWaveBackground } from '../components/ParticleWaveBackground.jsx';
 import { normalizeProjectTypes } from '../lib/slots.js';
@@ -50,6 +58,9 @@ function readGuestExplodeState() {
       text: typeof parsed.text === 'string' && parsed.text.trim() ? parsed.text : EXPLODE_DEFAULT_MESSAGE,
       wordAnswers: parsed.wordAnswers && typeof parsed.wordAnswers === 'object' ? parsed.wordAnswers : {},
       baselineAnswers: parsed.baselineAnswers && typeof parsed.baselineAnswers === 'object' ? parsed.baselineAnswers : {},
+      citations: parsed.citations && typeof parsed.citations === 'object' ? parsed.citations : {},
+      replies: Array.isArray(parsed.replies) ? parsed.replies : [],
+      clarityDiff: parsed.clarityDiff && typeof parsed.clarityDiff === 'object' ? parsed.clarityDiff : null,
     };
   } catch {
     return null;
@@ -106,6 +117,12 @@ export default function ExplodeLandingPage() {
   const [rawApiData, setRawApiData] = useState(null);
   const [wordAnswers, setWordAnswers] = useState(() => initialGuest?.wordAnswers ?? {});
   const [baselineAnswers, setBaselineAnswers] = useState(() => initialGuest?.baselineAnswers ?? {});
+  const [citations, setCitations] = useState(() => initialGuest?.citations ?? {});
+  const [replies, setReplies] = useState(() => initialGuest?.replies ?? []);
+  const [clarityDiff, setClarityDiff] = useState(() => initialGuest?.clarityDiff ?? null);
+  const [replyModalOpen, setReplyModalOpen] = useState(false);
+  const [editingReply, setEditingReply] = useState(null);
+  const [activeCitation, setActiveCitation] = useState(null);
   const [selectedTypesOverride, setSelectedTypesOverride] = useState(null);
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [apiErrorMsg, setApiErrorMsg] = useState('');
@@ -191,9 +208,45 @@ export default function ExplodeLandingPage() {
         wordAnswers,
         baselineAnswers,
         selectedTypes: effectiveSelectedTypes,
+        citations,
+        replies,
+        clarityDiff,
       }),
-    [text, rawApiData, wordAnswers, baselineAnswers, effectiveSelectedTypes]
+    [text, rawApiData, wordAnswers, baselineAnswers, effectiveSelectedTypes, citations, replies, clarityDiff]
   );
+
+  const allBriefCitations = useMemo(() => {
+    const out = [];
+    for (const item of model.brief?.baselineStatuses || []) {
+      if (item.citation) out.push({ label: item.label, citation: item.citation });
+    }
+    for (const item of model.brief?.clarifiedAnswers || []) {
+      if (item.citation) out.push({ label: item.source, citation: item.citation });
+    }
+    return out;
+  }, [model.brief]);
+
+  // When editing an existing reply, scan against the model WITHOUT that reply's old contributions
+  // so updated or removed facts re-evaluate cleanly without stale answers blocking re-matching.
+  const modelForReplyModal = useMemo(() => {
+    if (!editingReply?.id) return model;
+    const stripped = stripReplyContributions({
+      replyId: editingReply.id,
+      wordAnswers,
+      baselineAnswers,
+      citations,
+    });
+    return buildExplodedModel({
+      rawText: text,
+      rawApiData,
+      wordAnswers: stripped.wordAnswers,
+      baselineAnswers: stripped.baselineAnswers,
+      selectedTypes: effectiveSelectedTypes,
+      citations: stripped.citations,
+      replies: replies.filter((r) => r.id !== editingReply.id),
+      clarityDiff: null,
+    });
+  }, [editingReply, model, wordAnswers, baselineAnswers, citations, text, rawApiData, effectiveSelectedTypes, replies]);
 
   // Deterministic overlap-free layout recomputed cleanly on part count or viewport resize
   const layoutItems = useMemo(
@@ -303,6 +356,9 @@ export default function ExplodeLandingPage() {
             setRawApiData(ws.analysisResult || null);
             setWordAnswers(ws.briefValues?._explodeWordAnswers || {});
             setBaselineAnswers(ws.briefValues?._explodeBaselineAnswers || {});
+            setCitations(ws.briefValues?._explodeCitations || {});
+            setReplies(Array.isArray(ws.briefValues?._explodeReplies) ? ws.briefValues._explodeReplies : []);
+            setClarityDiff(ws.briefValues?._explodeClarityDiff || null);
           }
         })
         .catch(() => {
@@ -315,6 +371,9 @@ export default function ExplodeLandingPage() {
         setText(guest.text);
         setWordAnswers(guest.wordAnswers);
         setBaselineAnswers(guest.baselineAnswers);
+        setCitations(guest.citations || {});
+        setReplies(guest.replies || []);
+        setClarityDiff(guest.clarityDiff || null);
       }
     }
 
@@ -328,7 +387,7 @@ export default function ExplodeLandingPage() {
     if (authLoading || !hasEditedRef.current) return;
 
     if (!authenticated) {
-      writeGuestExplodeState({ text, wordAnswers, baselineAnswers });
+      writeGuestExplodeState({ text, wordAnswers, baselineAnswers, citations, replies, clarityDiff });
       return;
     }
 
@@ -342,6 +401,9 @@ export default function ExplodeLandingPage() {
         briefValues: {
           _explodeWordAnswers: wordAnswers,
           _explodeBaselineAnswers: baselineAnswers,
+          _explodeCitations: citations,
+          _explodeReplies: replies,
+          _explodeClarityDiff: clarityDiff,
         },
       }).catch(() => {
         /* ignore transient network errors during background sync */
@@ -349,7 +411,7 @@ export default function ExplodeLandingPage() {
     }, 500);
 
     return () => clearTimeout(saveTimerRef.current);
-  }, [authLoading, authenticated, user?.id, text, rawApiData, wordAnswers, baselineAnswers]);
+  }, [authLoading, authenticated, user?.id, text, rawApiData, wordAnswers, baselineAnswers, citations, replies, clarityDiff]);
 
   // Handle opening a specific idea from /history ("Explode view") or starting a fresh idea ("NEW IDEA")
   const handledNavKeyRef = useRef(null);
@@ -359,12 +421,20 @@ export default function ExplodeLandingPage() {
     if (openIdeaId && handledNavKeyRef.current !== `${navKey}:${openIdeaId}`) {
       const found = ideas.find((item) => item.id === openIdeaId);
       if (found) {
+        const savedBundle = loadIdeaReplyBundle(found.id);
         handledNavKeyRef.current = `${navKey}:${openIdeaId}`;
         activeHistoryIdRef.current = found.id;
         setText(found.promptText);
         setRawApiData(null);
         setWordAnswers(found.wordAnswers || {});
         setBaselineAnswers(found.baselineAnswers || {});
+        setReplies(savedBundle.replies);
+        setCitations(savedBundle.citations);
+        setClarityDiff(savedBundle.clarityDiff);
+        setSelectedTypesOverride(null);
+        setActiveCitation(null);
+        setEditingReply(null);
+        setReplyModalOpen(false);
         setFocusedPartId(null);
         setHoveredPartId(null);
         setDrawTrigger((n) => n + 1);
@@ -375,7 +445,18 @@ export default function ExplodeLandingPage() {
 
     if (location.state?.startFresh && handledNavKeyRef.current !== `${navKey}:fresh`) {
       handledNavKeyRef.current = `${navKey}:fresh`;
+      hasEditedRef.current = true;
       activeHistoryIdRef.current = null;
+      setText('');
+      setRawApiData(null);
+      setWordAnswers({});
+      setBaselineAnswers({});
+      setReplies([]);
+      setCitations({});
+      setClarityDiff(null);
+      setSelectedTypesOverride(null);
+      setActiveCitation(null);
+      setReplyModalOpen(false);
       setFocusedPartId(null);
       setHoveredPartId(null);
       setPhase(EXPLODE_STATES.IDLE);
@@ -532,8 +613,12 @@ export default function ExplodeLandingPage() {
     setRawApiData(null);
     setWordAnswers({});
     setBaselineAnswers({});
+    setCitations({});
+    setReplies([]);
+    setClarityDiff(null);
+    setEditingReply(null);
     setSelectedTypesOverride(null);
-    setApiErrorMsg('');
+    setApiErrorMsg(!val.trim() ? 'Original message cannot be empty.' : '');
   }, []);
 
   const handleSelectSample = useCallback((sample) => {
@@ -543,6 +628,9 @@ export default function ExplodeLandingPage() {
     setRawApiData(null);
     setWordAnswers({});
     setBaselineAnswers({});
+    setCitations({});
+    setReplies([]);
+    setClarityDiff(null);
     setSelectedTypesOverride(null);
     setApiErrorMsg('');
     promptInputRef.current?.focus();
@@ -589,6 +677,10 @@ export default function ExplodeLandingPage() {
   // Transition: IDLE (or BRIEF) -> EXPLODING -> EXPLODED
   const triggerExplode = useCallback(() => {
     if (isExplodeTransitioning(phaseRef.current) || rateLimitActive) return;
+    if (!text.trim()) {
+      setApiErrorMsg('Original message cannot be empty.');
+      return;
+    }
 
     const wasIdle = phaseRef.current === EXPLODE_STATES.IDLE;
     const explicitTypes = Array.isArray(selectedTypesOverride) ? selectedTypesOverride : undefined;
@@ -606,7 +698,12 @@ export default function ExplodeLandingPage() {
       baselineAnswers,
       existingId: activeHistoryIdRef.current,
     }).then((saved) => {
-      if (saved?.id) activeHistoryIdRef.current = saved.id;
+      if (saved?.id) {
+        activeHistoryIdRef.current = saved.id;
+        if (replies.length > 0) {
+          saveIdeaReplyBundle(saved.id, { replies, citations, clarityDiff });
+        }
+      }
     });
     setHoveredPartId(null);
     setFocusedPartId(null);
@@ -921,6 +1018,20 @@ export default function ExplodeLandingPage() {
 
       setWordAnswers(nextWordAnswers);
       setBaselineAnswers(nextBaselineAnswers);
+      setCitations((prev) => {
+        const citeKey = part.kind === 'word' ? `word:${part.answerKey}` : `baseline:${part.answerKey}`;
+        if (!prev[citeKey]) return prev;
+        const next = { ...prev };
+        delete next[citeKey];
+        if (activeHistoryIdRef.current) {
+          saveIdeaReplyBundle(activeHistoryIdRef.current, {
+            replies,
+            citations: next,
+            clarityDiff,
+          });
+        }
+        return next;
+      });
 
       if (activeHistoryIdRef.current) {
         recordExplodeAnswer({
@@ -936,8 +1047,94 @@ export default function ExplodeLandingPage() {
         audioRef.current?.playConfirm();
       }
     },
-    [wordAnswers, baselineAnswers, rawApiData, recordExplodeAnswer]
+    [wordAnswers, baselineAnswers, replies, clarityDiff, rawApiData, recordExplodeAnswer]
   );
+
+  const handleApplyRescan = useCallback(
+    (rescanResult) => {
+      hasEditedRef.current = true;
+      const baseState = editingReply?.id
+        ? stripReplyContributions({
+            replyId: editingReply.id,
+            wordAnswers,
+            baselineAnswers,
+            citations,
+          })
+        : { wordAnswers, baselineAnswers, citations };
+      const merged = applyRescanResult({
+        rescanResult,
+        wordAnswers: baseState.wordAnswers,
+        baselineAnswers: baseState.baselineAnswers,
+        citations: baseState.citations,
+        replies,
+      });
+      setWordAnswers(merged.wordAnswers);
+      setBaselineAnswers(merged.baselineAnswers);
+      setCitations(merged.citations);
+      setReplies(merged.replies);
+      setClarityDiff(merged.clarityDiff);
+      if (activeHistoryIdRef.current) {
+        saveIdeaReplyBundle(activeHistoryIdRef.current, {
+          replies: merged.replies,
+          citations: merged.citations,
+          clarityDiff: merged.clarityDiff,
+        });
+        recordIdeaFromExplode({
+          promptText: text,
+          rawApiData,
+          wordAnswers: merged.wordAnswers,
+          baselineAnswers: merged.baselineAnswers,
+          existingId: activeHistoryIdRef.current,
+        });
+      }
+      const wasEditing = Boolean(editingReply?.id);
+      setEditingReply(null);
+      setReplyModalOpen(false);
+      if (wasEditing) {
+        audioRef.current?.playConfirm();
+        showFeedback(`Updated ${rescanResult.sourceLabel}`);
+      } else if (rescanResult?.promotions?.length > 0) {
+        audioRef.current?.playConfirm();
+        showFeedback(
+          `Applied ${rescanResult.promotions.length} promoted ${rescanResult.promotions.length === 1 ? 'item' : 'items'} (+${rescanResult.diff?.delta ?? 0}% clarity)`
+        );
+      } else {
+        showFeedback('Recorded partial reply updates');
+      }
+    },
+    [editingReply, text, rawApiData, wordAnswers, baselineAnswers, citations, replies, recordIdeaFromExplode, showFeedback]
+  );
+
+  const handleOpenNewReplyModal = useCallback(() => {
+    setEditingReply(null);
+    setReplyModalOpen(true);
+  }, []);
+
+  const handleEditReply = useCallback((replyRecord) => {
+    if (!replyRecord?.id) return;
+    setActiveCitation(null);
+    setEditingReply(replyRecord);
+    setReplyModalOpen(true);
+  }, []);
+
+  const handleViewReplies = useCallback(() => {
+    if (!replies.length) return;
+    const latest = replies[replies.length - 1];
+    const matchingCite =
+      allBriefCitations.find(
+        (entry) =>
+          entry.citation?.replyId === latest.id || entry.citation?.turn === latest.turn
+      )?.citation ||
+      allBriefCitations[0]?.citation || {
+        replyId: latest.id,
+        turn: latest.turn,
+        sourceLabel: latest.sourceLabel,
+        quote: '',
+        start: 0,
+        end: 0,
+      };
+    setActiveCitation(matchingCite);
+  }, [replies, allBriefCitations]);
 
   // Transition: EXPLODED -> COLLAPSING -> BRIEF
   const handleGenerateBrief = useCallback(() => {
@@ -1006,7 +1203,7 @@ export default function ExplodeLandingPage() {
   // Global keyboard shortcuts: Esc zooms out / returns from brief; ArrowLeft/Right hops focused neighbors
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (isExplodeTransitioning(phaseRef.current)) return;
+      if (isExplodeTransitioning(phaseRef.current) || replyModalOpen || activeCitation) return;
 
       if (e.key === 'Escape') {
         if (phaseRef.current === EXPLODE_STATES.FOCUSED) {
@@ -1034,11 +1231,15 @@ export default function ExplodeLandingPage() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleZoomOut, triggerExplode, handleStepNeighbor]);
+  }, [handleZoomOut, triggerExplode, handleStepNeighbor, replyModalOpen, activeCitation]);
 
   const handleMobileAnalyse = () => {
     const clean = text.trim();
-    if (!clean || rateLimitActive) return;
+    if (!clean) {
+      setApiErrorMsg('Original message cannot be empty.');
+      return;
+    }
+    if (rateLimitActive) return;
     const explicitTypes = Array.isArray(selectedTypesOverride) ? selectedTypesOverride : undefined;
     runLiveBackendCheck(clean, explicitTypes).then((outcome) => {
       if (outcome?.rateLimited || outcome?.badRequest) {
@@ -1052,7 +1253,12 @@ export default function ExplodeLandingPage() {
       baselineAnswers,
       existingId: activeHistoryIdRef.current,
     }).then((saved) => {
-      if (saved?.id) activeHistoryIdRef.current = saved.id;
+      if (saved?.id) {
+        activeHistoryIdRef.current = saved.id;
+        if (replies.length > 0) {
+          saveIdeaReplyBundle(saved.id, { replies, citations, clarityDiff });
+        }
+      }
     });
     setHoveredPartId(null);
     setFocusedPartId(null);
@@ -1399,23 +1605,50 @@ export default function ExplodeLandingPage() {
               ))}
             </div>
 
-            <button
-              id="explode-generate-brief-btn"
-              type="button"
-              onClick={() => setPhase(EXPLODE_STATES.BRIEF)}
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-[14px] font-semibold hover:opacity-90 transition-opacity shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
-            >
-              <span>Generate brief</span>
-              <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
-                <path
-                  d="M4.5 10H15.5M15.5 10L11 5.5M15.5 10L11 14.5"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                {replies.length > 0 && (
+                  <button
+                    id="explode-view-replies-btn"
+                    data-testid="explode-view-replies-btn"
+                    type="button"
+                    onClick={handleViewReplies}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md border border-primary/45 bg-primary/10 font-label text-[14px] font-medium text-on-surface hover:border-primary transition-colors"
+                  >
+                    <span>Replies</span>
+                    <span className="font-mono-stitch text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary">
+                      {replies.length}
+                    </span>
+                  </button>
+                )}
+                <button
+                  id="explode-paste-reply-btn"
+                  data-testid="explode-paste-reply-btn"
+                  type="button"
+                  onClick={handleOpenNewReplyModal}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md border border-white/20 bg-white/[0.04] font-label text-[14px] font-medium text-on-surface hover:border-primary/80 transition-colors"
+                >
+                  <span>Paste client reply</span>
+                </button>
+              </div>
+              <button
+                id="explode-generate-brief-btn"
+                type="button"
+                onClick={() => setPhase(EXPLODE_STATES.BRIEF)}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-[14px] font-semibold hover:opacity-90 transition-opacity shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
+              >
+                <span>Generate brief</span>
+                <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
+                  <path
+                    d="M4.5 10H15.5M15.5 10L11 5.5M15.5 10L11 14.5"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
           </main>
         )}
 
@@ -1435,6 +1668,7 @@ export default function ExplodeLandingPage() {
             partIndex={focusedPartIndex >= 0 ? focusedPartIndex : 0}
             totalParts={inspectableParts.length}
             onSaveAnswer={handleSaveAnswer}
+            onInspectCitation={(cite) => setActiveCitation(cite)}
             onZoomOut={() => {
               setFocusedPartId(null);
               setPhase(EXPLODE_STATES.EXPLODED);
@@ -1456,8 +1690,31 @@ export default function ExplodeLandingPage() {
               setFocusedPartId(null);
               setPhase(EXPLODE_STATES.IDLE);
             }}
+            onOpenReplyModal={handleOpenNewReplyModal}
+            onInspectCitation={(cite) => setActiveCitation(cite)}
           />
         )}
+
+        <ClientReplyModal
+          open={replyModalOpen}
+          model={modelForReplyModal}
+          turn={replies.length + 1}
+          editingReply={editingReply}
+          backendOnline={Boolean(serverHealth?.ok)}
+          onApply={handleApplyRescan}
+          onClose={() => {
+            setEditingReply(null);
+            setReplyModalOpen(false);
+          }}
+        />
+
+        <ReplyProvenanceModal
+          citation={activeCitation}
+          replies={replies}
+          allCitations={allBriefCitations}
+          onEditReply={handleEditReply}
+          onClose={() => setActiveCitation(null)}
+        />
 
         <div aria-hidden="true" className="h-2" />
       </div>
@@ -1507,6 +1764,9 @@ export default function ExplodeLandingPage() {
         disabled={isTransitioning}
         onToggleSound={handleToggleSound}
         onGenerateBrief={handleGenerateBrief}
+        onOpenReplyModal={handleOpenNewReplyModal}
+        onViewReplies={handleViewReplies}
+        replyCount={replies.length}
         onResetToStart={handleReassemble}
         showBottomDock={showBottomDock}
         detectedTypes={detectedTypes}
@@ -1841,6 +2101,7 @@ export default function ExplodeLandingPage() {
           partIndex={focusedPartIndex}
           totalParts={model.parts.length}
           onSaveAnswer={handleSaveAnswer}
+          onInspectCitation={(cite) => setActiveCitation(cite)}
           onZoomOut={handleZoomOut}
           onPrevPart={() => handleStepNeighbor(-1)}
           onNextPart={() => handleStepNeighbor(1)}
@@ -1859,8 +2120,31 @@ export default function ExplodeLandingPage() {
           onDownloadMd={handleDownloadMd}
           onBackToExploded={triggerExplode}
           onStartOver={handleReassemble}
+          onOpenReplyModal={handleOpenNewReplyModal}
+          onInspectCitation={(cite) => setActiveCitation(cite)}
         />
       )}
+
+      <ClientReplyModal
+        open={replyModalOpen}
+        model={modelForReplyModal}
+        turn={replies.length + 1}
+        editingReply={editingReply}
+        backendOnline={Boolean(serverHealth?.ok)}
+        onApply={handleApplyRescan}
+        onClose={() => {
+          setEditingReply(null);
+          setReplyModalOpen(false);
+        }}
+      />
+
+      <ReplyProvenanceModal
+        citation={activeCitation}
+        replies={replies}
+        allCitations={allBriefCitations}
+        onEditReply={handleEditReply}
+        onClose={() => setActiveCitation(null)}
+      />
     </div>
   );
 }

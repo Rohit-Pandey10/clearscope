@@ -72,6 +72,8 @@ export const analyze = (text, signalOrOptions) => {
   const payload = projectTypes !== undefined ? { text, projectTypes } : { text };
   return request('/api/analyze', { method: 'POST', body: JSON.stringify(payload), signal });
 };
+export const rescanReply = (payload, signal) =>
+  request('/api/rescan', { method: 'POST', body: JSON.stringify(payload), signal });
 export const health = () => request('/api/health').catch(() => ({ ok: false, drafts: false, mongodb: false, googleAuth: false }));
 export const saveDraft = (payload) => request('/api/drafts', { method: 'POST', body: JSON.stringify({ payload }) });
 export const loadDraft = (id) => request(`/api/drafts/${encodeURIComponent(id)}`);

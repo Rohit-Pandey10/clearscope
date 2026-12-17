@@ -21,6 +21,9 @@ export function ExplodeHudOverlay({
   disabled,
   onToggleSound,
   onGenerateBrief,
+  onOpenReplyModal,
+  onViewReplies,
+  replyCount = 0,
   onResetToStart,
   showBottomDock = false,
   detectedTypes = [],
@@ -316,9 +319,38 @@ export function ExplodeHudOverlay({
             )}
           </div>
 
-          {/* Bottom-Right: Generate Brief CTA */}
+          {/* Bottom-Right: View Replies + Paste Client Reply + Generate Brief CTAs */}
           {showExplodedHud && !isFocused ? (
-            <div className="pointer-events-auto shrink-0">
+            <div className="pointer-events-auto shrink-0 flex items-center gap-2">
+              {replyCount > 0 && onViewReplies && (
+                <button
+                  id="explode-view-replies-btn"
+                  data-testid="explode-view-replies-btn"
+                  type="button"
+                  disabled={disabled}
+                  onClick={onViewReplies}
+                  className="explode-hud-chip inline-flex items-center gap-1.5 px-3 py-2.5 rounded-md border border-primary/45 hover:border-primary font-label text-[13px] font-medium text-on-surface disabled:opacity-55 transition-colors"
+                  title="Inspect previous client replies and verified quote citations"
+                >
+                  <span>Replies</span>
+                  <span className="font-mono-stitch text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary tabular-nums">
+                    {replyCount}
+                  </span>
+                </button>
+              )}
+              {onOpenReplyModal && (
+                <button
+                  id="explode-paste-reply-btn"
+                  data-testid="explode-paste-reply-btn"
+                  type="button"
+                  disabled={disabled}
+                  onClick={onOpenReplyModal}
+                  className="explode-hud-chip inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-md border border-white/20 hover:border-primary/80 font-label text-[13px] font-medium text-on-surface disabled:opacity-55 transition-colors"
+                  title="Paste a client follow-up reply to verify and promote answers automatically"
+                >
+                  <span>Paste reply</span>
+                </button>
+              )}
               <button
                 id="explode-generate-brief-btn"
                 type="button"

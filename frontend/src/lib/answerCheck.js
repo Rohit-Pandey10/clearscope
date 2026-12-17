@@ -16,7 +16,7 @@ const DATE_RE = new RegExp(
   `\\b(\\d{1,2}(st|nd|rd|th)?\\s*(of\\s+)?${MONTH}|${MONTH}\\s*\\d{1,2}(st|nd|rd|th)?|\\d{1,2}[/\\-.]\\d{1,2}([/\\-.]\\d{2,4})?|(within|in|by)\\s+\\d+\\s*(day|week|month|din|hafte|hafta|mahina|mahine)s?|\\d+\\s*(day|week|month|din|hafte|hafta|mahina|mahine)s?|by\\s+(mon|tue|wed|thu|fri|sat|sun|tomorrow|today|next|end of)[a-z]*|deadline|eod|eow)\\b`,
   'i'
 );
-const BUDGET_RE = /([$\u20B9\u20AC\u00A3]\s?\d[\d,.]*)|\b(rs\.?|inr|usd|eur)\s?\d|\d[\d,.]*\s?(k|lakh|lakhs|rupees|dollars|usd|inr)\b|\bbudget\b[^.]*\d/i;
+const BUDGET_RE = /([$\u20B9\u20AC\u00A3]\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?)|\b(rs\.?|inr|usd|eur)\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?|\d[\d,]*(?:\.\d+)?\s?(k|lakh|lakhs|rupees|dollars|usd|inr)\b|\bbudget\b[^.,\n]*\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?/i;
 const NO_DEADLINE_RE = /\b(no\s+(hard\s+)?deadline|flexible\s+(timeline|date)|no\s+rush|whenever\s+ready|open\s+timeline)\b/i;
 const URL_OR_REF_RE = /\b([a-z0-9-]+\.(com|io|co|org|net|app|dev|in|ai)|https?:\/\/|like\s+[A-Z][a-zA-Z0-9]+)\b/;
 
@@ -38,7 +38,7 @@ const LOGO_RE = /\b(logo|logos|brand|branding|brand\s*kit|colou?rs?|fonts?|guide
 const ALL_ASSETS_RE = /\b(everything|all\s+assets|all\s+content|full\s+content|client\s+provides?\s+all|copy,?\s*images?,?\s*(and\s+)?logo)\b/i;
 
 const REVISIONS_RE = /\b(\d+\s*(revisions?|rounds?)|unlimited\s+revisions?|no\s+revisions?|revision\s+rounds?)\b/i;
-const SIGNOFF_RE = /\b(sign[- ]?off|approv\w*|accept\w*|review|stakeholder|founder|owner|manager|client|i\s+will|we\s+will|my\s+team)\b/i;
+const SIGNOFF_RE = /\b(sign(?:ing)?[- ]?off|approv\w*|accept\w*|review|stakeholder|founder|owner|manager|client|i\s+will|we\s+will|my\s+team)\b/i;
 
 const GENERIC_SCOPE_RE = /^(a\s+)?(website|site|app|mobile\s+app|web\s+app|platform|page|landing\s+page)$/i;
 

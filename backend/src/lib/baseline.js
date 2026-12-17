@@ -8,9 +8,9 @@ export const BASELINE_KEYS = BASELINE.map((b) => b.key);
 const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
 export const DATE_RE = new RegExp(
   `\\b(\\d{1,2}(st|nd|rd|th)?\\s*(of\\s+)?${MONTH}|${MONTH}\\s*\\d{1,2}(st|nd|rd|th)?|\\d{1,2}[/\\-.]\\d{1,2}([/\\-.]\\d{2,4})?|(within|in|by)\\s+\\d+\\s*(day|week|month|din|hafte|hafta|mahina|mahine)s?|\\d+\\s*(day|week|month|din|hafte|hafta|mahina|mahine)s?|by\\s+(mon|tue|wed|thu|fri|sat|sun|tomorrow|today|next\\s+(?:mon|tue|wed|thu|fri|sat|sun))[a-z]*|deadline|eod|eow)\\b`, 'i');
-export const BUDGET_RE = /([$\u20B9\u20AC\u00A3]\s?\d[\d,.]*)|\b(rs\.?|inr|usd|eur)\s?\d|\d[\d,.]*\s?(k|lakh|lakhs|rupees|dollars|usd|inr)\b|\bbudget\b[^.]*\d/i;
+export const BUDGET_RE = /([$\u20B9\u20AC\u00A3]\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?)|\b(rs\.?|inr|usd|eur)\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?|\d[\d,]*(?:\.\d+)?\s?(k|lakh|lakhs|rupees|dollars|usd|inr)\b|\bbudget\b[^.,\n]*\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?/i;
 const CONTENT_RE = /\b(copy|copywriting|content|text|script|images?|photos?|videos?|logo|logos|brand\w*|colou?rs?|fonts?|assets?|graphics?|material|written|write)\b/i;
-const ACCEPT_RE = /\b(revisions?|rounds? of|sign[- ]?off|approv\w*|accept\w*|done when|complete when|delivered as|testing|qa)\b/i;
+const ACCEPT_RE = /\b(revisions?|rounds? of|sign(?:ing)?[- ]?off|approv\w*|accept\w*|done when|complete when|delivered as|testing|qa)\b/i;
 
 // Domain-specific plausibility guards (used alongside verbatim quote verification)
 const DOMAIN_GUARDS = {

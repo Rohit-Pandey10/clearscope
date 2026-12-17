@@ -11,8 +11,11 @@ export function ExplodeBriefCard({
   onDownloadMd,
   onBackToExploded,
   onStartOver,
+  onOpenReplyModal,
+  onInspectCitation,
 }) {
-  const { brief, clarityScore, detectedTypes = [], selectedTypes = [] } = model;
+  const { brief, clarityScore, detectedTypes = [], selectedTypes = [], replies = [] } = model;
+  const clarityDiff = brief.clarityDiff || null;
 
   const badgeClass = (status) => {
     if (status === 'CLEAR') return 'bg-success-container text-on-success-container';
@@ -61,6 +64,14 @@ export function ExplodeBriefCard({
                 <span className="font-mono-stitch text-[22px] font-bold text-primary tabular-nums">
                   {clarityScore}%
                 </span>
+                {clarityDiff && clarityDiff.delta > 0 && (
+                  <span
+                    data-testid="brief-clarity-diff-badge"
+                    className="mt-0.5 inline-block font-mono-stitch text-[10px] px-1.5 py-0.5 rounded bg-success-container text-on-success-container tabular-nums"
+                  >
+                    +{clarityDiff.delta}% · {replies.length} {replies.length === 1 ? 'reply' : 'replies'}
+                  </span>
+                )}
               </div>
             </header>
 
@@ -87,7 +98,17 @@ export function ExplodeBriefCard({
                         <span className="text-on-surface-variant block text-[11px] font-mono-stitch">
                           {item.source}
                         </span>
-                        <span className="text-on-surface font-medium">{item.answer}</span>
+                        <span className="text-on-surface font-medium block">{item.answer}</span>
+                        {item.citation && onInspectCitation && (
+                          <button
+                            type="button"
+                            data-testid="brief-citation-btn"
+                            onClick={() => onInspectCitation(item.citation)}
+                            className="mt-1 inline-flex items-center gap-1 font-mono-stitch text-[10px] text-primary hover:underline underline-offset-4"
+                          >
+                            <span>↗ {item.citation.sourceLabel}</span>
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -123,6 +144,16 @@ export function ExplodeBriefCard({
                               <span className="text-[11px] text-on-surface-variant block truncate">
                                 {b.detail}
                               </span>
+                              {b.citation && onInspectCitation && (
+                                <button
+                                  type="button"
+                                  data-testid="brief-citation-btn"
+                                  onClick={() => onInspectCitation(b.citation)}
+                                  className="mt-0.5 inline-flex items-center gap-1 font-mono-stitch text-[10px] text-primary hover:underline underline-offset-4"
+                                >
+                                  <span>↗ {b.citation.sourceLabel}</span>
+                                </button>
+                              )}
                             </div>
                             <span
                               className={`font-mono-stitch text-[10px] px-2 py-0.5 rounded shrink-0 ${badgeClass(
@@ -188,6 +219,17 @@ export function ExplodeBriefCard({
               >
                 Edit message
               </button>
+              {onOpenReplyModal && (
+                <button
+                  id="brief-paste-reply-btn"
+                  data-testid="brief-paste-reply-btn"
+                  type="button"
+                  onClick={onOpenReplyModal}
+                  className="px-3.5 py-2 rounded-md border border-primary/50 bg-primary/10 font-label text-[13px] font-medium text-primary hover:bg-primary/20 transition-colors"
+                >
+                  Paste client reply
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-2.5">

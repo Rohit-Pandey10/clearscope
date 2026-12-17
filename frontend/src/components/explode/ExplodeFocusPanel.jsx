@@ -10,6 +10,7 @@ export function ExplodeFocusPanel({
   partIndex,
   totalParts,
   onSaveAnswer,
+  onInspectCitation,
   onZoomOut,
   onPrevPart,
   onNextPart,
@@ -216,8 +217,20 @@ export function ExplodeFocusPanel({
             </form>
 
             {part.answered ? (
-              <div className="mt-3 flex items-center justify-between text-[12px] font-mono-stitch text-on-success-container">
-                <span>✓ Locked into Project Brief (V score → 0.0)</span>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono-stitch text-on-success-container">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span>✓ Locked into Project Brief (V score → 0.0)</span>
+                  {part.citation && onInspectCitation && (
+                    <button
+                      type="button"
+                      data-testid="focus-citation-btn"
+                      onClick={() => onInspectCitation(part.citation)}
+                      className="text-[11px] text-primary hover:underline underline-offset-4"
+                    >
+                      ↗ {part.citation.sourceLabel}
+                    </button>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => {

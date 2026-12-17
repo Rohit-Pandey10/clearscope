@@ -153,6 +153,9 @@ export function buildExplodedModel({
   wordAnswers = {},
   baselineAnswers = {},
   selectedTypes = null,
+  citations = {},
+  replies = [],
+  clarityDiff = null,
 }) {
   const cleanText = (rawText || '').trim();
   const effectiveText = cleanText || 'website';
@@ -255,6 +258,7 @@ export function buildExplodedModel({
       originallyVague,
       answered: isAnswered,
       answer: answerText,
+      citation: citations[`word:${answerKey}`] || null,
       verification,
       vagueness,
       baselineKey: effectiveBaselineKey,
@@ -325,6 +329,10 @@ export function buildExplodedModel({
       originallyVague: b.status !== 'Clear',
       answered: isAnswered || linkedWordAnswered,
       answer: answerText,
+      citation:
+        citations[`baseline:${b.key}`] ||
+        wordParts.find((w) => w.baselineKey === b.key && w.citation)?.citation ||
+        null,
       confirmedQuote: b.confirmedQuote || null,
       verification,
       vagueness,
@@ -397,6 +405,7 @@ export function buildExplodedModel({
         id: w.id,
         source: `“${w.label}” (${w.category})`,
         answer: w.answer,
+        ...(w.citation ? { citation: w.citation } : {}),
       })),
     ...baselineParts
       .filter((b) => b.answered && Boolean(b.answer))
@@ -404,6 +413,7 @@ export function buildExplodedModel({
         id: b.id,
         source: `${b.label} (${b.groupHeading})`,
         answer: b.answer,
+        ...(b.citation ? { citation: b.citation } : {}),
       })),
   ];
 
@@ -440,6 +450,7 @@ export function buildExplodedModel({
     question: b.question,
     status: b.status,
     detail: b.answer || (b.status === 'CLEAR' ? (b.confirmedQuote || b.reason) : 'To be confirmed'),
+    ...(b.citation ? { citation: b.citation } : {}),
   }));
 
   const groupedBaselineStatuses = groupOrder
@@ -454,7 +465,8 @@ export function buildExplodedModel({
   for (const grp of groupedBaselineStatuses) {
     markdownRequirementLines.push(`### ${grp.heading}`);
     for (const b of grp.items) {
-      markdownRequirementLines.push(`- **${b.label}** [${b.status}]: ${b.detail}`);
+      const citeSuffix = b.citation ? ` *(${b.citation.sourceLabel})*` : '';
+      markdownRequirementLines.push(`- **${b.label}** [${b.status}]: ${b.detail}${citeSuffix}`);
     }
     markdownRequirementLines.push('');
   }
@@ -474,7 +486,9 @@ export function buildExplodedModel({
     '',
     '## 2. Clarified Answers',
     ...(clarifiedAnswers.length
-      ? clarifiedAnswers.map((a) => `- **${a.source}:** ${a.answer}`)
+      ? clarifiedAnswers.map(
+          (a) => `- **${a.source}:** ${a.answer}${a.citation ? ` *(${a.citation.sourceLabel})*` : ''}`
+        )
       : ['- No clarifications recorded yet.']),
     '',
     '## 3. Project Requirements',
@@ -510,12 +524,14 @@ export function buildExplodedModel({
       baseClear: baseClearCount,
     },
     clarityScore,
+    replies: Array.isArray(replies) ? replies : [],
     brief: {
       originalRequest: analysis.text,
       clarifiedAnswers,
       baselineStatuses: baselineStatusEntries,
       groupedBaselineStatuses,
       openQuestions,
+      clarityDiff,
       markdown: markdownLines.join('\n'),
     },
   };
