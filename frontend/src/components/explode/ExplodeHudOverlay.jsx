@@ -139,7 +139,7 @@ export function ExplodeHudOverlay({
 
       {/* Top-Right: Live Telemetry Counters + Sound Toggle + Project-Type Chip Row */}
       {showExplodedHud && !isFocused && (
-        <div className="fixed top-6 right-8 z-30 flex flex-col items-end gap-2">
+        <div className="fixed top-6 right-8 z-30 flex flex-col items-end gap-2 max-w-[calc(100vw-360px)]">
           <div
             data-testid="explode-counters"
             className="flex items-center gap-2 flex-wrap justify-end"

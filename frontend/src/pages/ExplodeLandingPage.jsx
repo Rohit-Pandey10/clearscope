@@ -142,11 +142,16 @@ export default function ExplodeLandingPage() {
   const [followUpModalOpen, setFollowUpModalOpen] = useState(false);
   const [editingReply, setEditingReply] = useState(null);
   const [activeCitation, setActiveCitation] = useState(null);
-  const [selectedTypesOverride, setSelectedTypesOverride] = useState(
-    () => initialGuest?.selectedTypesOverride ?? null
-  );
+  // Keep selectedTypesOverride unset on the landing page so Analyse always auto-detects project types
+  const [selectedTypesOverride, setSelectedTypesOverride] = useState(null);
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [apiErrorMsg, setApiErrorMsg] = useState('');
+  const [isAnalysing, setIsAnalysing] = useState(false);
+  const [transitionCurtain, setTransitionCurtain] = useState({
+    active: false,
+    ready: false,
+    runKey: 0,
+  });
 
   // Server-side AI-assisted project-type detection (no client keyword scorer)
   const trimmedText = text.trim();
@@ -213,13 +218,17 @@ export default function ExplodeLandingPage() {
   const activeHistoryIdRef = useRef(null);
   const phaseRef = useRef(phase);
   const hoveredIdRef = useRef(hoveredPartId);
+  const analyseRunIdRef = useRef(0);
+  const analysePendingRef = useRef(false);
+  const curtainCoveredResolverRef = useRef(null);
 
   phaseRef.current = phase;
   hoveredIdRef.current = hoveredPartId;
 
   const isDesktopWide = viewport.w >= MIN_DESKTOP_WIDTH;
   const isTransitioning = isExplodeTransitioning(phase);
-  const anyModalOrIntroOpen = showIntro || replyModalOpen || followUpModalOpen || Boolean(activeCitation);
+  const anyModalOrIntroOpen =
+    showIntro || transitionCurtain.active || replyModalOpen || followUpModalOpen || Boolean(activeCitation);
 
   // Dynamic exploded parts model (reuses existing ClearScope analyzer + Hinglish rules + adaptive project-type slots)
   const model = useMemo(
@@ -308,6 +317,8 @@ export default function ExplodeLandingPage() {
     document.title = 'ClearScope — The Exploded Prompt';
     audioRef.current = new ExplodeTelemetryAudio();
     return () => {
+      analyseRunIdRef.current += 1;
+      curtainCoveredResolverRef.current = null;
       activeTlRef.current?.kill();
       audioRef.current?.dispose();
       abortRef.current?.abort();
@@ -394,7 +405,9 @@ export default function ExplodeLandingPage() {
             setRawApiData(ws.analysisResult || null);
             setWordAnswers(ws.briefValues?._explodeWordAnswers || {});
             setBaselineAnswers(ws.briefValues?._explodeBaselineAnswers || {});
-            setSelectedTypesOverride(restoredSelectedTypes);
+            setSelectedTypesOverride(
+              phaseRef.current === EXPLODE_STATES.IDLE ? null : restoredSelectedTypes
+            );
             setCitations(restoredCitations);
             setReplies(restoredReplies);
             setClarityDiff(restoredClarityDiff);
@@ -411,7 +424,9 @@ export default function ExplodeLandingPage() {
         setRawApiData(guest.rawApiData || null);
         setWordAnswers(guest.wordAnswers);
         setBaselineAnswers(guest.baselineAnswers);
-        setSelectedTypesOverride(guest.selectedTypesOverride ?? null);
+        setSelectedTypesOverride(
+          phaseRef.current === EXPLODE_STATES.IDLE ? null : (guest.selectedTypesOverride ?? null)
+        );
         setCitations(guest.citations || {});
         setReplies(guest.replies || []);
         setClarityDiff(guest.clarityDiff || null);
@@ -557,9 +572,9 @@ export default function ExplodeLandingPage() {
     el.style.height = `${Math.max(48, Math.min(el.scrollHeight, 150))}px`;
   }, [text, phase]);
 
-  // 60fps gentle idle float rAF loop (pauses when tab hidden, focused, or prefers-reduced-motion)
+  // 60fps gentle idle float rAF loop (pauses when tab hidden, focused, curtain active, or prefers-reduced-motion)
   useEffect(() => {
-    if (reducedMotion || phase !== EXPLODE_STATES.EXPLODED) {
+    if (reducedMotion || phase !== EXPLODE_STATES.EXPLODED || transitionCurtain.active) {
       // Reset drift transforms cleanly whenever leaving exploded idle state
       partDriftRefs.current.forEach((el) => {
         if (el) el.style.transform = 'translate3d(0px, 0px, 0)';
@@ -612,7 +627,7 @@ export default function ExplodeLandingPage() {
       cancelAnimationFrame(rafId);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [phase, layoutItems, reducedMotion]);
+  }, [phase, layoutItems, reducedMotion, transitionCurtain.active]);
 
   // Sync newly added/removed floating part wrappers cleanly when project types change while already exploded
   useEffect(() => {
@@ -776,9 +791,21 @@ export default function ExplodeLandingPage() {
     feedbackTimerRef.current = setTimeout(() => setFeedbackMsg(''), 2200);
   }, []);
 
-  // Transition: IDLE (or BRIEF) -> EXPLODING -> EXPLODED
-  const triggerExplode = useCallback(() => {
-    if (isExplodeTransitioning(phaseRef.current) || rateLimitActive) return;
+  const handleTransitionCurtainCovered = useCallback(() => {
+    const resolve = curtainCoveredResolverRef.current;
+    curtainCoveredResolverRef.current = null;
+    resolve?.();
+  }, []);
+
+  const handleTransitionCurtainComplete = useCallback(() => {
+    setTransitionCurtain((cur) => ({ ...cur, active: false, ready: false }));
+    analysePendingRef.current = false;
+    setIsAnalysing(false);
+  }, []);
+
+  // Transition: IDLE -> Synchronized KineticIntro Curtain -> EXPLODED (with finalized API-detected project types)
+  const triggerExplode = useCallback(async () => {
+    if (isExplodeTransitioning(phaseRef.current) || analysePendingRef.current || rateLimitActive) return;
     const clean = text.trim();
     if (!clean) {
       setApiErrorMsg('Original message cannot be empty.');
@@ -789,51 +816,139 @@ export default function ExplodeLandingPage() {
       return;
     }
 
-    const wasIdle = phaseRef.current === EXPLODE_STATES.IDLE;
-    const explicitTypes = Array.isArray(selectedTypesOverride) ? selectedTypesOverride : undefined;
-    runLiveBackendCheck(text, explicitTypes).then((outcome) => {
-      if ((outcome?.rateLimited || outcome?.badRequest) && wasIdle) {
-        activeTlRef.current?.kill();
+    const runId = ++analyseRunIdRef.current;
+    analysePendingRef.current = true;
+    setIsAnalysing(true);
+    // Landing Analyse always lets the backend AI classifier auto-detect project types
+    setSelectedTypesOverride(null);
+    setHoveredPartId(null);
+    setFocusedPartId(null);
+    setMobileTooltipPartId(null);
+    activeTlRef.current?.kill();
+
+    const commitFinalizedExploded = (outcome) => {
+      const finalRawApi = outcome?.ok && outcome.res ? outcome.res : null;
+      const finalDetectedTypes =
+        finalRawApi && Array.isArray(finalRawApi.detectedTypes)
+          ? normalizeProjectTypes(finalRawApi.detectedTypes)
+          : [];
+      const finalSelectedTypes =
+        finalRawApi && Array.isArray(finalRawApi.selectedTypes)
+          ? normalizeProjectTypes(finalRawApi.selectedTypes)
+          : finalDetectedTypes.length
+            ? finalDetectedTypes
+            : null;
+
+      recordIdeaFromExplode({
+        promptText: clean,
+        rawApiData: finalRawApi,
+        wordAnswers,
+        baselineAnswers,
+        selectedTypes: finalSelectedTypes,
+        detectedTypes: finalDetectedTypes,
+        replies,
+        citations,
+        clarityDiff,
+        existingId: activeHistoryIdRef.current,
+      }).then((saved) => {
+        if (saved?.id) {
+          activeHistoryIdRef.current = saved.id;
+          if (replies.length > 0) {
+            saveIdeaReplyBundle(saved.id, { replies, citations, clarityDiff });
+          }
+        }
+      });
+
+      audioRef.current?.playExplode();
+      if (stageRef.current) {
+        gsap.set(stageRef.current, { x: 0, y: 0, scale: 1 });
+      }
+      setDrawTrigger((n) => n + 1);
+      setPhase(EXPLODE_STATES.EXPLODED);
+    };
+
+    // Always omit projectTypes on landing Analyse so backend auto-detection runs
+    const apiPromise = runLiveBackendCheck(clean, undefined);
+
+    if (reducedMotion) {
+      const outcome = await apiPromise;
+      if (analyseRunIdRef.current !== runId) return;
+      if (outcome?.aborted) {
+        analysePendingRef.current = false;
+        setIsAnalysing(false);
+        return;
+      }
+      if (outcome?.rateLimited || outcome?.badRequest) {
         if (stageRef.current) gsap.set(stageRef.current, { x: 0, y: 0, scale: 1 });
         setPhase(EXPLODE_STATES.IDLE);
-      } else if (outcome?.ok && outcome.res && activeHistoryIdRef.current) {
-        recordIdeaFromExplode({
-          promptText: text,
-          rawApiData: outcome.res,
-          wordAnswers,
-          baselineAnswers,
-          selectedTypes: explicitTypes ?? (outcome.res.selectedTypes || null),
-          detectedTypes: outcome.res.detectedTypes || [],
-          replies,
-          citations,
-          clarityDiff,
-          existingId: activeHistoryIdRef.current,
-        });
+        analysePendingRef.current = false;
+        setIsAnalysing(false);
+        return;
       }
+      commitFinalizedExploded(outcome);
+      analysePendingRef.current = false;
+      setIsAnalysing(false);
+      return;
+    }
+
+    // Reuse Signal Orange KineticIntro as a synchronized curtain:
+    // slides IN from top while API runs, mounts finalized exploded view behind curtain, then slides OUT downward.
+    const coveredPromise = new Promise((resolve) => {
+      curtainCoveredResolverRef.current = resolve;
     });
-    recordIdeaFromExplode({
-      promptText: text,
-      rawApiData,
-      wordAnswers,
-      baselineAnswers,
-      selectedTypes: explicitTypes ?? (detectedTypes.length ? detectedTypes : null),
-      detectedTypes,
-      replies,
-      citations,
-      clarityDiff,
-      existingId: activeHistoryIdRef.current,
-    }).then((saved) => {
-      if (saved?.id) {
-        activeHistoryIdRef.current = saved.id;
-        if (replies.length > 0) {
-          saveIdeaReplyBundle(saved.id, { replies, citations, clarityDiff });
-        }
-      }
+
+    setTransitionCurtain((cur) => ({
+      active: true,
+      ready: false,
+      runKey: cur.runKey + 1,
+    }));
+
+    const [outcome] = await Promise.all([apiPromise, coveredPromise]);
+    if (analyseRunIdRef.current !== runId) return;
+
+    if (outcome?.aborted) {
+      setTransitionCurtain((cur) => ({ ...cur, active: false, ready: false }));
+      analysePendingRef.current = false;
+      setIsAnalysing(false);
+      return;
+    }
+
+    if (outcome?.rateLimited || outcome?.badRequest) {
+      if (stageRef.current) gsap.set(stageRef.current, { x: 0, y: 0, scale: 1 });
+      setPhase(EXPLODE_STATES.IDLE);
+    } else {
+      commitFinalizedExploded(outcome);
+    }
+
+    // Wait two frames so React commits finalized API-detected chips & tile positions behind the opaque curtain
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(resolve);
+      });
     });
+    if (analyseRunIdRef.current !== runId) return;
+
+    setTransitionCurtain((cur) => (cur.active ? { ...cur, ready: true } : cur));
+  }, [
+    rateLimitActive,
+    text,
+    wordAnswers,
+    baselineAnswers,
+    replies,
+    citations,
+    clarityDiff,
+    recordIdeaFromExplode,
+    runLiveBackendCheck,
+    reducedMotion,
+  ]);
+
+  // Transition: BRIEF -> EXPLODING -> EXPLODED (returns inline without full-screen orange curtain)
+  const handleReturnFromBrief = useCallback(() => {
+    if (isExplodeTransitioning(phaseRef.current) || transitionCurtain.active) return;
+
     setHoveredPartId(null);
     setFocusedPartId(null);
     audioRef.current?.playExplode();
-
     activeTlRef.current?.kill();
 
     if (stageRef.current) {
@@ -903,11 +1018,11 @@ export default function ExplodeLandingPage() {
         );
       });
     });
-  }, [text, selectedTypesOverride, rateLimitActive, rawApiData, wordAnswers, baselineAnswers, recordIdeaFromExplode, runLiveBackendCheck, reducedMotion, layoutItems, viewport.w, viewport.h]);
+  }, [transitionCurtain.active, reducedMotion, layoutItems, viewport.w, viewport.h]);
 
   // Transition: EXPLODED -> REASSEMBLING -> IDLE (clicking bottom-center ORIGINAL MESSAGE dock)
   const handleReassemble = useCallback(() => {
-    if (isExplodeTransitioning(phaseRef.current)) return;
+    if (isExplodeTransitioning(phaseRef.current) || transitionCurtain.active) return;
     if (phaseRef.current === EXPLODE_STATES.IDLE) return;
 
     setHoveredPartId(null);
@@ -1344,7 +1459,15 @@ export default function ExplodeLandingPage() {
   // Global keyboard shortcuts: Esc zooms out / returns from brief; ArrowLeft/Right hops focused neighbors
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (isExplodeTransitioning(phaseRef.current) || replyModalOpen || followUpModalOpen || activeCitation) return;
+      if (
+        isExplodeTransitioning(phaseRef.current) ||
+        transitionCurtain.active ||
+        replyModalOpen ||
+        followUpModalOpen ||
+        activeCitation
+      ) {
+        return;
+      }
 
       if (e.key === 'Escape') {
         if (phaseRef.current === EXPLODE_STATES.FOCUSED) {
@@ -1352,7 +1475,7 @@ export default function ExplodeLandingPage() {
           handleZoomOut();
         } else if (phaseRef.current === EXPLODE_STATES.BRIEF) {
           e.preventDefault();
-          triggerExplode();
+          handleReturnFromBrief();
         }
         return;
       }
@@ -1372,61 +1495,17 @@ export default function ExplodeLandingPage() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleZoomOut, triggerExplode, handleStepNeighbor, replyModalOpen, followUpModalOpen, activeCitation]);
+  }, [
+    handleZoomOut,
+    handleReturnFromBrief,
+    handleStepNeighbor,
+    transitionCurtain.active,
+    replyModalOpen,
+    followUpModalOpen,
+    activeCitation,
+  ]);
 
-  const handleMobileAnalyse = () => {
-    const clean = text.trim();
-    if (!clean) {
-      setApiErrorMsg('Original message cannot be empty.');
-      return;
-    }
-    if (clean.length > MAX_PROMPT_CHARS) {
-      setApiErrorMsg(`Message exceeds the ${MAX_PROMPT_CHARS.toLocaleString()}-character limit.`);
-      return;
-    }
-    if (rateLimitActive) return;
-    const explicitTypes = Array.isArray(selectedTypesOverride) ? selectedTypesOverride : undefined;
-    runLiveBackendCheck(clean, explicitTypes).then((outcome) => {
-      if (outcome?.rateLimited || outcome?.badRequest) {
-        setPhase(EXPLODE_STATES.IDLE);
-      } else if (outcome?.ok && outcome.res && activeHistoryIdRef.current) {
-        recordIdeaFromExplode({
-          promptText: clean,
-          rawApiData: outcome.res,
-          wordAnswers,
-          baselineAnswers,
-          selectedTypes: explicitTypes ?? (outcome.res.selectedTypes || null),
-          detectedTypes: outcome.res.detectedTypes || [],
-          replies,
-          citations,
-          clarityDiff,
-          existingId: activeHistoryIdRef.current,
-        });
-      }
-    });
-    recordIdeaFromExplode({
-      promptText: clean,
-      rawApiData,
-      wordAnswers,
-      baselineAnswers,
-      selectedTypes: explicitTypes ?? (detectedTypes.length ? detectedTypes : null),
-      detectedTypes,
-      replies,
-      citations,
-      clarityDiff,
-      existingId: activeHistoryIdRef.current,
-    }).then((saved) => {
-      if (saved?.id) {
-        activeHistoryIdRef.current = saved.id;
-        if (replies.length > 0) {
-          saveIdeaReplyBundle(saved.id, { replies, citations, clarityDiff });
-        }
-      }
-    });
-    setHoveredPartId(null);
-    setFocusedPartId(null);
-    setPhase(EXPLODE_STATES.EXPLODED);
-  };
+  const handleMobileAnalyse = triggerExplode;
 
   const handleMobileStepNeighbor = (delta) => {
     if (!inspectableParts.length) return;
@@ -1446,6 +1525,15 @@ export default function ExplodeLandingPage() {
           <KineticIntro
             key={introRunKey}
             onComplete={handleIntroComplete}
+          />
+        )}
+        {!showIntro && transitionCurtain.active && (
+          <KineticIntro
+            key={`analyse-${transitionCurtain.runKey}`}
+            mode="transition"
+            ready={transitionCurtain.ready}
+            onCovered={handleTransitionCurtainCovered}
+            onComplete={handleTransitionCurtainComplete}
           />
         )}
         <ParticleWaveBackground />
@@ -1537,16 +1625,7 @@ export default function ExplodeLandingPage() {
                   </div>
                 )}
 
-                <ProjectTypeChips
-                  detectedTypes={detectedTypes}
-                  selectedTypes={effectiveSelectedTypes}
-                  detectionConfidence={detectionConfidence}
-                  isOverridden={isTypeOverridden}
-                  onToggleType={handleToggleProjectType}
-                  onResetToDetected={handleResetProjectTypes}
-                />
-
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-3 border-t border-[#F5F2EB]/[0.13] text-[14px] text-[#C9C4BA]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[14px] text-[#C9C4BA]">
                   <span>Samples:</span>
                   {EXPLODE_SAMPLES.map((s, idx) => (
                     <span key={s.label} className="inline-flex items-center gap-2.5">
@@ -1565,11 +1644,17 @@ export default function ExplodeLandingPage() {
                 <button
                   id="explode-analyse-btn"
                   type="button"
-                  disabled={!text.trim() || rateLimitActive}
+                  disabled={!text.trim() || isAnalysing || rateLimitActive}
                   onClick={handleMobileAnalyse}
                   className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors"
                 >
-                  <span>{rateLimitActive ? `Try again in ${rateLimitSeconds}s` : 'Analyse'}</span>
+                  <span>
+                    {rateLimitActive
+                      ? `Try again in ${rateLimitSeconds}s`
+                      : isAnalysing
+                        ? 'Analysing…'
+                        : 'Analyse'}
+                  </span>
                   <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
                     <path
                       d="M4.5 10H15.5M15.5 10L11 5.5M15.5 10L11 14.5"
@@ -1950,6 +2035,15 @@ export default function ExplodeLandingPage() {
           onComplete={handleIntroComplete}
         />
       )}
+      {!showIntro && transitionCurtain.active && (
+        <KineticIntro
+          key={`analyse-${transitionCurtain.runKey}`}
+          mode="transition"
+          ready={transitionCurtain.ready}
+          onCovered={handleTransitionCurtainCovered}
+          onComplete={handleTransitionCurtainComplete}
+        />
+      )}
 
       {/* Background: 3D particle wave mesh + subtle optical vignette */}
       <ParticleWaveBackground />
@@ -1962,7 +2056,7 @@ export default function ExplodeLandingPage() {
         hoveredPart={hoveredPart}
         focusedPart={focusedPart}
         soundOn={soundOn}
-        disabled={isTransitioning}
+        disabled={isTransitioning || transitionCurtain.active}
         onToggleSound={handleToggleSound}
         onGenerateBrief={handleGenerateBrief}
         onOpenReplyModal={handleOpenNewReplyModal}
@@ -2032,17 +2126,6 @@ export default function ExplodeLandingPage() {
                 </div>
               )}
 
-              <div className="py-4 border-t border-[#F5F2EB]/[0.13]">
-                <ProjectTypeChips
-                  detectedTypes={detectedTypes}
-                  selectedTypes={effectiveSelectedTypes}
-                  detectionConfidence={detectionConfidence}
-                  isOverridden={isTypeOverridden}
-                  onToggleType={handleToggleProjectType}
-                  onResetToDetected={handleResetProjectTypes}
-                />
-              </div>
-
               <div className="flex items-center justify-between gap-4 pt-4 border-t border-[#F5F2EB]/[0.13]">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] text-[#C9C4BA]">
                   <span>Samples:</span>
@@ -2063,11 +2146,17 @@ export default function ExplodeLandingPage() {
                 <button
                   id="explode-analyse-btn"
                   type="button"
-                  disabled={!text.trim() || isTransitioning || rateLimitActive}
+                  disabled={!text.trim() || isTransitioning || isAnalysing || rateLimitActive}
                   onClick={triggerExplode}
                   className="inline-flex items-center justify-center gap-2 px-7 py-3 min-h-[46px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] sm:text-[16px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
                 >
-                  <span>{rateLimitActive ? `Try again in ${rateLimitSeconds}s` : 'Analyse'}</span>
+                  <span>
+                    {rateLimitActive
+                      ? `Try again in ${rateLimitSeconds}s`
+                      : isAnalysing
+                        ? 'Analysing…'
+                        : 'Analyse'}
+                  </span>
                   <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
                     <path
                       d="M4.5 10H15.5M15.5 10L11 5.5M15.5 10L11 14.5"
@@ -2331,7 +2420,7 @@ export default function ExplodeLandingPage() {
           onDownloadMd={handleDownloadMd}
           onExportPdf={handleExportPdf}
           onOpenFollowUp={() => setFollowUpModalOpen(true)}
-          onBackToExploded={triggerExplode}
+          onBackToExploded={handleReturnFromBrief}
           onStartOver={handleReassemble}
           onOpenReplyModal={handleOpenNewReplyModal}
           onInspectCitation={(cite) => setActiveCitation(cite)}

@@ -42,7 +42,7 @@ export function getHudExclusionZones(vw, vh) {
       // Top-left logo + full terminal readout (including Universal + project-type group lines)
       { left: 0, top: 0, right: Math.max(348, Math.min(392, vw * 0.28)), bottom: 268 },
       // Top-right object/status counters + project-type chip bar
-      { left: vw - Math.min(628, vw * 0.48), top: 0, right: vw, bottom: 204 },
+      { left: vw - Math.min(628, Math.max(524, vw * 0.48)), top: 0, right: vw, bottom: 204 },
       // Bottom-left hovered part readout terminal
       { left: 0, top: vh - 186, right: Math.min(380, vw * 0.28), bottom: vh },
       // Bottom-right Generate brief CTA

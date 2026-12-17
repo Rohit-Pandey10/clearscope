@@ -475,27 +475,27 @@ describe('ClearScope Unified Main View & Auth', () => {
       </MemoryRouter>
     );
 
-    // Before analysis, no chip is selected and prompt asks "What kind of project is this?"
-    expect(screen.getByTestId('project-type-detected-note').textContent).toContain('What kind of project is this?');
-    for (const typeId of ['marketing', 'webapp', 'ecommerce', 'mobile']) {
-      expect(document.querySelector(`[data-project-type-chip="${typeId}"]`).getAttribute('aria-pressed')).toBe('false');
-    }
+    // On the landing page composer (/ idle state), project-type chips are hidden cleanly
+    expect(screen.queryByTestId('project-type-chips')).toBeNull();
+    expect(screen.queryByTestId('project-type-detected-note')).toBeNull();
+    expect(screen.queryByText(/what kind of project is this\?/i)).toBeNull();
 
     const textarea = screen.getByLabelText(/original client message/i, { selector: 'textarea' });
     await user.clear(textarea);
     await user.type(textarea, 'Need a landing page for my law firm');
 
-    // Analyse -> server AI classifies as Marketing Site (AI-assisted)
+    // Analyse -> omits projectTypes so server AI classifies as Marketing Site automatically
     await user.click(screen.getByRole('button', { name: /analyse/i }));
     expect(await screen.findByTestId('explode-counters')).toBeTruthy();
-    await waitFor(() => {
-      expect(screen.getByTestId('project-type-detected-note').textContent).toContain('Detected: Marketing Site');
-    });
+    expect(analyzeCalls[0]).toBeTruthy();
+    expect(analyzeCalls[0].projectTypes).toBeUndefined();
+    expect(screen.getByTestId('project-type-detected-note').textContent).toContain('Detected: Marketing Site');
     expect(document.querySelector('[data-project-type-chip="marketing"]').getAttribute('aria-pressed')).toBe('true');
 
-    // Switch from Marketing Site to E-commerce while in results
+    // Switch from Marketing Site to E-commerce while in results (inline, no orange curtain)
     await user.click(document.querySelector('[data-project-type-chip="marketing"]'));
     await user.click(document.querySelector('[data-project-type-chip="ecommerce"]'));
+    expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
 
     // Re-ran /api/analyze with the updated projectTypes
     await waitFor(() => {
@@ -540,6 +540,7 @@ describe('ClearScope Unified Main View & Auth', () => {
         </MemoryRouter>
       );
       const mobileTextarea = screen.getByLabelText(/original client message/i, { selector: 'textarea' });
+      expect(screen.queryByTestId('project-type-chips')).toBeNull();
       await user.clear(mobileTextarea);
       await user.type(mobileTextarea, 'blorb flibberish qwertyuiop');
       await user.click(screen.getByRole('button', { name: /analyse/i }));
