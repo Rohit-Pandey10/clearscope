@@ -13,17 +13,6 @@ import { buildExplodedModel } from '../explode/explodeParts.js';
 import { formatChatTimestamp, getNextOpenPart } from '../../lib/ideaHistory.js';
 import { copyText } from '../../lib/export.js';
 
-function AssistantAvatar() {
-  return (
-    <div
-      aria-hidden="true"
-      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#F5F2EB]/[0.13] bg-[#141417]"
-    >
-      <span className="h-2.5 w-2.5 rounded-none bg-[#FF4D2A]" />
-    </div>
-  );
-}
-
 function BriefBubbleCard({ meta, onCopy, onDownload, copiedId, msgId }) {
   const clarified = Array.isArray(meta?.clarifiedAnswers) ? meta.clarifiedAnswers : [];
   const baseline = Array.isArray(meta?.baselineStatuses) ? meta.baselineStatuses : [];
@@ -359,9 +348,8 @@ export function IdeaChatPanel({
             <div
               key={msg.id}
               data-message-role="assistant"
-              className="flex items-start gap-3.5 min-w-0"
+              className="flex items-start min-w-0"
             >
-              <AssistantAvatar />
               <div className="min-w-0 max-w-[88%] sm:max-w-[82%]">
                 <div className="rounded-md border border-[#F5F2EB]/[0.13] bg-[#141417] px-5 py-4 text-left">
                   <p className="text-[15px] sm:text-[16px] leading-relaxed text-[#F5F2EB] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">

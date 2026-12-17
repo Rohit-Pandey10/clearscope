@@ -55,6 +55,7 @@ export function ExplodeFocusPanel({
     const clean = draft.trim();
     if (!clean || !liveConstraint.ok) return;
     onSaveAnswer(part, clean);
+    onZoomOut?.();
   };
 
   return (
@@ -127,12 +128,12 @@ export function ExplodeFocusPanel({
       </div>
 
       {/* Centered Expanded Detail Panel */}
-      <div className="fixed inset-0 z-30 flex items-center justify-center pointer-events-none px-4 sm:px-8 pt-16 pb-4 sm:py-0">
+      <div className="fixed inset-0 z-30 flex items-center justify-center pointer-events-none px-4 sm:px-8 pt-20 pb-6">
         <article
           role="dialog"
           aria-label={`Inspecting ${part.label}`}
           data-testid="explode-focus-panel"
-          className="pointer-events-auto relative w-full max-w-2xl max-h-[84dvh] overflow-y-auto explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-6 sm:p-8 text-left"
+          className="pointer-events-auto relative w-full max-w-[580px] max-h-[76dvh] overflow-y-auto explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-5 sm:p-6 text-left"
         >
           {/* Header row: Category + Ruled Status */}
           <header className="flex items-center justify-between gap-3 mb-5 pb-3.5 border-b border-[#F5F2EB]/[0.13]">

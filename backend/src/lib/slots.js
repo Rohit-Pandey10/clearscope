@@ -54,7 +54,7 @@ export const UNIVERSAL_SLOTS = [
     risk: 2,
     baselineArea: 'content',
     hints: ['copy', 'copywriting', 'images', 'photos', 'logo', 'branding', 'assets', 'content'],
-    chips: ['Client provides all', 'Need copy & stock assets', 'Logo ready, need copy'],
+    chips: ['Client provides all', 'Need copy, stock photos & logo', 'Logo ready, need copy & photos'],
   },
   {
     id: 'acceptance',

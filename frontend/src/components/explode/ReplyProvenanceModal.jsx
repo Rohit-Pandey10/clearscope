@@ -119,9 +119,9 @@ export function ReplyProvenanceModal({
         aria-modal="true"
         aria-label={`Source citation from ${headerLabel}`}
         data-testid="reply-provenance-modal"
-        className="relative w-full max-w-2xl max-h-[84dvh] explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col text-left overflow-hidden"
+        className="relative w-full max-w-[580px] max-h-[78dvh] explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col text-left overflow-hidden"
       >
-        <header className="shrink-0 flex items-start justify-between gap-4 px-7 pt-6 pb-4 border-b border-[#F5F2EB]/[0.13]">
+        <header className="shrink-0 flex items-start justify-between gap-4 px-6 pt-5 pb-3.5 border-b border-[#F5F2EB]/[0.13]">
           <div>
             <span className="font-sans text-[12px] font-medium tracking-[0.12em] uppercase text-[#FF4D2A] block mb-1">
               From {headerLabel}

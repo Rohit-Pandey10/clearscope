@@ -108,7 +108,7 @@ export default function AuthPage() {
       <main className="relative z-20 flex flex-1 items-center justify-center px-4 py-8">
         <section
           aria-label={authenticated ? 'Account sign out' : 'Sign in or guest mode'}
-          className="liquid-glass-panel explode-glass relative w-full max-w-[520px] rounded-md border border-[#F5F2EB]/[0.13] p-8 sm:p-10"
+          className="liquid-glass-panel explode-glass relative w-full max-w-[450px] rounded-md border border-[#F5F2EB]/[0.13] p-6 sm:p-8"
         >
           <div className="mb-6 border-b border-[#F5F2EB]/[0.13] pb-3.5">
             <span className="font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-[#969188]">

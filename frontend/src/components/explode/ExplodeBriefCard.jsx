@@ -50,18 +50,18 @@ export function ExplodeBriefCard({
     : 'Universal';
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 pointer-events-none">
-      <div className="pointer-events-auto relative w-full max-w-[900px]">
+    <div className="fixed inset-0 z-30 flex items-center justify-center px-4 sm:px-8 pt-20 pb-6 pointer-events-none">
+      <div className="pointer-events-auto relative w-full max-w-[780px]">
         <article
           role="region"
           aria-label="Generated Project Brief"
           data-testid="explode-brief-card"
-          className="explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col max-h-[86dvh] text-left overflow-hidden"
+          className="explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col max-h-[78dvh] text-left overflow-hidden"
         >
-          <div className="overflow-y-auto overflow-x-hidden px-5 sm:px-8 pt-6 pb-5">
-            <header className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-[#F5F2EB]/[0.13]">
+          <div className="overflow-y-auto overflow-x-hidden px-5 sm:px-6 pt-5 pb-4">
+            <header className="flex items-start justify-between gap-4 pb-3.5 mb-4 border-b border-[#F5F2EB]/[0.13]">
               <div className="min-w-0">
-                <h2 className="font-sans text-[24px] sm:text-[28px] leading-tight font-semibold text-[#F5F2EB] tracking-[-0.02em]">
+                <h2 className="font-sans text-[22px] sm:text-[25px] leading-tight font-semibold text-[#F5F2EB] tracking-[-0.02em]">
                   Project Brief
                 </h2>
                 <span className="text-[14px] text-[#C9C4BA] block mt-1.5">
@@ -214,7 +214,7 @@ export function ExplodeBriefCard({
           </div>
 
           {/* Pinned Actions Footer */}
-          <footer className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-5 sm:px-8 py-4 border-t border-[#F5F2EB]/[0.13] bg-[#141417]">
+          <footer className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-5 sm:px-6 py-3.5 border-t border-[#F5F2EB]/[0.13] bg-[#141417]">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 id="explode-back-exploded-btn"

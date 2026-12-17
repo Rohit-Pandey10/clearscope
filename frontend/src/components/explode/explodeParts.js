@@ -32,7 +32,7 @@ const BASELINE_META = {
     vagueReason: 'Assets mentioned without clear ownership',
     clearReason: 'Content and asset ownership confirmed',
     question: 'Who is providing the copy, photos, logo, and brand assets — and are they ready?',
-    chips: ['Client provides all', 'Need copy & stock assets', 'Logo ready, need copy'],
+    chips: ['Client provides all', 'Need copy, stock photos & logo', 'Logo ready, need copy & photos'],
   },
   acceptance: {
     code: '04',

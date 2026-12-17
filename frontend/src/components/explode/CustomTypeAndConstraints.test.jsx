@@ -67,6 +67,7 @@ describe('Custom Project Type & Logical Value Constraints', () => {
 
   it('blocks illogical values live in ExplodeFocusPanel (negative budget, past dates, zero page count)', () => {
     const onSave = vi.fn();
+    const onZoomOut = vi.fn();
     const budgetPart = {
       id: 'part-base-budget',
       slotId: 'budget',
@@ -91,7 +92,7 @@ describe('Custom Project Type & Logical Value Constraints', () => {
         partIndex={0}
         totalParts={5}
         onSaveAnswer={onSave}
-        onZoomOut={() => {}}
+        onZoomOut={onZoomOut}
         onPrevPart={() => {}}
         onNextPart={() => {}}
         disabled={false}
@@ -108,12 +109,13 @@ describe('Custom Project Type & Logical Value Constraints', () => {
     fireEvent.click(confirmBtn);
     expect(onSave).not.toHaveBeenCalled();
 
-    // Valid budget -> error clears & Confirm saves
+    // Valid budget -> error clears, Confirm saves and zooms back to exploded view
     fireEvent.change(input, { target: { value: '$2,500' } });
     expect(screen.queryByTestId('focus-constraint-error')).toBeNull();
     expect(confirmBtn.disabled).toBe(false);
     fireEvent.click(confirmBtn);
     expect(onSave).toHaveBeenCalledWith(budgetPart, '$2,500');
+    expect(onZoomOut).toHaveBeenCalledTimes(1);
 
     // Past date on timeline -> inline error & Confirm disabled
     const timelinePart = {
@@ -132,7 +134,7 @@ describe('Custom Project Type & Logical Value Constraints', () => {
         partIndex={1}
         totalParts={5}
         onSaveAnswer={onSave}
-        onZoomOut={() => {}}
+        onZoomOut={onZoomOut}
         onPrevPart={() => {}}
         onNextPart={() => {}}
         disabled={false}

@@ -2129,12 +2129,12 @@ export default function ExplodeLandingPage() {
           1. START STATE: Single Centered Prompt Bar
          ===================================================================== */}
       {phase === EXPLODE_STATES.IDLE && (
-        <main className="fixed inset-0 z-20 flex flex-col items-center justify-center px-6 sm:px-8">
-          <div className="w-full max-w-[900px]">
-            <h1 className="font-sans text-[30px] lg:text-[42px] leading-[1.12] font-bold tracking-[-0.028em] text-[#F5F2EB] mb-6 text-left">
+        <main className="fixed inset-0 z-20 flex flex-col items-center justify-center px-6 sm:px-8 pt-14 pb-6">
+          <div className="w-full max-w-[780px]">
+            <h1 className="font-sans text-[28px] lg:text-[38px] leading-[1.12] font-bold tracking-[-0.028em] text-[#F5F2EB] mb-5 text-left">
               Turn vague client requests into clear decisions.
             </h1>
-            <article className="relative explode-glass border border-[#F5F2EB]/[0.12] rounded-xl p-7 sm:p-9 text-left">
+            <article className="relative explode-glass border border-[#F5F2EB]/[0.12] rounded-xl p-6 sm:p-7 text-left">
               <header className="flex items-center justify-between mb-3.5">
                 <span className="font-sans text-[12px] sm:text-[13px] font-medium uppercase tracking-[0.14em] text-[#969188]">
                   ORIGINAL CLIENT MESSAGE
@@ -2167,7 +2167,7 @@ export default function ExplodeLandingPage() {
                   }
                 }}
                 placeholder="Paste any client message to explode it into parts..."
-                className="w-full min-h-[148px] resize-none bg-transparent border-0 p-0 mb-5 text-2xl sm:text-[26px] font-medium leading-snug tracking-[-0.02em] text-[#F5F2EB] focus:ring-0 focus:outline-none placeholder:text-[#969188]"
+                className="w-full min-h-[124px] resize-none bg-transparent border-0 p-0 mb-4 text-xl sm:text-[24px] font-medium leading-snug tracking-[-0.02em] text-[#F5F2EB] focus:ring-0 focus:outline-none placeholder:text-[#969188]"
               />
 
               {alertMessage && (
