@@ -36,15 +36,7 @@ Standard AI summaries silently guess what *"modern"* or *"clean"* means and inve
 
 ## How It Works
 
-```mermaid
-flowchart LR
-  A["Raw Client Message"] --> B["Extractor Chain (Groq / Gemini / Rules)"]
-  B --> C["Verbatim & Constraint Verifier"]
-  C --> D["Exploded Scope Canvas"]
-  D --> E["Inline Answers or Reply Re-Scan"]
-  E --> D
-  D --> F["Verified Brief (Copy / .md / PDF / Follow-up)"]
-```
+![ClearScope — How It Works](public/assets/how-it-works.jpg)
 
 ---
 
