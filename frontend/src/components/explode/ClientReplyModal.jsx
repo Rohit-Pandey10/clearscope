@@ -34,6 +34,7 @@ export function ClientReplyModal({
   const [result, setResult] = useState(null);
   const [activeCite, setActiveCite] = useState(null);
   const textareaRef = useRef(null);
+  const applyLockRef = useRef(false);
 
   const isEditing = Boolean(editingReply?.id);
   const effectiveTurn = isEditing ? editingReply.turn : turn;
@@ -60,7 +61,11 @@ export function ClientReplyModal({
   }, [open, editingReply]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open) {
+      applyLockRef.current = false;
+      return undefined;
+    }
+    applyLockRef.current = false;
     setErrorMsg('');
     const t = setTimeout(() => textareaRef.current?.focus(), 40);
     const onKeyDown = (e) => {
@@ -154,7 +159,8 @@ export function ClientReplyModal({
   };
 
   const handleApply = () => {
-    if (!result || !replyText.trim()) return;
+    if (applyLockRef.current || !result || !replyText.trim()) return;
+    applyLockRef.current = true;
     onApply?.(result);
     setReplyText('');
     setResult(null);

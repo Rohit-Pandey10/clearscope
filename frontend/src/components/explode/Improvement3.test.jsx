@@ -143,5 +143,7 @@ describe('Improvement 3 — Client-Ready Export Suite', () => {
 
     fireEvent.click(screen.getByTestId('brief-export-pdf-btn'));
     expect(onExportPdf).toHaveBeenCalledTimes(1);
+
+    expect(screen.getByTestId('brief-readiness-gate').textContent).toContain('Needs clarification');
   });
 });

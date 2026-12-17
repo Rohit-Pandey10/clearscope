@@ -57,7 +57,25 @@ import '../styles/explode.css';
 import '../styles/print.css';
 
 const EXPLODE_STORAGE_KEY = 'clearscope_explode_v1';
+const GUIDE_DISMISSED_KEY = 'clearscope_guide_dismissed_v1';
 const MAX_PROMPT_CHARS = 4000;
+
+function readGuideDismissed() {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.localStorage.getItem(GUIDE_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function normalizePersistedPhase(rawPhase) {
+  if (rawPhase === EXPLODE_STATES.BRIEF) return EXPLODE_STATES.BRIEF;
+  if (rawPhase === EXPLODE_STATES.EXPLODED || rawPhase === EXPLODE_STATES.FOCUSED) {
+    return EXPLODE_STATES.EXPLODED;
+  }
+  return EXPLODE_STATES.IDLE;
+}
 
 function readGuestExplodeState() {
   if (typeof window === 'undefined') return null;
@@ -74,6 +92,7 @@ function readGuestExplodeState() {
     return {
       text,
       rawApiData,
+      phase: normalizePersistedPhase(parsed.phase),
       wordAnswers: parsed.wordAnswers && typeof parsed.wordAnswers === 'object' ? parsed.wordAnswers : {},
       baselineAnswers: parsed.baselineAnswers && typeof parsed.baselineAnswers === 'object' ? parsed.baselineAnswers : {},
       selectedTypesOverride: Array.isArray(parsed.selectedTypesOverride) ? parsed.selectedTypesOverride : null,
@@ -197,7 +216,8 @@ export default function ExplodeLandingPage() {
   }, [rateLimitActive]);
 
   // State machine
-  const [phase, setPhase] = useState(EXPLODE_STATES.IDLE);
+  const [phase, setPhase] = useState(() => initialGuest?.phase ?? EXPLODE_STATES.IDLE);
+  const [guideDismissed, setGuideDismissed] = useState(() => readGuideDismissed());
   const [hoveredPartId, setHoveredPartId] = useState(null);
   const [mobileTooltipPartId, setMobileTooltipPartId] = useState(null);
   const [focusedPartId, setFocusedPartId] = useState(null);
@@ -205,7 +225,14 @@ export default function ExplodeLandingPage() {
   const [soundOn, setSoundOn] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
 
-  // Refs for single stage camera, part wrappers, idle drift inner wrappers, timelines & audio
+  const handleDismissGuide = useCallback(() => {
+    setGuideDismissed(true);
+    try {
+      window.localStorage.setItem(GUIDE_DISMISSED_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  }, []);
   const stageRef = useRef(null);
   const partOuterRefs = useRef(new Map());
   const partDriftRefs = useRef(new Map());
@@ -465,6 +492,7 @@ export default function ExplodeLandingPage() {
       writeGuestExplodeState({
         text,
         rawApiData: apiMatchesCurrentText ? rawApiData : null,
+        phase: normalizePersistedPhase(phase),
         wordAnswers,
         baselineAnswers,
         selectedTypesOverride,
@@ -503,7 +531,7 @@ export default function ExplodeLandingPage() {
     }, 500);
 
     return () => clearTimeout(saveTimerRef.current);
-  }, [authLoading, authenticated, user?.id, text, rawApiData, apiMatchesCurrentText, wordAnswers, baselineAnswers, selectedTypesOverride, customProjectType, detectedTypes, citations, replies, clarityDiff]);
+  }, [authLoading, authenticated, user?.id, text, rawApiData, apiMatchesCurrentText, phase, wordAnswers, baselineAnswers, selectedTypesOverride, customProjectType, detectedTypes, citations, replies, clarityDiff]);
 
   // Handle opening a specific idea from /history ("Explode view") or starting a fresh idea ("NEW IDEA")
   const handledNavKeyRef = useRef(null);
@@ -522,18 +550,21 @@ export default function ExplodeLandingPage() {
             : savedBundle.citations;
         const restoredClarityDiff = found.clarityDiff || savedBundle.clarityDiff || null;
         const restoredSelectedTypes = Array.isArray(found.selectedTypes) ? found.selectedTypes : null;
+        const restoredCustomType = typeof found.customProjectType === 'string' ? found.customProjectType : '';
+        const restoredRawApiData =
+          found.rawApiData && typeof found.rawApiData === 'object' ? found.rawApiData : null;
 
         handledNavKeyRef.current = `${navKey}:${openIdeaId}`;
         activeHistoryIdRef.current = found.id;
         setText(found.promptText);
-        setRawApiData(null);
+        setRawApiData(restoredRawApiData);
         setWordAnswers(found.wordAnswers || {});
         setBaselineAnswers(found.baselineAnswers || {});
         setReplies(restoredReplies);
         setCitations(restoredCitations);
         setClarityDiff(restoredClarityDiff);
         setSelectedTypesOverride(restoredSelectedTypes);
-        setCustomProjectType('');
+        setCustomProjectType(restoredCustomType);
         setActiveCitation(null);
         setEditingReply(null);
         setReplyModalOpen(false);
@@ -771,6 +802,7 @@ export default function ExplodeLandingPage() {
           baselineAnswers,
           selectedTypes: next,
           detectedTypes,
+          customProjectType,
           replies,
           citations,
           clarityDiff,
@@ -793,15 +825,32 @@ export default function ExplodeLandingPage() {
       setHoveredPartId(null);
       if (phaseRef.current !== EXPLODE_STATES.IDLE && !rateLimitActive) {
         setIsSuggestingCustom(Boolean(nextCustom));
+        let nextApiRes = rawApiData;
         try {
-          await runLiveBackendCheck(text, effectiveSelectedTypes, nextCustom);
+          const outcome = await runLiveBackendCheck(text, effectiveSelectedTypes, nextCustom);
+          if (outcome?.ok && outcome.res) nextApiRes = outcome.res;
         } finally {
           setIsSuggestingCustom(false);
+        }
+        if (activeHistoryIdRef.current) {
+          recordIdeaFromExplode({
+            promptText: text,
+            rawApiData: nextApiRes,
+            wordAnswers,
+            baselineAnswers,
+            selectedTypes: effectiveSelectedTypes,
+            detectedTypes,
+            customProjectType: nextCustom,
+            replies,
+            citations,
+            clarityDiff,
+            existingId: activeHistoryIdRef.current,
+          });
         }
         setDrawTrigger((n) => n + 1);
       }
     },
-    [effectiveSelectedTypes, rateLimitActive, runLiveBackendCheck, text]
+    [effectiveSelectedTypes, rateLimitActive, runLiveBackendCheck, text, rawApiData, wordAnswers, baselineAnswers, detectedTypes, replies, citations, clarityDiff, recordIdeaFromExplode]
   );
 
   const handleResetProjectTypes = useCallback(() => {
@@ -817,6 +866,7 @@ export default function ExplodeLandingPage() {
         baselineAnswers,
         selectedTypes: detectedTypes,
         detectedTypes,
+        customProjectType: '',
         replies,
         citations,
         clarityDiff,
@@ -880,6 +930,7 @@ export default function ExplodeLandingPage() {
     activeTlRef.current?.kill();
 
     const commitFinalizedExploded = (outcome) => {
+      hasEditedRef.current = true;
       const finalRawApi = outcome?.ok && outcome.res ? outcome.res : null;
       const finalDetectedTypes =
         finalRawApi && Array.isArray(finalRawApi.detectedTypes)
@@ -899,6 +950,7 @@ export default function ExplodeLandingPage() {
         baselineAnswers,
         selectedTypes: finalSelectedTypes,
         detectedTypes: finalDetectedTypes,
+        customProjectType: '',
         replies,
         citations,
         clarityDiff,
@@ -998,6 +1050,7 @@ export default function ExplodeLandingPage() {
   // Transition: BRIEF -> EXPLODING -> EXPLODED (returns inline without full-screen orange curtain)
   const handleReturnFromBrief = useCallback(() => {
     if (isExplodeTransitioning(phaseRef.current) || transitionCurtainActiveRef.current) return;
+    hasEditedRef.current = true;
 
     setHoveredPartId(null);
     setFocusedPartId(null);
@@ -1077,6 +1130,7 @@ export default function ExplodeLandingPage() {
   const handleReassemble = useCallback(() => {
     if (isExplodeTransitioning(phaseRef.current) || transitionCurtainActiveRef.current) return;
     if (phaseRef.current === EXPLODE_STATES.IDLE) return;
+    hasEditedRef.current = true;
 
     setHoveredPartId(null);
     setFocusedPartId(null);
@@ -1335,6 +1389,7 @@ export default function ExplodeLandingPage() {
           baselineAnswers: nextBaselineAnswers,
           selectedTypes: effectiveSelectedTypes,
           detectedTypes,
+          customProjectType,
           replies,
           citations,
           clarityDiff,
@@ -1384,6 +1439,7 @@ export default function ExplodeLandingPage() {
           baselineAnswers: merged.baselineAnswers,
           selectedTypes: effectiveSelectedTypes,
           detectedTypes,
+          customProjectType,
           replies: merged.replies,
           citations: merged.citations,
           clarityDiff: merged.clarityDiff,
@@ -1442,6 +1498,7 @@ export default function ExplodeLandingPage() {
   // Transition: EXPLODED -> COLLAPSING -> BRIEF
   const handleGenerateBrief = useCallback(() => {
     if (phaseRef.current !== EXPLODE_STATES.EXPLODED) return;
+    hasEditedRef.current = true;
 
     setHoveredPartId(null);
     setFocusedPartId(null);
@@ -1627,9 +1684,12 @@ export default function ExplodeLandingPage() {
 
         {phase === EXPLODE_STATES.IDLE && (
           <main className="relative z-10 my-auto py-4">
-            <h1 className="font-sans text-[26px] leading-[1.16] font-bold tracking-[-0.025em] text-[#F5F2EB] mb-5 text-left">
+            <h1 className="font-sans text-[26px] leading-[1.16] font-bold tracking-[-0.025em] text-[#F5F2EB] mb-2 text-left">
               Turn vague client requests into clear decisions.
             </h1>
+            <p className="text-[14.5px] leading-relaxed text-[#C9C4BA] mb-5 text-left">
+              Paste any brief to flag vague wording, uncover missing requirements, and export a source-verified brief.
+            </p>
             <article className="relative explode-glass border border-[#F5F2EB]/[0.12] rounded-xl p-5 sm:p-6 text-left">
               <header className="flex items-center justify-between mb-3">
                 <span className="font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-[#969188]">
@@ -2143,6 +2203,8 @@ export default function ExplodeLandingPage() {
         onSetCustomProjectType={handleSetCustomProjectType}
         onResetProjectTypes={handleResetProjectTypes}
         alertMessage={alertMessage}
+        showFirstUseGuide={!guideDismissed}
+        onDismissGuide={handleDismissGuide}
       />
 
       {/* =====================================================================
@@ -2151,9 +2213,12 @@ export default function ExplodeLandingPage() {
       {phase === EXPLODE_STATES.IDLE && (
         <main className="fixed inset-0 z-20 flex flex-col items-center justify-center px-6 sm:px-8 pt-14 pb-6">
           <div className="w-full max-w-[780px]">
-            <h1 className="font-sans text-[28px] lg:text-[38px] leading-[1.12] font-bold tracking-[-0.028em] text-[#F5F2EB] mb-5 text-left">
+            <h1 className="font-sans text-[28px] lg:text-[38px] leading-[1.12] font-bold tracking-[-0.028em] text-[#F5F2EB] mb-2.5 text-left">
               Turn vague client requests into clear decisions.
             </h1>
+            <p className="text-[15px] sm:text-[16px] leading-relaxed text-[#C9C4BA] mb-5 text-left">
+              Paste any client brief to flag vague wording, uncover missing requirements, and export a source-verified brief.
+            </p>
             <article className="relative explode-glass border border-[#F5F2EB]/[0.12] rounded-xl p-6 sm:p-7 text-left">
               <header className="flex items-center justify-between mb-3.5">
                 <span className="font-sans text-[12px] sm:text-[13px] font-medium uppercase tracking-[0.14em] text-[#969188]">
@@ -2357,7 +2422,7 @@ export default function ExplodeLandingPage() {
                         transform: isHovered ? 'scale(1.04)' : 'scale(1)',
                       }}
                       className={`explode-part-card relative w-full h-full explode-glass rounded-md border ${
-                        pos.h < 68 ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                        pos.h <= 72 ? 'px-2.5 py-1.5' : 'px-3 py-2'
                       } flex flex-col justify-between overflow-hidden ${borderStyle}`}
                     >
                       {/* Gentle orange scanning pulse ring for VAGUE parts */}
@@ -2403,7 +2468,7 @@ export default function ExplodeLandingPage() {
                       />
 
                       {/* Mono ID Tag row */}
-                      <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center justify-between gap-1.5 leading-none">
                         <span
                           className={`font-mono-stitch text-[10.5px] tracking-wider ${isVague
                               ? 'text-[#FF4D2A]'
@@ -2428,19 +2493,19 @@ export default function ExplodeLandingPage() {
                       {/* Word / Area Main Label */}
                       <div
                         className={`truncate ${part.kind === 'word'
-                            ? pos.h < 68
-                              ? 'text-[15px] font-semibold leading-[19px] tracking-[-0.015em] text-[#F5F2EB]'
-                              : 'text-[18px] font-semibold leading-[23px] tracking-[-0.015em] text-[#F5F2EB]'
-                            : pos.h < 68
-                              ? 'text-[13.5px] leading-[18px] font-semibold text-[#F5F2EB]'
-                              : 'text-[15px] leading-[20px] font-semibold text-[#F5F2EB]'
+                            ? pos.h <= 70
+                              ? 'text-[15px] font-semibold leading-[20px] tracking-[-0.015em] text-[#F5F2EB]'
+                              : 'text-[17px] font-semibold leading-[22px] tracking-[-0.015em] text-[#F5F2EB]'
+                            : pos.h <= 70
+                              ? 'text-[13.5px] leading-[19px] font-semibold text-[#F5F2EB]'
+                              : 'text-[14.5px] leading-[20px] font-semibold text-[#F5F2EB]'
                           }`}
                       >
                         {part.kind === 'word' ? `“${part.label}”` : part.label}
                       </div>
 
                       {/* Category / Status Footer */}
-                      <div className="flex items-center justify-between gap-1 font-sans text-[11px] font-medium tracking-[0.06em] uppercase text-[#C9C4BA]">
+                      <div className="flex items-center justify-between gap-1 font-sans text-[10.5px] leading-none font-medium tracking-[0.06em] uppercase text-[#C9C4BA]">
                         <span className="truncate">
                           {part.kind === 'word' ? 'From brief' : part.groupHeading || 'Universal'}
                         </span>

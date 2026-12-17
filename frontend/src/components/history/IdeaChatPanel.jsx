@@ -143,9 +143,11 @@ export function IdeaChatPanel({
     if (!idea) return null;
     return buildExplodedModel({
       rawText: idea.promptText,
+      rawApiData: idea.rawApiData || null,
       wordAnswers: idea.wordAnswers || {},
       baselineAnswers: idea.baselineAnswers || {},
       selectedTypes: Array.isArray(idea.selectedTypes) ? idea.selectedTypes : null,
+      customProjectType: idea.customProjectType || '',
       citations: idea.citations || {},
       replies: Array.isArray(idea.replies) ? idea.replies : [],
       clarityDiff: idea.clarityDiff || null,

@@ -96,6 +96,7 @@ export function buildIdeaThread({
   baselineAnswers = {},
   selectedTypes = null,
   detectedTypes = [],
+  customProjectType = '',
   replies = [],
   citations = {},
   clarityDiff = null,
@@ -104,12 +105,15 @@ export function buildIdeaThread({
   const cleanPrompt = String(promptText || '').trim();
   if (!cleanPrompt) return null;
 
+  const cleanCustomType = typeof customProjectType === 'string' ? customProjectType.trim() : '';
+
   const model = buildExplodedModel({
     rawText: cleanPrompt,
     rawApiData,
     wordAnswers,
     baselineAnswers,
     selectedTypes,
+    customProjectType: cleanCustomType,
     citations,
     replies,
     clarityDiff,
@@ -223,6 +227,8 @@ export function buildIdeaThread({
     baselineAnswers: { ...baselineAnswers },
     selectedTypes: persistedSelectedTypes,
     detectedTypes: persistedDetectedTypes,
+    customProjectType: cleanCustomType,
+    rawApiData: rawApiData && typeof rawApiData === 'object' ? rawApiData : null,
     replies: Array.isArray(replies) ? replies : [],
     citations: citations && typeof citations === 'object' ? citations : {},
     clarityDiff: clarityDiff && typeof clarityDiff === 'object' ? clarityDiff : null,
@@ -251,6 +257,7 @@ export function syncExplodeAnswerToIdea(
     baselineAnswers,
     selectedTypes = undefined,
     detectedTypes = undefined,
+    customProjectType = undefined,
     replies = undefined,
     citations = undefined,
     clarityDiff = undefined,
@@ -264,15 +271,19 @@ export function syncExplodeAnswerToIdea(
     selectedTypes !== undefined ? selectedTypes : (Array.isArray(idea.selectedTypes) ? idea.selectedTypes : null);
   const effectiveDetectedTypes =
     detectedTypes !== undefined ? detectedTypes : (Array.isArray(idea.detectedTypes) ? idea.detectedTypes : []);
+  const effectiveCustomType =
+    customProjectType !== undefined ? String(customProjectType || '').trim() : (idea.customProjectType || '');
+  const effectiveRawApi = rawApiData || idea.rawApiData || null;
   const effectiveReplies = replies !== undefined ? replies : (Array.isArray(idea.replies) ? idea.replies : []);
   const effectiveCitations = citations !== undefined ? citations : (idea.citations || {});
   const effectiveClarityDiff = clarityDiff !== undefined ? clarityDiff : (idea.clarityDiff || null);
   const nextModel = buildExplodedModel({
     rawText: idea.promptText,
-    rawApiData,
+    rawApiData: effectiveRawApi,
     wordAnswers,
     baselineAnswers,
     selectedTypes: effectiveSelectedTypes,
+    customProjectType: effectiveCustomType,
     citations: effectiveCitations,
     replies: effectiveReplies,
     clarityDiff: effectiveClarityDiff,
@@ -338,6 +349,8 @@ export function syncExplodeAnswerToIdea(
     baselineAnswers: { ...baselineAnswers },
     selectedTypes: effectiveSelectedTypes,
     detectedTypes: effectiveDetectedTypes,
+    customProjectType: effectiveCustomType,
+    rawApiData: effectiveRawApi,
     replies: effectiveReplies,
     citations: effectiveCitations,
     clarityDiff: effectiveClarityDiff,

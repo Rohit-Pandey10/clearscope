@@ -25,16 +25,38 @@ function resolveApiBase() {
 const BASE = resolveApiBase();
 
 async function request(path, options = {}) {
+  const { timeoutMs = 15000, signal: callerSignal, ...restOptions } = options;
+  const ctrl = new AbortController();
+  let timedOut = false;
+  const onCallerAbort = () => ctrl.abort(callerSignal?.reason);
+  if (callerSignal) {
+    if (callerSignal.aborted) ctrl.abort(callerSignal.reason);
+    else callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+  const timer = timeoutMs > 0
+    ? setTimeout(() => {
+        timedOut = true;
+        ctrl.abort();
+      }, timeoutMs)
+    : null;
+
   let res;
   try {
     res = await fetch(BASE + path, {
       credentials: 'include',
-      ...options,
-      headers: { 'Content-Type': 'application/json', ...options.headers },
+      ...restOptions,
+      signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/json', ...restOptions.headers },
     });
   } catch (e) {
-    if (e.name === 'AbortError') throw e;
+    if (e.name === 'AbortError' && !timedOut) throw e;
+    if (timedOut) {
+      throw new Error('The ClearScope server took too long to respond. Please try again.');
+    }
     throw new Error('Cannot reach the ClearScope server. Check your connection and try again.');
+  } finally {
+    if (timer) clearTimeout(timer);
+    callerSignal?.removeEventListener?.('abort', onCallerAbort);
   }
   let data = null;
   try { data = await res.json(); } catch { /* non-JSON error page */ }

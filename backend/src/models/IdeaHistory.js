@@ -149,6 +149,20 @@ export function sanitizeIdeaPayload(raw, { partial = false } = {}) {
     out.detectedTypes = sanitizeTypeList(raw.detectedTypes);
   }
 
+  if (!partial || raw.customProjectType !== undefined) {
+    out.customProjectType =
+      typeof raw.customProjectType === 'string'
+        ? raw.customProjectType.replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 48)
+        : '';
+  }
+
+  if (!partial || raw.rawApiData !== undefined) {
+    out.rawApiData =
+      raw.rawApiData && typeof raw.rawApiData === 'object' && !Array.isArray(raw.rawApiData)
+        ? sanitizePlainValue(raw.rawApiData)
+        : null;
+  }
+
   if (!partial || raw.replies !== undefined) {
     out.replies = sanitizeRepliesList(raw.replies);
   }
@@ -192,6 +206,8 @@ function toPublicIdea(doc) {
     baselineAnswers: doc.baselineAnswers || {},
     selectedTypes: Array.isArray(doc.selectedTypes) ? doc.selectedTypes : null,
     detectedTypes: Array.isArray(doc.detectedTypes) ? doc.detectedTypes : [],
+    customProjectType: typeof doc.customProjectType === 'string' ? doc.customProjectType : '',
+    rawApiData: doc.rawApiData && typeof doc.rawApiData === 'object' ? doc.rawApiData : null,
     replies: Array.isArray(doc.replies) ? doc.replies : [],
     citations: doc.citations || {},
     clarityDiff: doc.clarityDiff || null,

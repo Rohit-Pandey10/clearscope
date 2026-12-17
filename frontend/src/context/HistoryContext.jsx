@@ -118,6 +118,7 @@ export function HistoryProvider({ children }) {
       baselineAnswers = {},
       selectedTypes = null,
       detectedTypes = [],
+      customProjectType = '',
       replies = [],
       citations = {},
       clarityDiff = null,
@@ -150,6 +151,14 @@ export function HistoryProvider({ children }) {
             : Array.isArray(existing.detectedTypes)
               ? existing.detectedTypes
               : [];
+        const nextCustomProjectType =
+          typeof customProjectType === 'string'
+            ? customProjectType.trim()
+            : (existing.customProjectType || '');
+        const nextRawApiData =
+          rawApiData && typeof rawApiData === 'object'
+            ? rawApiData
+            : (existing.rawApiData || null);
         const nextReplies =
           Array.isArray(replies) && replies.length > 0 ? replies : (existing.replies || []);
         const nextCitations =
@@ -158,10 +167,11 @@ export function HistoryProvider({ children }) {
 
         const nextModel = buildExplodedModel({
           rawText: existing.promptText,
-          rawApiData,
+          rawApiData: nextRawApiData,
           wordAnswers: nextWordAnswers,
           baselineAnswers: nextBaselineAnswers,
           selectedTypes: nextSelectedTypes,
+          customProjectType: nextCustomProjectType,
           citations: nextCitations,
           replies: nextReplies,
           clarityDiff: nextClarityDiff,
@@ -173,6 +183,8 @@ export function HistoryProvider({ children }) {
           baselineAnswers: nextBaselineAnswers,
           selectedTypes: nextSelectedTypes,
           detectedTypes: nextDetectedTypes,
+          customProjectType: nextCustomProjectType,
+          rawApiData: nextRawApiData,
           replies: nextReplies,
           citations: nextCitations,
           clarityDiff: nextClarityDiff,
@@ -192,6 +204,7 @@ export function HistoryProvider({ children }) {
             b: existing.baselineAnswers || {},
             st: existing.selectedTypes ?? null,
             dt: existing.detectedTypes || [],
+            ct: existing.customProjectType || '',
             r: existing.replies || [],
             c: existing.citations || {},
             cd: existing.clarityDiff || null,
@@ -202,6 +215,7 @@ export function HistoryProvider({ children }) {
             b: updated.baselineAnswers,
             st: updated.selectedTypes ?? null,
             dt: updated.detectedTypes,
+            ct: updated.customProjectType,
             r: updated.replies,
             c: updated.citations,
             cd: updated.clarityDiff,
@@ -233,6 +247,7 @@ export function HistoryProvider({ children }) {
         baselineAnswers,
         selectedTypes,
         detectedTypes,
+        customProjectType,
         replies,
         citations,
         clarityDiff,
@@ -271,6 +286,7 @@ export function HistoryProvider({ children }) {
       baselineAnswers,
       selectedTypes = undefined,
       detectedTypes = undefined,
+      customProjectType = undefined,
       replies = undefined,
       citations = undefined,
       clarityDiff = undefined,
@@ -288,6 +304,7 @@ export function HistoryProvider({ children }) {
         baselineAnswers,
         selectedTypes,
         detectedTypes,
+        customProjectType,
         replies,
         citations,
         clarityDiff,

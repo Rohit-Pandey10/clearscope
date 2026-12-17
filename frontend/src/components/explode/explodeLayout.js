@@ -18,19 +18,19 @@ function estimatePartSize(part, density = 0) {
     // Ultra-dense (15+ parts or compact viewport with 12+ parts)
     if (part.kind === 'baseline') {
       const w = Math.max(138, Math.min(176, Math.round(104 + charLen * 4.0)));
-      return { w, h: 62 };
+      return { w, h: 66 };
     }
     const w = Math.max(132, Math.min(182, Math.round(86 + charLen * 5.8)));
-    return { w, h: 64 };
+    return { w, h: 68 };
   }
   if (density === 1) {
     // Dense (10–14 parts)
     if (part.kind === 'baseline') {
       const w = Math.max(158, Math.min(198, Math.round(118 + charLen * 4.5)));
-      return { w, h: 70 };
+      return { w, h: 74 };
     }
     const w = Math.max(148, Math.min(204, Math.round(94 + charLen * 6.8)));
-    return { w, h: 72 };
+    return { w, h: 76 };
   }
   if (part.kind === 'baseline') {
     const w = Math.max(180, Math.min(228, Math.round(124 + charLen * 4.8)));
@@ -44,7 +44,7 @@ function estimatePartSize(part, density = 0) {
  * Safe viewport margins & rectangular HUD exclusion zones that parts must stay clear of.
  */
 export function getHudExclusionZones(vw, vh, partCount = 0) {
-  const topLeftBottom = partCount > 11 ? 286 : 268;
+  const topLeftBottom = partCount > 11 ? 336 : 312;
   return {
     // Overall outer safe playfield
     bounds: {

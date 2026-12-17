@@ -54,7 +54,7 @@ Standard AI summaries silently guess what *"modern"* or *"clean"* means and inve
 
 ## Quick Start
 
-**Prerequisites:** [Node.js](https://nodejs.org/) `>= 18`
+**Prerequisites:** [Node.js](https://nodejs.org/) `>= 18` *(tested cleanly on Node 22 & 24; `jsdom@^26.1.0` keeps `npm install` & `npm test` compatible with Node 18+)*
 
 ```bash
 git clone https://github.com/Rohit-Pandey10/clearscope.git
@@ -180,8 +180,8 @@ Full contract in [`backend/API.md`](backend/API.md). Key endpoints:
 
 ## Testing & Evaluation
 
-- **Backend Suite (`npm run test:backend`):** Verbatim quote verification, adversarial prompt-injection/homoglyph/offset tests, provider failover (`Groq → Gemini → rules`), slot/constraint guards, multi-turn `rescan`, API validation & rate limiting (`400`/`422`/`429`), and Google OAuth/RBAC/MongoDB models.
-- **Frontend Suite (`npm run test:frontend`):** Local analyzer & Hinglish rules, overlap-free layout geometry across desktop/tablet/mobile viewports, reply re-scan & provenance, custom project types & constraints, export/follow-up modals, and end-to-end router/UI flows.
+- **Backend Suite (`npm run test:backend`):** **92 passed** across 12 test files — Verbatim quote verification, adversarial prompt-injection/homoglyph/offset tests, provider failover (`Groq → Gemini → rules`), slot/constraint guards, multi-turn `rescan`, API validation & rate limiting (`400`/`422`/`429`), and Google OAuth/RBAC/MongoDB models.
+- **Frontend Suite (`npm run test:frontend`):** **57 passed** (`23` `node --test` unit tests + `34` Vitest component/router tests across 6 files) — Local analyzer & Hinglish rules, overlap-free layout geometry across desktop/tablet/mobile viewports, reply re-scan & provenance, custom project types & constraints, `422` validation surfacing, export/follow-up modals, and end-to-end router/UI flows.
 - **Evaluation Harness (`npm run eval`):** Evaluated across a 20-message synthetic English + Hinglish benchmark (`100` baseline decisions) in [`backend/eval/report-rules.md`](backend/eval/report-rules.md) — **0** unverified quotes, **0** false confirmations, **100%** real gaps flagged, and **0 / 126** orphan questions.
 
 ---

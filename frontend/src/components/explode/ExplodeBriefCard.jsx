@@ -16,7 +16,7 @@ export function ExplodeBriefCard({
   onOpenReplyModal,
   onInspectCitation,
 }) {
-  const { brief, clarityScore, detectedTypes = [], selectedTypes = [], replies = [] } = model;
+  const { brief, clarityScore, detectedTypes = [], selectedTypes = [], customProjectType = '', replies = [] } = model;
   const clarityDiff = brief.clarityDiff || null;
 
   const statusLabel = (status) => {
@@ -45,9 +45,11 @@ export function ExplodeBriefCard({
   const detectedSummary = detectedTypes.length
     ? detectedTypes.map((t) => PROJECT_TYPE_LABELS[t] || t).join(' + ')
     : 'Not auto-detected';
-  const activeSummary = selectedTypes.length
-    ? selectedTypes.map((t) => PROJECT_TYPE_LABELS[t] || t).join(' + ')
-    : 'Universal';
+  const activeLabels = [
+    ...selectedTypes.map((t) => PROJECT_TYPE_LABELS[t] || t),
+    ...(String(customProjectType || '').trim() ? [String(customProjectType).trim()] : []),
+  ];
+  const activeSummary = activeLabels.length ? activeLabels.join(' + ') : 'Universal';
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center px-4 sm:px-8 pt-20 pb-6 pointer-events-none">
@@ -86,6 +88,37 @@ export function ExplodeBriefCard({
                 )}
               </div>
             </header>
+
+            {/* Readiness Gate Banner */}
+            <div
+              data-testid="brief-readiness-gate"
+              className={`mb-4 rounded border px-4 py-3 flex flex-wrap items-center justify-between gap-2 ${
+                brief.openQuestions.length === 0
+                  ? 'border-[#22C55E]/50 bg-[#22C55E]/10 text-[#F5F2EB]'
+                  : 'border-[#FF4D2A]/50 bg-[#FF4D2A]/10 text-[#F5F2EB]'
+              }`}
+            >
+              <div className="flex items-center gap-2 text-[14px] font-medium">
+                <span
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-none shrink-0 ${
+                    brief.openQuestions.length === 0 ? 'bg-[#22C55E]' : 'bg-[#FF4D2A]'
+                  }`}
+                />
+                <span>
+                  {brief.openQuestions.length === 0
+                    ? 'Ready to quote — all key requirements and extracted terms are confirmed.'
+                    : `Needs clarification — ${brief.openQuestions.length} open ${
+                        brief.openQuestions.length === 1 ? 'question remains' : 'questions remain'
+                      } before quoting.`}
+                </span>
+              </div>
+              {brief.openQuestions.length > 0 && (
+                <span className="text-[12.5px] text-[#C9C4BA]">
+                  Next: Draft follow-up or Paste client reply
+                </span>
+              )}
+            </div>
 
             {/* 1. Original Request */}
             <section className="rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.13] px-5 py-4 mb-4">

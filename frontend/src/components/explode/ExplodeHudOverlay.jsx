@@ -37,6 +37,8 @@ export function ExplodeHudOverlay({
   onSetCustomProjectType,
   onResetProjectTypes,
   alertMessage = '',
+  showFirstUseGuide = false,
+  onDismissGuide,
 }) {
   const showExplodedHud =
     phase === EXPLODE_STATES.EXPLODED ||
@@ -113,6 +115,30 @@ export function ExplodeHudOverlay({
                   </div>
                 ))}
               </div>
+            )}
+          </div>
+        )}
+
+        {/* First-Time Contextual Quick Guide (dismissible, tucked cleanly in top-left stack) */}
+        {showExplodedHud && !isFocused && showFirstUseGuide && (
+          <div
+            data-testid="explode-first-use-guide"
+            className="pointer-events-auto explode-hud-chip rounded-md border border-[#FF4D2A]/45 px-3.5 py-2.5 w-[284px] flex items-start justify-between gap-2 text-[12px] leading-[17px] text-[#F5F2EB]"
+          >
+            <div className="text-[#C9C4BA]">
+              <strong className="text-[#FF4D2A] font-semibold">1.</strong> Click any card to clarify ·{' '}
+              <strong className="text-[#FF4D2A] font-semibold">2.</strong> Paste reply ·{' '}
+              <strong className="text-[#FF4D2A] font-semibold">3.</strong> Generate brief
+            </div>
+            {onDismissGuide && (
+              <button
+                type="button"
+                onClick={onDismissGuide}
+                aria-label="Dismiss quick guide"
+                className="shrink-0 px-1.5 py-0.5 -mt-0.5 rounded text-[#969188] hover:text-[#F5F2EB] transition-colors"
+              >
+                ×
+              </button>
             )}
           </div>
         )}
