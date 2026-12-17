@@ -4,7 +4,7 @@ Base URL (local): `http://localhost:8080`. All bodies are JSON. Errors always lo
 `{ "error": { "code": "...", "message": "..." } }` and `message` is safe to show to the user.
 
 ## POST /api/analyze
-Request: `{ "text": "<client message>" }` (max 5000 chars)
+Request: `{ "text": "<client message>", "projectTypes": ["marketing"|"webapp"|"ecommerce"|"mobile"] }` (max 4000 chars; `projectTypes` optional)
 
 Response (see `fixtures/*.json` for complete real examples you can build the UI against):
 
@@ -47,7 +47,10 @@ UI notes
 - Always show a text badge, never color alone.
 - Brief, checklist and questions are starting points: make them editable client-side. Nothing is stored unless the user saves.
 
-Error codes: `empty`, `not_actionable`, `too_long`, `invalid_input` (422), `rate_limited` (429), `bad_json` (400), `internal` (500).
+Error codes: `empty`, `not_actionable`, `invalid_input` (422), `too_long`, `bad_json` (400), `rate_limited` (429, `{ "error": { "code": "rate_limited", "message": "..." }, "retryAfter": <seconds> }`), `internal` (500).
+
+## POST /api/rescan
+Multi-turn client-reply re-scan. Request: `{ "replyText": "<client reply>", "turn": 1, "projectTypes": [...], "openSlots": [...], "openWords": [...] }` (max 4000 chars). Separate 10/min + 100/day rate-limit bucket from `/api/analyze`. Returns verified `promotions`, `partial`, `rejected`, `unverified`, and `diff` (`beforeClarity`, `afterClarity`, `delta`).
 
 ## POST /api/drafts  /  GET /api/drafts/:id
 Optional. `POST { "payload": { ... } }` -> `201 { "id" }`; `GET` -> `{ "payload" }`.

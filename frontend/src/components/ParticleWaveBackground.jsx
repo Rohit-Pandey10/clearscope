@@ -9,16 +9,16 @@ const FAR = 10000;
 const CAMERA_Z = 1000;
 const PI2 = Math.PI * 2;
 
-// ClearScope palette buckets matched to Vraj's #0A0A0A surface & #F07030 primary orange
+// ClearScope palette buckets matched to #0C0C0E surface, #F5F2EB warm ink & #FF4D2A signal orange
 const COLOR_BUCKETS = [
-  'rgba(161, 161, 170, 0.14)', // distant muted stone
-  'rgba(161, 161, 170, 0.24)', // mid-far stone
-  'rgba(245, 245, 245, 0.28)', // mid bone ink
-  'rgba(245, 245, 245, 0.42)', // near bone ink
-  'rgba(240, 112, 48, 0.26)',  // distant orange crest
-  'rgba(240, 112, 48, 0.44)',  // mid orange crest
-  'rgba(240, 112, 48, 0.64)',  // bright ClearScope primary orange crest
-  'rgba(255, 130, 64, 0.80)',  // peak accent highlight
+  'rgba(150, 145, 136, 0.16)', // distant warm ash
+  'rgba(201, 196, 186, 0.24)', // mid-far warm stone
+  'rgba(245, 242, 235, 0.30)', // mid warm ivory ink
+  'rgba(245, 242, 235, 0.44)', // near warm ivory ink
+  'rgba(255, 77, 42, 0.28)',   // distant orange crest
+  'rgba(255, 77, 42, 0.46)',   // mid orange crest
+  'rgba(255, 77, 42, 0.66)',   // bright ClearScope signal orange crest
+  'rgba(255, 107, 74, 0.82)',  // peak accent highlight
 ];
 
 export function ParticleWaveBackground() {
@@ -207,7 +207,7 @@ export function ParticleWaveBackground() {
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
     >
       <canvas ref={canvasRef} className="block h-full w-full" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(10,10,10,0.10)_0%,rgba(10,10,10,0.62)_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(12,12,14,0.10)_0%,rgba(12,12,14,0.64)_100%)]" />
     </div>
   );
 }

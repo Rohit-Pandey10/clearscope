@@ -9,6 +9,8 @@ export function ExplodeBriefCard({
   feedbackMsg,
   onCopyBrief,
   onDownloadMd,
+  onExportPdf,
+  onOpenFollowUp,
   onBackToExploded,
   onStartOver,
   onOpenReplyModal,
@@ -17,10 +19,22 @@ export function ExplodeBriefCard({
   const { brief, clarityScore, detectedTypes = [], selectedTypes = [], replies = [] } = model;
   const clarityDiff = brief.clarityDiff || null;
 
-  const badgeClass = (status) => {
-    if (status === 'CLEAR') return 'bg-success-container text-on-success-container';
-    if (status === 'VAGUE') return 'bg-primary-container text-on-primary-container';
-    return 'bg-white/10 text-on-surface-variant';
+  const statusLabel = (status) => {
+    if (status === 'CLEAR') return 'CONFIRMED';
+    if (status === 'VAGUE') return 'UNCLEAR';
+    return 'MISSING';
+  };
+
+  const statusDotClass = (status) => {
+    if (status === 'CLEAR') return 'bg-[#F5F2EB]';
+    if (status === 'VAGUE') return 'bg-[#FF4D2A]';
+    return 'bg-[#969188]';
+  };
+
+  const statusTextClass = (status) => {
+    if (status === 'CLEAR') return 'text-[#F5F2EB]';
+    if (status === 'VAGUE') return 'text-[#FF4D2A]';
+    return 'text-[#C9C4BA]';
   };
 
   const requirementGroups =
@@ -29,7 +43,7 @@ export function ExplodeBriefCard({
       : [{ group: 'universal', heading: 'Universal', items: brief.baselineStatuses || [] }];
 
   const detectedSummary = detectedTypes.length
-    ? `${detectedTypes.map((t) => PROJECT_TYPE_LABELS[t] || t).join(' + ')} (AI-assisted)`
+    ? detectedTypes.map((t) => PROJECT_TYPE_LABELS[t] || t).join(' + ')
     : 'Not auto-detected';
   const activeSummary = selectedTypes.length
     ? selectedTypes.map((t) => PROJECT_TYPE_LABELS[t] || t).join(' + ')
@@ -37,84 +51,82 @@ export function ExplodeBriefCard({
 
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-6 pointer-events-none">
-      <div className="pointer-events-auto relative w-[800px] max-w-[94vw]">
+      <div className="pointer-events-auto relative w-full max-w-[900px]">
         <article
           role="region"
           aria-label="Generated Project Brief"
           data-testid="explode-brief-card"
-          className="explode-glass border border-white/15 rounded-xl flex flex-col max-h-[86dvh] text-left overflow-hidden"
+          className="explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col max-h-[86dvh] text-left overflow-hidden"
         >
-          <div className="overflow-y-auto overflow-x-hidden px-4 sm:px-6 pt-5 pb-4">
-            <header className="flex items-start justify-between gap-4 pb-3.5 mb-4 border-b border-white/10">
+          <div className="overflow-y-auto overflow-x-hidden px-5 sm:px-8 pt-6 pb-5">
+            <header className="flex items-start justify-between gap-4 pb-4 mb-5 border-b border-[#F5F2EB]/[0.13]">
               <div className="min-w-0">
-                <span className="font-mono-stitch text-[11px] tracking-[0.14em] uppercase text-primary block mb-0.5">
-                  ASSEMBLED SPECIFICATION // BRIEF v1.0
-                </span>
-                <h2 className="font-headline text-[24px] sm:text-[26px] leading-[32px] font-bold text-on-surface tracking-tight">
+                <h2 className="font-sans text-[24px] sm:text-[28px] leading-tight font-semibold text-[#F5F2EB] tracking-[-0.02em]">
                   Project Brief
                 </h2>
-                <span className="font-mono-stitch text-[10px] text-on-surface-variant block mt-1">
+                <span className="text-[14px] text-[#C9C4BA] block mt-1.5">
                   Checklist: {activeSummary} · Detected: {detectedSummary}
                 </span>
               </div>
               <div className="text-right shrink-0">
-                <span className="font-mono-stitch text-[10px] text-on-surface-variant block">
-                  CLARITY SCORE
+                <span className="font-sans text-[12px] font-medium uppercase tracking-wider text-[#969188] block">
+                  CLARITY
                 </span>
-                <span className="font-mono-stitch text-[22px] font-bold text-primary tabular-nums">
+                <span className="font-mono-stitch text-[24px] font-semibold text-[#FF4D2A] tabular-nums">
                   {clarityScore}%
                 </span>
                 {clarityDiff && clarityDiff.delta > 0 && (
                   <span
                     data-testid="brief-clarity-diff-badge"
-                    className="mt-0.5 inline-block font-mono-stitch text-[10px] px-1.5 py-0.5 rounded bg-success-container text-on-success-container tabular-nums"
+                    className="mt-1 inline-flex items-center gap-1.5 font-mono-stitch text-[12px] px-2.5 py-0.5 rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] text-[#F5F2EB] tabular-nums"
                   >
-                    +{clarityDiff.delta}% · {replies.length} {replies.length === 1 ? 'reply' : 'replies'}
+                    <span className="w-1.5 h-1.5 rounded-none bg-[#F5F2EB]" aria-hidden="true" />
+                    <span>+{clarityDiff.delta}% · {replies.length} {replies.length === 1 ? 'reply' : 'replies'}</span>
                   </span>
                 )}
               </div>
             </header>
 
             {/* 1. Original Request */}
-            <section className="rounded-lg bg-white/[0.03] border border-primary/35 px-4 py-3 mb-3.5">
-              <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-primary block mb-1">
-                1. ORIGINAL REQUEST
+            <section className="rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.13] px-5 py-4 mb-4">
+              <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#FF4D2A] block mb-1.5">
+                1. Original message
               </span>
-              <p className="text-[17px] font-medium leading-[25px] tracking-[-0.01em] text-on-surface">
+              <p className="text-[17px] sm:text-[18px] font-medium leading-relaxed tracking-[-0.01em] text-[#F5F2EB]">
                 “{brief.originalRequest}”
               </p>
             </section>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               {/* 2. Clarified Answers */}
-              <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
-                <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-success-container block mb-2">
-                  2. CLARIFIED ANSWERS ({brief.clarifiedAnswers.length})
+              <section className="rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.13] p-4 sm:p-5">
+                <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#F5F2EB] block mb-3">
+                  2. Confirmed answers (<span className="font-mono-stitch tabular-nums">{brief.clarifiedAnswers.length}</span>)
                 </span>
                 {brief.clarifiedAnswers.length > 0 ? (
-                  <ul className="space-y-2 text-[13px] leading-[18px]">
+                  <ul className="space-y-2.5 text-[15px] leading-snug">
                     {brief.clarifiedAnswers.map((item) => (
-                      <li key={item.id} className="border-l-2 border-success/60 pl-2.5">
-                        <span className="text-on-surface-variant block text-[11px] font-mono-stitch">
+                      <li key={item.id} className="border-l-2 border-[#F5F2EB]/30 pl-3">
+                        <span className="text-[#969188] block text-[12px] font-medium uppercase tracking-wide">
                           {item.source}
                         </span>
-                        <span className="text-on-surface font-medium block">{item.answer}</span>
+                        <span className="text-[#F5F2EB] font-medium block mt-0.5">{item.answer}</span>
                         {item.citation && onInspectCitation && (
                           <button
                             type="button"
                             data-testid="brief-citation-btn"
                             onClick={() => onInspectCitation(item.citation)}
-                            className="mt-1 inline-flex items-center gap-1 font-mono-stitch text-[10px] text-primary hover:underline underline-offset-4"
+                            className="mt-1 inline-flex items-center gap-1 font-sans text-[13px] font-medium text-[#FF4D2A] hover:underline underline-offset-4"
                           >
-                            <span>↗ {item.citation.sourceLabel}</span>
+                            <span>↗ From {item.citation.sourceLabel}</span>
                           </button>
                         )}
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[13px] text-on-surface-variant">
-                    No parts answered yet. Return to the exploded view and click any orange or dashed part to record client answers.
+                  <p className="text-[15px] leading-relaxed text-[#C9C4BA]">
+                    No answers recorded yet. Return to the canvas and click any card to record client answers.
                   </p>
                 )}
               </section>
@@ -122,26 +134,26 @@ export function ExplodeBriefCard({
               {/* 3. Project Requirements (grouped under Universal and <Type> specific) */}
               <section
                 data-testid="brief-grouped-requirements"
-                className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5"
+                className="rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.13] p-4 sm:p-5"
               >
-                <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-surface-variant block mb-2">
-                  3. PROJECT REQUIREMENTS
+                <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#C9C4BA] block mb-3">
+                  3. Project requirements
                 </span>
-                <div className="space-y-3">
+                <div className="space-y-3.5">
                   {requirementGroups.map((grp) => (
                     <div key={grp.group} data-slot-group={grp.group}>
-                      <h3 className="font-mono-stitch text-[10px] uppercase tracking-[0.12em] text-primary/90 pb-1 mb-1.5 border-b border-white/10">
+                      <h3 className="font-sans text-[12px] font-semibold uppercase tracking-[0.1em] text-[#FF4D2A] pb-1.5 mb-2 border-b border-[#F5F2EB]/[0.13]">
                         {grp.heading}
                       </h3>
-                      <ul className="space-y-1.5">
+                      <ul className="divide-y divide-[#F5F2EB]/[0.08]">
                         {grp.items.map((b) => (
                           <li
                             key={b.id}
-                            className="flex items-start justify-between gap-2 text-[12.5px] leading-[17px]"
+                            className="flex items-start justify-between gap-3 py-2 text-[14px] leading-snug"
                           >
                             <div className="min-w-0">
-                              <span className="text-on-surface font-medium block">{b.label}</span>
-                              <span className="text-[11px] text-on-surface-variant block truncate">
+                              <span className="text-[#F5F2EB] font-medium block">{b.label}</span>
+                              <span className="text-[13px] text-[#C9C4BA] block truncate">
                                 {b.detail}
                               </span>
                               {b.citation && onInspectCitation && (
@@ -149,18 +161,19 @@ export function ExplodeBriefCard({
                                   type="button"
                                   data-testid="brief-citation-btn"
                                   onClick={() => onInspectCitation(b.citation)}
-                                  className="mt-0.5 inline-flex items-center gap-1 font-mono-stitch text-[10px] text-primary hover:underline underline-offset-4"
+                                  className="mt-1 inline-flex items-center gap-1 font-sans text-[13px] font-medium text-[#FF4D2A] hover:underline underline-offset-4"
                                 >
-                                  <span>↗ {b.citation.sourceLabel}</span>
+                                  <span>↗ From {b.citation.sourceLabel}</span>
                                 </button>
                               )}
                             </div>
                             <span
-                              className={`font-mono-stitch text-[10px] px-2 py-0.5 rounded shrink-0 ${badgeClass(
+                              className={`inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wider shrink-0 mt-0.5 ${statusTextClass(
                                 b.status
                               )}`}
                             >
-                              {b.status}
+                              <span className={`w-1.5 h-1.5 rounded-none ${statusDotClass(b.status)}`} aria-hidden="true" />
+                              <span>{statusLabel(b.status)}</span>
                             </span>
                           </li>
                         ))}
@@ -172,50 +185,50 @@ export function ExplodeBriefCard({
             </div>
 
             {/* 4. Questions Still Open */}
-            <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
-              <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-primary block mb-2">
-                4. QUESTIONS STILL OPEN ({brief.openQuestions.length})
+            <section className="rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.13] p-4 sm:p-5">
+              <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#FF4D2A] block mb-3">
+                4. Open questions (<span className="font-mono-stitch tabular-nums">{brief.openQuestions.length}</span>)
               </span>
               {brief.openQuestions.length > 0 ? (
-                <ol className="space-y-1.5 text-[12.5px] leading-[18px]">
+                <ol className="space-y-2 text-[15px] leading-relaxed">
                   {brief.openQuestions.map((q) => (
-                    <li key={q.id} className="flex items-start gap-2">
-                      <span className="font-mono-stitch text-[10px] text-primary bg-primary/15 px-1.5 py-0.5 rounded shrink-0 mt-0.5">
+                    <li key={q.id} className="flex items-start gap-2.5">
+                      <span className="font-mono-stitch text-[11px] text-[#FF4D2A] border border-[#FF4D2A]/40 bg-[#141417] px-2 py-0.5 rounded shrink-0 mt-0.5 tabular-nums">
                         {q.tag}
                       </span>
                       <div>
-                        <span className="font-mono-stitch text-[11px] text-on-surface-variant mr-1.5">
+                        <span className="font-medium text-[#C9C4BA] mr-1.5">
                           {q.topic} —
                         </span>
-                        <span className="text-on-surface">{q.question}</span>
+                        <span className="text-[#F5F2EB]">{q.question}</span>
                       </div>
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="text-[13px] text-on-success-container">
-                  All extracted terms and baseline areas are confirmed.
+                <p className="text-[15px] text-[#F5F2EB]">
+                  All extracted terms and requirements are confirmed.
                 </p>
               )}
             </section>
           </div>
 
-          {/* Pinned Actions Footer (always visible without scrolling) */}
-          <footer className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 border-t border-white/10 bg-[#121212]/90">
-            <div className="flex items-center gap-2">
+          {/* Pinned Actions Footer */}
+          <footer className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-5 sm:px-8 py-4 border-t border-[#F5F2EB]/[0.13] bg-[#141417]">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 id="explode-back-exploded-btn"
                 type="button"
                 onClick={onBackToExploded}
-                className="px-3.5 py-2 rounded-md border border-white/15 bg-white/[0.04] font-label text-[13px] text-on-surface hover:border-primary/70 transition-colors"
+                className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.16] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.32] transition-colors whitespace-nowrap"
               >
-                ← Back to exploded view
+                ← Back to canvas
               </button>
               <button
                 id="explode-new-prompt-btn"
                 type="button"
                 onClick={onStartOver}
-                className="px-3.5 py-2 rounded-md border border-white/10 font-label text-[13px] text-on-surface-variant hover:text-on-surface hover:border-white/25 transition-colors"
+                className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.13] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
               >
                 Edit message
               </button>
@@ -225,27 +238,38 @@ export function ExplodeBriefCard({
                   data-testid="brief-paste-reply-btn"
                   type="button"
                   onClick={onOpenReplyModal}
-                  className="px-3.5 py-2 rounded-md border border-primary/50 bg-primary/10 font-label text-[13px] font-medium text-primary hover:bg-primary/20 transition-colors"
+                  className="px-4 py-2 min-h-[40px] rounded border border-[#FF4D2A]/55 bg-[#1C1C21] font-sans text-[14px] font-medium text-[#FF4D2A] hover:border-[#FF4D2A] transition-colors whitespace-nowrap"
                 >
                   Paste client reply
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               {feedbackMsg && (
                 <span
                   role="status"
-                  className="font-mono-stitch text-[12px] text-on-success-container"
+                  className="font-sans text-[13px] font-medium text-[#F5F2EB]"
                 >
                   {feedbackMsg}
                 </span>
+              )}
+              {onOpenFollowUp && (
+                <button
+                  id="brief-draft-followup-btn"
+                  data-testid="brief-draft-followup-btn"
+                  type="button"
+                  onClick={onOpenFollowUp}
+                  className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.18] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors whitespace-nowrap"
+                >
+                  Draft follow-up
+                </button>
               )}
               <button
                 id="explode-copy-brief-btn"
                 type="button"
                 onClick={onCopyBrief}
-                className="px-4 py-2 rounded-md bg-surface-container-high border border-outline font-label text-[13px] font-semibold text-on-surface hover:border-primary transition-colors"
+                className="px-4 py-2 min-h-[40px] rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.18] font-sans text-[14px] font-semibold text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors whitespace-nowrap"
               >
                 Copy Brief
               </button>
@@ -253,10 +277,21 @@ export function ExplodeBriefCard({
                 id="explode-download-md-btn"
                 type="button"
                 onClick={onDownloadMd}
-                className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 transition-opacity"
+                className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.18] bg-[#1C1C21] font-sans text-[14px] font-semibold text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors whitespace-nowrap"
               >
                 Download .md
               </button>
+              {onExportPdf && (
+                <button
+                  id="brief-export-pdf-btn"
+                  data-testid="brief-export-pdf-btn"
+                  type="button"
+                  onClick={onExportPdf}
+                  className="px-5 py-2 min-h-[40px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[14px] font-semibold hover:bg-[#FF6647] transition-colors whitespace-nowrap"
+                >
+                  Export PDF
+                </button>
+              )}
             </div>
           </footer>
         </article>

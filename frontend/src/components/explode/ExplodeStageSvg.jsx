@@ -116,11 +116,11 @@ export function ExplodeStageSvg({
           const dimmed = hoveredPartId && !isHovered;
           const strokeColor = isHovered
             ? line.status === 'VAGUE'
-              ? '#F07030'
-              : '#F5F5F5'
+              ? '#FF4D2A'
+              : '#F5F2EB'
             : line.status === 'VAGUE'
-              ? 'rgba(240, 112, 48, 0.24)'
-              : 'rgba(255, 255, 255, 0.13)';
+              ? 'rgba(255, 77, 42, 0.26)'
+              : 'rgba(245, 242, 235, 0.14)';
           return (
             <path
               key={line.id}
@@ -150,10 +150,10 @@ export function ExplodeStageSvg({
               fill="none"
               stroke={
                 touchesHover
-                  ? '#F07030'
+                  ? '#FF4D2A'
                   : arc.isOrange
-                    ? 'rgba(240, 112, 48, 0.48)'
-                    : 'rgba(255, 255, 255, 0.28)'
+                    ? 'rgba(255, 77, 42, 0.50)'
+                    : 'rgba(245, 242, 235, 0.28)'
               }
               strokeWidth={touchesHover ? 1.8 : 1.25}
               strokeDasharray="6 5"

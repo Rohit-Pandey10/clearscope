@@ -60,10 +60,11 @@ test('rate limit allows 10/min and returns 429 with Retry-After on 11th and 12th
   assert.deepEqual(statuses.slice(0, 10), Array(10).fill(200));
   assert.equal(statuses[10], 429);
   assert.equal(statuses[11], 429);
-  assert.equal(bodies[10].error, 'rate_limited');
+  assert.equal(bodies[10].error?.code, 'rate_limited');
+  assert.match(bodies[10].error?.message || '', /Too many requests/i);
   assert.ok(Number.isInteger(bodies[10].retryAfter) && bodies[10].retryAfter >= 1);
   assert.equal(retryHeaders[10], String(bodies[10].retryAfter));
-  assert.equal(bodies[11].error, 'rate_limited');
+  assert.equal(bodies[11].error?.code, 'rate_limited');
   assert.ok(Number.isInteger(bodies[11].retryAfter) && bodies[11].retryAfter >= 1);
 });
 

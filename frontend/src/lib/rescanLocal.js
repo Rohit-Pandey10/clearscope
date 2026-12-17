@@ -1,19 +1,22 @@
 import { isNonAnswer, verifyAnswer } from './answerCheck.js';
 import { getSlotById, getSlotsForTypes } from './slots.js';
 
+export const MAX_REPLY_CHARS = 4000;
 const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
 const DATE_RE = new RegExp(
   `\\b(\\d{1,2}(st|nd|rd|th)?\\s*(of\\s+)?${MONTH}|${MONTH}\\s*\\d{1,2}(st|nd|rd|th)?|\\d{1,2}[/\\-.]\\d{1,2}([/\\-.]\\d{2,4})?|(within|in|by)\\s+\\d+\\s*(day|week|month|din|hafte|hafta|mahina|mahine)s?|\\d+\\s*(day|week|month|din|hafte|hafta|mahina|mahine)s?|by\\s+(mon|tue|wed|thu|fri|sat|sun|tomorrow|today|next\\s+(?:mon|tue|wed|thu|fri|sat|sun))[a-z]*|deadline|eod|eow)\\b`,
   'i'
 );
 const BUDGET_RE =
-  /([$\u20B9\u20AC\u00A3]\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?)|\b(rs\.?|inr|usd|eur)\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?|\d[\d,]*(?:\.\d+)?\s?(k|lakh|lakhs|rupees|dollars|usd|inr)\b|\bbudget\b[^.,\n]*\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?/i;
+  /([$\u20B9\u20AC\u00A3]\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?)|\b(rs\.?|inr|usd|eur)\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?|\d[\d,]*(?:\.\d+)?\s?(k|lakh|lakhs|crore|crores|million|rupees|dollars|usd|inr)\b|\bbudget\b[^.,\n]*?(?:[$\u20B9\u20AC\u00A3]\s*)?\d[\d,]*(?:\.\d+)?(?:\s?k\b)?(?!\s*(?:m|mo|mos|months?|min|mins|minutes?|w|wk|wks|weeks?|d|days?|y|yr|yrs|years?|h|hr|hrs|hours?|pages?|screens?|users?|products?|items?|skus?|revisions?|rounds?)\b)/i;
 const NO_DEADLINE_RE =
   /\b(no\s+(hard\s+)?deadline|flexible\s+(timeline|date)|no\s+rush|whenever\s+ready|open\s+timeline)\b/i;
 const URL_OR_REF_RE =
   /\b([a-z0-9-]+\.(com|io|co|org|net|app|dev|in|ai)|https?:\/\/\S+|like\s+[A-Z][a-zA-Z0-9]+(?:\.[a-z]+)?)\b/i;
 const DEFERRAL_RE =
   /\b(later|soon|asap|tbd|idk|not\s+sure|unsure|pending|baad\s+mein|dekh\s+lenge|pata\s+nahi)\b/i;
+const NEGATED_SIGNOFF_RE =
+  /\b(?:not|never|no|without|before|won't|will\s+not|can't|cannot|don't|do\s+not|doesn't|does\s+not|isn't|is\s+not|aren't|are\s+not|refuse\s+to|hold(?:ing)?\s+off\s+on)\s+(?:be\s+|on\s+|any\s+|final\s+)?(?:sign(?:ing)?[- ]?off|approv\w*|accept\w*|review(?:ing)?)\b/i;
 const ACCEPTANCE_SIGNAL_RE =
   /\b(revisions?|rounds?|sign(?:ing)?[- ]?off|approv\w*|accept\w*)\b/i;
 const PAGE_LIST_RE =
@@ -47,7 +50,7 @@ function makeReplyId(turn) {
   return `reply_${turn}_${Date.now().toString(36)}`;
 }
 
-function splitClauses(source) {
+export function splitClauses(source) {
   const clauses = [];
   const pushSpan = (rawStart, rawEnd) => {
     let start = rawStart;
@@ -58,15 +61,40 @@ function splitClauses(source) {
       clauses.push({ text: source.slice(start, end), start, end });
     }
   };
-  for (const m of source.matchAll(/[^.!?\n;]+/g)) {
-    const sStart = m.index;
-    const sEnd = sStart + m[0].length;
-    pushSpan(sStart, sEnd);
-    for (const sub of m[0].matchAll(/[^,]+/g)) {
-      const cStart = sStart + sub.index;
-      const cEnd = cStart + sub[0].length;
-      if (cStart !== sStart || cEnd !== sEnd) pushSpan(cStart, cEnd);
+  const isAbbrevBeforeDot = (idx) => {
+    const slice = source.slice(Math.max(0, idx - 6), idx);
+    return /\b(?:rs|mr|ms|mrs|dr|st|vs|no|etc)$/i.test(slice);
+  };
+  const sentenceBounds = [];
+  let sStart = 0;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    const isLineOrSemi = ch === '\n' || ch === ';';
+    const isPunctEnd =
+      (ch === '.' || ch === '!' || ch === '?') &&
+      (i + 1 >= source.length || /\s/.test(source[i + 1])) &&
+      !(ch === '.' && isAbbrevBeforeDot(i));
+    if (isLineOrSemi || isPunctEnd) {
+      if (i > sStart) sentenceBounds.push([sStart, i]);
+      sStart = i + 1;
     }
+  }
+  if (sStart < source.length) sentenceBounds.push([sStart, source.length]);
+
+  for (const [startIdx, endIdx] of sentenceBounds) {
+    pushSpan(startIdx, endIdx);
+    let cStart = startIdx;
+    for (let i = startIdx; i < endIdx; i += 1) {
+      if (source[i] === ',') {
+        const prevDigit = i > 0 && /\d/.test(source[i - 1]);
+        const nextDigit = i + 1 < endIdx && /\d/.test(source[i + 1]);
+        if (!prevDigit || !nextDigit) {
+          if (cStart !== startIdx || i !== endIdx) pushSpan(cStart, i);
+          cStart = i + 1;
+        }
+      }
+    }
+    if (cStart > startIdx && cStart < endIdx) pushSpan(cStart, endIdx);
   }
   const seen = new Set();
   return clauses.filter((c) => {
@@ -168,6 +196,12 @@ export function rescanReplyLocally({ replyText, turn = 1, replyId = null, model 
 
   if (!replySource || replySource.length < 2 || !/[\p{L}\p{N}]/u.test(replySource)) {
     throw new Error('Paste the client’s actual follow-up reply first.');
+  }
+  if (replySource.length > MAX_REPLY_CHARS) {
+    const err = new Error(`That reply is ${replySource.length} characters. The limit is ${MAX_REPLY_CHARS}.`);
+    err.status = 400;
+    err.code = 'too_long';
+    throw err;
   }
 
   const safeTurn = Math.max(1, Math.floor(Number(turn) || 1));
@@ -323,8 +357,11 @@ export function rescanReplyLocally({ replyText, turn = 1, replyId = null, model 
       });
     } else {
       for (const c of clauses) {
-        if (!slotMentionsInClause(slot, c.text)) continue;
-        if (DEFERRAL_RE.test(c.text) || isNonAnswer(c.text)) {
+        const mentions =
+          slotMentionsInClause(slot, c.text) ||
+          (slot.key === 'acceptance' && NEGATED_SIGNOFF_RE.test(c.text));
+        if (!mentions) continue;
+        if (DEFERRAL_RE.test(c.text) || isNonAnswer(c.text) || (slot.key === 'acceptance' && NEGATED_SIGNOFF_RE.test(c.text))) {
           rejected.push({
             targetType: 'baseline',
             targetKey: slot.key,

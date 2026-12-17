@@ -6,7 +6,9 @@ import {
   buildRescanPayload,
   rescanReplyLocally,
   sliceHighlightedReply,
+  splitClauses,
 } from './rescanLocal.js';
+import { verifyAnswer } from './answerCheck.js';
 
 test('sliceHighlightedReply splits exact offsets without mutating or interpreting HTML', () => {
   const raw = 'Launch by <script>Oct 15</script> please';
@@ -108,4 +110,31 @@ test('buildRescanPayload serializes open slots, open words, and selectedTypes cl
   assert.deepEqual(payload.projectTypes, ['marketing']);
   assert.ok(payload.openSlots.some((s) => s.key === 'cms_editing'));
   assert.ok(payload.openWords.some((w) => w.label.toLowerCase() === 'modern'));
+});
+
+test('splitClauses preserves ₹45,000 / linear.app, explicit empty projectTypes:[] uses 5 slots, and negated signoff / 3m do not falsely promote', () => {
+  const raw = 'Budget is ₹45,000, style like linear.app. Not signing off yet.';
+  const clauses = splitClauses(raw);
+  for (const c of clauses) {
+    assert.equal(raw.slice(c.start, c.end), c.text);
+  }
+  assert.ok(clauses.some((c) => c.text === 'Budget is ₹45,000'));
+  assert.ok(clauses.some((c) => c.text === 'style like linear.app'));
+
+  const universalOnly = buildExplodedModel({
+    rawText: 'Need an online store that converts fast.',
+    selectedTypes: [],
+  });
+  assert.equal(universalOnly.baselineParts.length, 5);
+  assert.deepEqual(universalOnly.selectedTypes, []);
+
+  assert.equal(verifyAnswer({ answerText: '3m', baselineKey: 'budget' }).status, 'unresolved');
+  assert.equal(verifyAnswer({ answerText: 'before signing off', baselineKey: 'acceptance' }).status, 'unresolved');
+
+  const negRes = rescanReplyLocally({
+    replyText: 'We are not signing off yet and timeline is 3m.',
+    turn: 1,
+    model: universalOnly,
+  });
+  assert.equal(negRes.promotions.length, 0);
 });

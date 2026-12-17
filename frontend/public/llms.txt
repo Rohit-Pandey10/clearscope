@@ -7,7 +7,8 @@ ClearScope is a web application for freelancers, agencies, and product teams. Pa
 ## Key Capabilities
 
 - **Source-Traced Extraction:** Every confirmed or vague item is verified against the exact character span (`source.slice(start, end) === quote`) in the client's message — zero hallucinated requirements.
-- **Vague-Word & Baseline Guards:** Automatically flags subjective terms (e.g., "modern", "clean", "fast", "soon") and checks 5 core project baseline slots (`scope`, `timeline`, `content`, `acceptance`, `budget`).
+- **Vague-Word & Adaptive Baseline Guards:** Automatically flags subjective terms (e.g., "modern", "clean", "fast", "soon") and checks 5 universal baseline slots (`scope`, `timeline`, `content`, `acceptance`, `budget`) plus AI-assisted project-type checklists (`marketing`, `webapp`, `ecommerce`, `mobile`).
+- **Multi-Turn Client-Reply Re-Scan & Follow-Up Suite:** Paste follow-up replies (`POST /api/rescan`) with verbatim quote provenance and clarity diffs, export print-ready PDF briefs, or draft WhatsApp/Slack/Email follow-ups from unresolved questions.
 - **Ranked Clarifying Questions:** Generates prioritized questions linked directly to each vague phrase or missing baseline slot.
 - **Interactive Exploded Workspace:** Inspect each phrase visually, answer clarifying questions inline, and watch the project brief update in real time.
 - **Resilient Extractor Chain:** Uses Groq → Gemini → deterministic rule-based fallback, so analysis works reliably even without LLM API keys.
@@ -18,7 +19,8 @@ ClearScope is a web application for freelancers, agencies, and product teams. Pa
 - `/` — Interactive ClearScope workspace (paste a client message, pick a sample, analyse, clarify, and export a brief).
 - `/auth` — Google OAuth sign-in and account management.
 - `GET /api/health` — Service health check.
-- `POST /api/analyze` — Analyze a client message (`{ "text": "..." }`) into verified items, baseline coverage, ranked questions, brief, and checklist.
+- `POST /api/analyze` — Analyze a client message (`{ "text": "...", "projectTypes": [...] }`, max 4,000 chars, 10 req/min) into verified items, baseline coverage, ranked questions, brief, and checklist.
+- `POST /api/rescan` — Re-scan a client follow-up reply (`{ "replyText": "...", ... }`, max 4,000 chars, separate 10 req/min bucket) with verbatim provenance citations and clarity diff.
 - `POST /api/drafts`, `GET /api/drafts/:id` — Save and retrieve shareable draft snapshots (when MongoDB is configured).
 
 ## More Information

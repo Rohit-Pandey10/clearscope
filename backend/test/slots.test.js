@@ -165,6 +165,17 @@ test('LLM detectProjectType classifies, caches by normalized hash, skips LLM on 
       assert.equal(switched.brief.sections.find((s) => s.id === id)?.value, 'To be confirmed');
     }
 
+    // 7b) Explicit empty projectTypes: [] overrides detected marketing back to 5 universal slots only without re-calling LLM
+    const universalOnly = await analyze('Need a landing page for my law firm', {
+      extract: rules,
+      detect,
+      projectTypes: [],
+    });
+    assert.equal(llmCalls, callsBeforeChip, 'explicit projectTypes: [] must NOT re-run LLM detection');
+    assert.deepEqual(universalOnly.detectedTypes, ['marketing']);
+    assert.deepEqual(universalOnly.selectedTypes, []);
+    assert.equal(universalOnly.baseline.length, 5);
+
     // 8) Timeout / network error never throws and falls back cleanly
     globalThis.fetch = async () => { throw new Error('network error'); };
     const failRes = await detect('Brand new uncached message that fails');
@@ -219,6 +230,7 @@ test('domain slots run through the same verbatim quote verifier and plausibility
 test('rate limiter enforces 10/min and 100/day per x-forwarded-for IP with fallback ID', async () => {
   assert.equal(RATE_LIMIT_PER_MINUTE, 10);
   assert.equal(RATE_LIMIT_PER_DAY, 100);
+  assert.equal(getClientIp({ ip: '198.51.100.8', headers: { 'x-forwarded-for': '203.0.113.5, 10.0.0.1' } }), '198.51.100.8');
   assert.equal(getClientIp({ headers: { 'x-forwarded-for': '203.0.113.5, 10.0.0.1' } }), '203.0.113.5');
   assert.equal(getClientIp({ headers: {} }), FALLBACK_CLIENT_ID);
 
@@ -260,7 +272,8 @@ test('rate limiter enforces 10/min and 100/day per x-forwarded-for IP with fallb
     assert.equal(results.slice(0, 10).every((r) => r.status === 200), true);
     assert.equal(results[10].status, 429);
     assert.equal(results[11].status, 429);
-    assert.equal(results[10].body.error, 'rate_limited');
+    assert.equal(results[10].body.error?.code, 'rate_limited');
+    assert.match(results[10].body.error?.message || '', /Too many requests/i);
     assert.ok(results[10].body.retryAfter >= 1);
     assert.equal(results[10].retryAfterHeader, String(results[10].body.retryAfter));
   } finally {

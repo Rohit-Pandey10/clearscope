@@ -8,10 +8,13 @@ export const DAY_WINDOW_MS = 24 * 60 * 60 * 1000;
 export const FALLBACK_CLIENT_ID = 'unknown-client';
 
 /**
- * Identifies a client by the first IP in the x-forwarded-for header,
- * falling back to a fixed string when unavailable.
+ * Identifies a client IP safely: prefers Express's req.ip (derived via trust proxy),
+ * then falls back to x-forwarded-for / socket.remoteAddress, or FALLBACK_CLIENT_ID.
  */
 export function getClientIp(req) {
+  if (typeof req?.ip === 'string' && req.ip.trim()) {
+    return req.ip.trim();
+  }
   const xff = req?.headers?.['x-forwarded-for'];
   if (typeof xff === 'string' && xff.trim()) {
     const first = xff.split(',')[0].trim();
@@ -19,6 +22,10 @@ export function getClientIp(req) {
   } else if (Array.isArray(xff) && xff.length > 0) {
     const first = String(xff[0]).split(',')[0].trim();
     if (first) return first;
+  }
+  const remote = req?.socket?.remoteAddress;
+  if (typeof remote === 'string' && remote.trim()) {
+    return remote.trim();
   }
   return FALLBACK_CLIENT_ID;
 }
@@ -69,6 +76,7 @@ export function createMemorySlidingLimiter({
  */
 export function createAnalyzeRateLimiter({
   env = process.env,
+  bucket = 'analyze',
   perMinute = RATE_LIMIT_PER_MINUTE,
   perDay = RATE_LIMIT_PER_DAY,
   nowFn = () => Date.now(),
@@ -76,6 +84,7 @@ export function createAnalyzeRateLimiter({
   const upstashUrl = (env?.UPSTASH_REDIS_REST_URL || '').trim();
   const upstashToken = (env?.UPSTASH_REDIS_REST_TOKEN || '').trim();
   const memoryCheck = createMemorySlidingLimiter({ perMinute, perDay, nowFn });
+  const safeBucket = String(bucket || 'analyze').replace(/[^a-z0-9_-]/gi, '') || 'analyze';
 
   let checkFn = memoryCheck;
 
@@ -84,12 +93,12 @@ export function createAnalyzeRateLimiter({
     const minuteLimiter = new Ratelimit({
       redis,
       limiter: Ratelimit.slidingWindow(perMinute, '1 m'),
-      prefix: 'clearscope:analyze:min',
+      prefix: `clearscope:${safeBucket}:min`,
     });
     const dayLimiter = new Ratelimit({
       redis,
       limiter: Ratelimit.slidingWindow(perDay, '1 d'),
-      prefix: 'clearscope:analyze:day',
+      prefix: `clearscope:${safeBucket}:day`,
     });
 
     checkFn = async (ip) => {
@@ -124,7 +133,10 @@ export function createAnalyzeRateLimiter({
         const retryAfter = Math.max(1, Math.ceil(result.retryAfter || 60));
         res.setHeader('Retry-After', String(retryAfter));
         return res.status(429).json({
-          error: 'rate_limited',
+          error: {
+            code: 'rate_limited',
+            message: `Too many requests. Please try again in ${retryAfter} ${retryAfter === 1 ? 'second' : 'seconds'}.`,
+          },
           retryAfter,
         });
       }

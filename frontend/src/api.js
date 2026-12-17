@@ -47,7 +47,8 @@ async function request(path, options = {}) {
     const retryAfter = Number.isFinite(retryAfterRaw) && retryAfterRaw > 0 ? Math.ceil(retryAfterRaw) : null;
     const isRateLimited = res.status === 429 || code === 'rate_limited';
     const message = isRateLimited
-      ? `Too many requests. Please try again in ${retryAfter ?? 60} ${(retryAfter ?? 60) === 1 ? 'second' : 'seconds'}.`
+      ? (data?.error?.message ||
+        `Too many requests. Please try again in ${retryAfter ?? 60} ${(retryAfter ?? 60) === 1 ? 'second' : 'seconds'}.`)
       : (data?.error?.message ?? (typeof data?.message === 'string' ? data.message : null) ?? `The server answered with an error (${res.status}).`);
     const err = new Error(message);
     err.status = res.status;

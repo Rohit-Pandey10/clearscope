@@ -8,8 +8,8 @@ Dataset: 20 messages (SYNTHETIC set written by the team assistant, modelled on c
 - Confirmed items whose quote is NOT in the message: **0**
 - Fields wrongly marked confirmed (client never said it): **0** in 0 messages
 - Real gaps flagged (missing or unclear): 100%
-- Stated decisions we failed to confirm: 1 shown as missing, 0 shown as unclear
-- Questions not linked to a quote or gap: **0** of 71
+- Stated decisions we failed to confirm: 0 shown as missing, 0 shown as unclear
+- Questions not linked to a quote or gap: **0** of 126
 
 ## Per message
 
@@ -29,7 +29,7 @@ Dataset: 20 messages (SYNTHETIC set written by the team assistant, modelled on c
 | e12 | en | - | - | 0 |
 | e13 | en | - | - | 0 |
 | h01 | hinglish | - | - | 0 |
-| h02 | hinglish | - | content (missing) | 0 |
+| h02 | hinglish | - | - | 0 |
 | h03 | hinglish | - | - | 0 |
 | h04 | hinglish | - | - | 0 |
 | e14 | en | - | - | 0 |

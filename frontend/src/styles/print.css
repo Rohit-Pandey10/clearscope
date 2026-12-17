@@ -1,0 +1,67 @@
+/* ClearScope Improvement 3 — Print-Ready Technical Spec Instrument Stylesheet */
+
+.cs-print-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 14mm 16mm 14mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0b0d10 !important;
+    color-scheme: light !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide interactive dark-mode SPA, HUD, modals, tooltips & intro during PDF/print */
+  #root,
+  [data-testid="explode-portal-tooltip"],
+  [data-testid="explode-hover-leader"],
+  [data-testid="kinetic-intro-overlay"] {
+    display: none !important;
+  }
+
+  .cs-print-sheet {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0b0d10 !important;
+    font-family: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px;
+    line-height: 1.48;
+  }
+
+  .cs-print-mono {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cs-print-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .cs-print-section {
+    margin-bottom: 14px;
+  }
+
+  .cs-print-rule {
+    border-color: #d6d3cb !important;
+  }
+
+  .cs-print-accent-bar {
+    border-left: 3px solid #ff4d2a !important;
+  }
+}

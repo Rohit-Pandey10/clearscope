@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 
@@ -29,7 +29,19 @@ export function shouldPlayIntro(search = '') {
   }
 
   const params = new URLSearchParams(search);
-  return params.get('intro') === '1';
+  if (params.get('intro') === '1') {
+    return true;
+  }
+
+  if (typeof window === 'undefined') {
+    return false;
+  }
+
+  try {
+    return window.sessionStorage.getItem(INTRO_STORAGE_KEY) !== '1';
+  } catch {
+    return true;
+  }
 }
 
 export function markIntroSeen() {
@@ -45,11 +57,8 @@ export function KineticIntro({ onComplete }) {
   const overlayRef = useRef(null);
   const loaderRef = useRef(null);
   const onCompleteRef = useRef(onComplete);
+  const completedRef = useRef(false);
   onCompleteRef.current = onComplete;
-
-  useEffect(() => {
-    markIntroSeen();
-  }, []);
 
   useGSAP(
     () => {
@@ -70,6 +79,9 @@ export function KineticIntro({ onComplete }) {
       };
 
       const finish = () => {
+        if (completedRef.current) return;
+        completedRef.current = true;
+        markIntroSeen();
         unlockScroll();
         if (typeof window !== 'undefined') {
           window.requestAnimationFrame(() => {
@@ -78,6 +90,26 @@ export function KineticIntro({ onComplete }) {
         }
         onCompleteRef.current?.();
       };
+
+      let activeTl = null;
+      const skipIntro = () => {
+        if (activeTl) {
+          activeTl.kill();
+          activeTl = null;
+        }
+        finish();
+      };
+
+      const onKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          skipIntro();
+        }
+      };
+      if (typeof window !== 'undefined') {
+        window.addEventListener('keydown', onKeyDown);
+      }
+      overlayEl.addEventListener('click', skipIntro);
 
       const buildTimeline = () => {
         lockScroll();
@@ -97,6 +129,7 @@ export function KineticIntro({ onComplete }) {
         const tl = gsap.timeline({
           onComplete: finish,
         });
+        activeTl = tl;
 
         // 0.10s -> 0.75s: Wordmark warp-to-lock while 3D triangle loader spins behind it
         tl.to(
@@ -155,6 +188,14 @@ export function KineticIntro({ onComplete }) {
         });
 
         return () => {
+          if (typeof window !== 'undefined') {
+            window.removeEventListener('keydown', onKeyDown);
+          }
+          overlayEl.removeEventListener('click', skipIntro);
+          if (activeTl) {
+            activeTl.kill();
+            activeTl = null;
+          }
           mm.revert();
           unlockScroll();
         };
@@ -162,11 +203,27 @@ export function KineticIntro({ onComplete }) {
 
       if (prefersReducedMotion()) {
         finish();
-        return unlockScroll;
+        return () => {
+          if (typeof window !== 'undefined') {
+            window.removeEventListener('keydown', onKeyDown);
+          }
+          overlayEl.removeEventListener('click', skipIntro);
+          unlockScroll();
+        };
       }
 
       buildTimeline();
-      return unlockScroll;
+      return () => {
+        if (typeof window !== 'undefined') {
+          window.removeEventListener('keydown', onKeyDown);
+        }
+        overlayEl.removeEventListener('click', skipIntro);
+        if (activeTl) {
+          activeTl.kill();
+          activeTl = null;
+        }
+        unlockScroll();
+      };
     },
     { scope: overlayRef }
   );
@@ -176,7 +233,7 @@ export function KineticIntro({ onComplete }) {
       ref={overlayRef}
       data-testid="kinetic-intro-overlay"
       aria-hidden="true"
-      className="fixed inset-0 z-[100] isolate flex items-center justify-center bg-[#FF4D2A] overflow-hidden select-none px-4 sm:px-8"
+      className="fixed inset-0 z-[10100] isolate flex items-center justify-center bg-[#FF4D2A] overflow-hidden select-none px-4 sm:px-8"
     >
       <div
         ref={loaderRef}

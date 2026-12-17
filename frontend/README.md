@@ -1,11 +1,11 @@
 # ClearScope frontend
 
-React 18 + Vite + Tailwind split-screen workspace. Left: the client's message, never rewritten, marked up with verified quotes. Right: draft brief, ranked client questions, deliverables checklist, and findings. Everything is editable and copyable.
+React 18 + Vite + Tailwind unified workspace (`/` Exploded Scope, `/history` Idea History & Chat, `/auth` Google OAuth). Supports adaptive project-type checklists, multi-turn client-reply re-scan with verbatim citations, print-ready PDF export, and one-click follow-up drafting.
 
 ```bash
 npm install
 npm run dev      # http://localhost:5173, proxies /api to the backend on :8080
-npm test         # helper tests + a simulated-browser run of the full flow
+npm test         # node --test + Vitest suite
 npm run build    # static files in dist/
 ```
 

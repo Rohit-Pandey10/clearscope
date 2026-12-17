@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { rescanReply, sanitizeReply } from '../src/rescan.js';
+import { rescanReply, sanitizeReply, splitReplyClauses } from '../src/rescan.js';
+import { BUDGET_RE, hasAffirmativeAcceptance } from '../src/lib/baseline.js';
+import { verifyAnswer } from '../src/lib/answerCheck.js';
 import { createApp } from '../src/app.js';
 import { makeExtractor } from '../src/extractors/index.js';
 
@@ -202,7 +204,74 @@ test('POST /api/rescan endpoint returns verified promotions and handles invalid 
       body: JSON.stringify({ replyText: '   ' }),
     });
     assert.equal(emptyRes.status, 422);
+
+    const tooLongRes = await fetch(`http://127.0.0.1:${port}/api/rescan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ replyText: 'a'.repeat(4001) }),
+    });
+    assert.equal(tooLongRes.status, 400);
+    assert.equal((await tooLongRes.json()).error.code, 'too_long');
+
+    // Separate /api/rescan rate-limit bucket: exhausting /api/analyze does not block /api/rescan
+    for (let i = 0; i < 11; i++) {
+      await fetch(`http://127.0.0.1:${port}/api/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.77' },
+        body: JSON.stringify({ text: 'Build a modern website quickly.' }),
+      });
+    }
+    const rescanAfterAnalyzeLimit = await fetch(`http://127.0.0.1:${port}/api/rescan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '198.51.100.77' },
+      body: JSON.stringify({
+        replyText: 'Launch by Oct 15, budget ₹25k.',
+        openSlots: [{ id: 'timeline', key: 'timeline', label: 'Timeline', status: 'MISSING' }],
+      }),
+    });
+    assert.equal(rescanAfterAnalyzeLimit.status, 200);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test('BUDGET_RE rejects bare "3m" durations, SIGNOFF/ACCEPT reject negated signoff, and splitReplyClauses preserves currency commas & URLs', async () => {
+  assert.equal(BUDGET_RE.test('timeline is 3m'), false);
+  assert.equal(BUDGET_RE.test('budget for 3m duration'), false);
+  assert.equal(BUDGET_RE.test('budget for 3 months'), false);
+  assert.equal(BUDGET_RE.test('budget is 3 months'), false);
+  assert.equal(BUDGET_RE.test('budget is $3m'), true);
+  assert.equal(BUDGET_RE.test('budget ₹25k'), true);
+
+  assert.equal(verifyAnswer({ answerText: '3m', baselineKey: 'budget' }).status, 'unresolved');
+  assert.equal(hasAffirmativeAcceptance('not signing off yet'), false);
+  assert.equal(hasAffirmativeAcceptance('before signing off we need staging'), false);
+  assert.equal(hasAffirmativeAcceptance('Rahul is signing off'), true);
+
+  const accNeg = verifyAnswer({ answerText: 'not signing off yet', baselineKey: 'acceptance' });
+  assert.equal(accNeg.status, 'unresolved');
+  const accPartial = verifyAnswer({
+    answerText: '2 revision rounds, not signing off yet',
+    baselineKey: 'acceptance',
+  });
+  assert.equal(accPartial.status, 'partial');
+
+  const raw = 'Budget is ₹45,000, launch by Oct 15. Style like linear.app. Rs. 25,000 cap.';
+  const clauses = splitReplyClauses(raw);
+  for (const c of clauses) {
+    assert.equal(raw.slice(c.start, c.end), c.text);
+  }
+  assert.ok(clauses.some((c) => c.text === 'Budget is ₹45,000'));
+  assert.ok(clauses.some((c) => c.text === 'Style like linear.app'));
+  assert.ok(clauses.some((c) => c.text === 'Rs. 25,000 cap'));
+
+  const negRescan = await rescanReply({
+    replyText: 'We are not signing off yet, before signing off we need staging, and budget timeline is 3m.',
+    openSlots: [
+      { id: 'acceptance', key: 'acceptance', label: 'Definition of done', status: 'MISSING' },
+      { id: 'budget', key: 'budget', label: 'Budget & constraints', status: 'MISSING' },
+    ],
+  });
+  assert.equal(negRescan.promotions.length, 0);
+  assert.ok(negRescan.rejected.some((r) => r.targetKey === 'acceptance'));
 });

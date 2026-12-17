@@ -14,15 +14,15 @@
 function estimatePartSize(part, dense = false) {
   const charLen = Math.max(part.label.length, part.tag.length * 0.72);
   if (part.kind === 'baseline') {
-    const minW = dense ? 156 : 176;
-    const maxW = dense ? 196 : 224;
-    const w = Math.max(minW, Math.min(maxW, Math.round(118 + charLen * 4.8)));
-    return { w, h: dense ? 66 : 72 };
+    const minW = dense ? 164 : 184;
+    const maxW = dense ? 204 : 232;
+    const w = Math.max(minW, Math.min(maxW, Math.round(124 + charLen * 4.8)));
+    return { w, h: dense ? 70 : 76 };
   }
-  const minW = dense ? 144 : 154;
-  const maxW = dense ? 204 : 228;
-  const w = Math.max(minW, Math.min(maxW, Math.round(94 + charLen * 7.2)));
-  return { w, h: dense ? 70 : 76 };
+  const minW = dense ? 150 : 162;
+  const maxW = dense ? 210 : 236;
+  const w = Math.max(minW, Math.min(maxW, Math.round(98 + charLen * 7.4)));
+  return { w, h: dense ? 74 : 80 };
 }
 
 /**
@@ -33,22 +33,22 @@ export function getHudExclusionZones(vw, vh) {
     // Overall outer safe playfield
     bounds: {
       left: 52,
-      right: vw - 118, // reserves right-edge vertical clarity gauge
+      right: vw - 122, // reserves right-edge vertical clarity gauge
       top: 94,
-      bottom: vh - 122, // reserves bottom-center dock & bottom HUD row
+      bottom: vh - 128, // reserves bottom-center dock & bottom HUD row
     },
     // Corner HUD obstacle rectangles (padded by generous breathing room so no tile collides with HUD/terminal)
     obstacles: [
-      // Top-left logo + full terminal telemetry readout (including Universal + project-type group lines)
-      { left: 0, top: 0, right: Math.max(336, Math.min(372, vw * 0.28)), bottom: 262 },
+      // Top-left logo + full terminal readout (including Universal + project-type group lines)
+      { left: 0, top: 0, right: Math.max(348, Math.min(392, vw * 0.28)), bottom: 268 },
       // Top-right object/status counters + project-type chip bar
-      { left: vw - Math.min(548, vw * 0.44), top: 0, right: vw, bottom: 184 },
+      { left: vw - Math.min(628, vw * 0.48), top: 0, right: vw, bottom: 204 },
       // Bottom-left hovered part readout terminal
-      { left: 0, top: vh - 178, right: Math.min(370, vw * 0.27), bottom: vh },
+      { left: 0, top: vh - 186, right: Math.min(380, vw * 0.28), bottom: vh },
       // Bottom-right Generate brief CTA
-      { left: vw - Math.min(330, vw * 0.24), top: vh - 118, right: vw, bottom: vh },
+      { left: vw - Math.min(360, vw * 0.26), top: vh - 124, right: vw, bottom: vh },
       // Bottom-center shrunk dock ("ORIGINAL MESSAGE")
-      { left: vw * 0.5 - 210, top: vh - 118, right: vw * 0.5 + 210, bottom: vh },
+      { left: vw * 0.5 - 220, top: vh - 124, right: vw * 0.5 + 220, bottom: vh },
     ],
   };
 }
@@ -60,7 +60,17 @@ function clampToBounds(item, bounds) {
   item.y = Math.max(bounds.top + halfH, Math.min(bounds.bottom - halfH, item.y));
 }
 
-function pushOutOfObstacle(item, obs, pad = 12) {
+function overlapsAny(x, y, halfW, halfH, obstacles, skipObs) {
+  for (const o of obstacles) {
+    if (o === skipObs) continue;
+    const ox = Math.max(0, Math.min(x + halfW, o.right) - Math.max(x - halfW, o.left));
+    const oy = Math.max(0, Math.min(y + halfH, o.bottom) - Math.max(y - halfH, o.top));
+    if (ox > 0 && oy > 0) return ox * oy;
+  }
+  return 0;
+}
+
+function pushOutOfObstacle(item, obs, bounds, obstacles, pad = 12) {
   const halfW = item.w / 2 + pad;
   const halfH = item.h / 2 + pad;
   const overlapLeft = item.x + halfW - obs.left;
@@ -69,13 +79,41 @@ function pushOutOfObstacle(item, obs, pad = 12) {
   const overlapBottom = obs.bottom - (item.y - halfH);
 
   if (overlapLeft > 0 && overlapRight > 0 && overlapTop > 0 && overlapBottom > 0) {
-    // Push along the axis of minimum penetration
-    const minX = overlapLeft < overlapRight ? -overlapLeft : overlapRight;
-    const minY = overlapTop < overlapBottom ? -overlapTop : overlapBottom;
-    if (Math.abs(minX) < Math.abs(minY)) {
-      item.x += minX;
+    // Only push along directions that stay inside the playable bounds, preferring moves free of other obstacles
+    const moves = [];
+    if (obs.left - halfW >= bounds.left) moves.push({ axis: 'x', delta: -overlapLeft });
+    if (obs.right + halfW <= bounds.right) moves.push({ axis: 'x', delta: overlapRight });
+    if (obs.top - halfH >= bounds.top) moves.push({ axis: 'y', delta: -overlapTop });
+    if (obs.bottom + halfH <= bounds.bottom) moves.push({ axis: 'y', delta: overlapBottom });
+
+    const scored = moves.map((m) => {
+      const nx = m.axis === 'x' ? item.x + m.delta : item.x;
+      const ny = m.axis === 'y' ? item.y + m.delta : item.y;
+      return {
+        ...m,
+        penalty: overlapsAny(nx, ny, halfW, halfH, obstacles, obs),
+      };
+    });
+
+    const chosen = scored.length
+      ? scored.reduce((best, m) => {
+          if ((m.penalty === 0) !== (best.penalty === 0)) {
+            return m.penalty === 0 ? m : best;
+          }
+          if (m.penalty !== best.penalty) {
+            return m.penalty < best.penalty ? m : best;
+          }
+          return Math.abs(m.delta) < Math.abs(best.delta) ? m : best;
+        })
+      : Math.abs(overlapLeft < overlapRight ? -overlapLeft : overlapRight) <
+          Math.abs(overlapTop < overlapBottom ? -overlapTop : overlapBottom)
+        ? { axis: 'x', delta: overlapLeft < overlapRight ? -overlapLeft : overlapRight }
+        : { axis: 'y', delta: overlapTop < overlapBottom ? -overlapTop : overlapBottom };
+
+    if (chosen.axis === 'x') {
+      item.x += chosen.delta;
     } else {
-      item.y += minY;
+      item.y += chosen.delta;
     }
   }
 }
@@ -161,8 +199,9 @@ export function computeExplodedLayout(parts, vw, vh) {
   const items = parts.map((p) => placed.get(p.id));
 
   // 3. Deterministic iterative AABB collision separation + obstacle avoidance
-  const padX = dense ? 18 : 24;
-  const padY = dense ? 16 : 22;
+  const compactStage = vw < 1220;
+  const padX = compactStage ? 14 : dense ? 18 : 24;
+  const padY = compactStage ? 12 : dense ? 16 : 22;
 
   for (let iter = 0; iter < 88; iter++) {
     // Pairwise separation
@@ -196,7 +235,7 @@ export function computeExplodedLayout(parts, vw, vh) {
     // Push out of corner HUD & dock exclusion zones, then clamp to viewport playfield
     for (const item of items) {
       for (const obs of obstacles) {
-        pushOutOfObstacle(item, obs, 12);
+        pushOutOfObstacle(item, obs, bounds, obstacles, 12);
       }
       clampToBounds(item, bounds);
     }
@@ -206,7 +245,7 @@ export function computeExplodedLayout(parts, vw, vh) {
   for (let pass = 0; pass < 4; pass++) {
     for (const item of items) {
       for (const obs of obstacles) {
-        pushOutOfObstacle(item, obs, 12);
+        pushOutOfObstacle(item, obs, bounds, obstacles, 12);
       }
       clampToBounds(item, bounds);
     }

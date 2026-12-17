@@ -32,11 +32,17 @@ export function ExplodeFocusPanel({
   const isVague = part.status === 'VAGUE';
   const isClear = part.status === 'CLEAR';
 
-  const statusBadgeClass = isClear
-    ? 'bg-success-container text-on-success-container border-success/40'
+  const statusDotClass = isClear
+    ? 'bg-[#F5F2EB]'
     : isVague
-      ? 'bg-primary-container text-on-primary-container border-primary/55'
-      : 'bg-white/10 text-on-surface-variant border-white/20';
+      ? 'bg-[#FF4D2A]'
+      : 'bg-[#969188]';
+
+  const statusTextClass = isClear
+    ? 'text-[#F5F2EB]'
+    : isVague
+      ? 'text-[#FF4D2A]'
+      : 'text-[#C9C4BA]';
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -48,15 +54,15 @@ export function ExplodeFocusPanel({
   return (
     <>
       {/* Top-Right Controls: Prev/Next neighbor arrows + Zoom out button */}
-      <div className="fixed top-4 right-4 sm:top-7 sm:right-8 z-40 flex items-center gap-2">
-        <div className="explode-hud-chip rounded-md flex items-center overflow-hidden">
+      <div className="fixed top-5 right-4 sm:top-6 sm:right-8 z-40 flex items-center gap-2.5">
+        <div className="explode-hud-chip rounded flex items-center overflow-hidden min-h-[40px]">
           <button
             id="explode-prev-part-btn"
             type="button"
             disabled={disabled}
             onClick={onPrevPart}
             aria-label="Previous part"
-            className="px-2.5 py-2 text-on-surface-variant hover:text-on-surface hover:bg-white/5 disabled:opacity-40 transition-colors"
+            className="px-3 py-2 text-[#C9C4BA] hover:text-[#F5F2EB] hover:bg-[#1C1C21] disabled:opacity-40 transition-colors"
           >
             <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
               <path
@@ -68,7 +74,7 @@ export function ExplodeFocusPanel({
               />
             </svg>
           </button>
-          <span className="font-mono-stitch text-[11px] px-2 text-on-surface-variant tabular-nums border-x border-white/10">
+          <span className="font-mono-stitch text-[13px] px-3 text-[#C9C4BA] tabular-nums border-x border-[#F5F2EB]/[0.13]">
             {String(partIndex + 1).padStart(2, '0')} / {String(totalParts).padStart(2, '0')}
           </span>
           <button
@@ -77,7 +83,7 @@ export function ExplodeFocusPanel({
             disabled={disabled}
             onClick={onNextPart}
             aria-label="Next part"
-            className="px-2.5 py-2 text-on-surface-variant hover:text-on-surface hover:bg-white/5 disabled:opacity-40 transition-colors"
+            className="px-3 py-2 text-[#C9C4BA] hover:text-[#F5F2EB] hover:bg-[#1C1C21] disabled:opacity-40 transition-colors"
           >
             <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
               <path
@@ -96,9 +102,9 @@ export function ExplodeFocusPanel({
           type="button"
           disabled={disabled}
           onClick={onZoomOut}
-          className="explode-hud-chip inline-flex items-center gap-2 px-3.5 py-2 rounded-md font-label text-[13px] font-medium text-on-surface hover:border-primary/70 disabled:opacity-45 transition-colors"
+          className="explode-hud-chip inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] disabled:opacity-45 transition-colors"
         >
-          <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4 text-primary" aria-hidden="true">
+          <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4 text-[#FF4D2A]" aria-hidden="true">
             <path
               d="M15.5 10H4.5M4.5 10L9 5.5M4.5 10L9 14.5"
               stroke="currentColor"
@@ -108,53 +114,54 @@ export function ExplodeFocusPanel({
             />
           </svg>
           <span>Zoom out</span>
-          <kbd className="font-mono-stitch text-[10px] text-on-surface-variant border border-white/15 px-1.5 py-0.5 rounded">
+          <kbd className="font-sans text-[12px] text-[#969188] border border-[#F5F2EB]/[0.16] px-1.5 py-0.5 rounded">
             Esc
           </kbd>
         </button>
       </div>
 
       {/* Centered Expanded Detail Panel */}
-      <div className="fixed inset-0 z-30 flex items-center justify-center pointer-events-none px-4 sm:px-8 pt-14 pb-4 sm:py-0">
+      <div className="fixed inset-0 z-30 flex items-center justify-center pointer-events-none px-4 sm:px-8 pt-16 pb-4 sm:py-0">
         <article
           role="dialog"
           aria-label={`Inspecting ${part.label}`}
           data-testid="explode-focus-panel"
-          className="pointer-events-auto relative w-[560px] max-w-[94vw] max-h-[84dvh] overflow-y-auto explode-glass border border-white/15 rounded-xl p-5 sm:p-7 text-left"
+          className="pointer-events-auto relative w-full max-w-2xl max-h-[84dvh] overflow-y-auto explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-6 sm:p-8 text-left"
         >
-          {/* Header row: Category + Status */}
-          <header className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-white/10">
+          {/* Header row: Category + Ruled Status */}
+          <header className="flex items-center justify-between gap-3 mb-5 pb-3.5 border-b border-[#F5F2EB]/[0.13]">
             <div className="flex items-center gap-2.5">
-              <span className="font-mono-stitch text-[11px] tracking-widest text-primary">
+              <span className="font-mono-stitch text-[12px] tracking-wider text-[#FF4D2A]">
                 {part.category}
               </span>
             </div>
             <span
               data-testid="explode-focus-status"
-              className={`font-mono-stitch text-[11px] px-2.5 py-0.5 rounded border ${statusBadgeClass}`}
+              className={`inline-flex items-center gap-2 font-sans text-[12px] font-semibold uppercase tracking-wider px-3 py-1 rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] ${statusTextClass}`}
             >
-              {part.answered ? 'RESOLVED' : part.status}
+              <span className={`w-1.5 h-1.5 rounded-none ${statusDotClass}`} aria-hidden="true" />
+              <span>{part.answered ? 'CONFIRMED' : isClear ? 'CONFIRMED' : isVague ? 'UNCLEAR' : 'MISSING'}</span>
             </span>
           </header>
 
           {/* Word or Baseline Area Heading */}
-          <div className="mb-4">
-            <span className="font-mono-stitch text-[10px] uppercase tracking-widest text-on-surface-variant block mb-1">
+          <div className="mb-5">
+            <span className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-[#969188] block mb-1.5">
               {part.kind === 'word'
-                ? 'CLIENT PHRASE'
-                : `${(part.groupHeading || 'UNIVERSAL').toUpperCase()} REQUIREMENT`}
+                ? 'Phrase from message'
+                : `${part.groupHeading || 'Universal'} requirement`}
             </span>
-            <h2 className="text-[26px] sm:text-[28px] leading-[34px] font-semibold tracking-[-0.02em] text-on-surface">
+            <h2 className="text-[26px] sm:text-[28px] leading-tight font-semibold tracking-[-0.02em] text-[#F5F2EB]">
               {part.kind === 'word' ? `“${part.label}”` : part.fullLabel || part.label}
             </h2>
           </div>
 
           {/* Diagnostic Reason */}
-          <div className="rounded-md bg-white/[0.04] border border-white/10 px-4 py-3 mb-5">
-            <span className="font-mono-stitch text-[10px] uppercase tracking-widest text-on-surface-variant block mb-1">
-              {isClear ? 'DETAILS' : part.kind === 'word' ? 'NEEDS CLARIFICATION' : 'MISSING DETAIL'}
+          <div className="rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.13] px-4 py-3.5 mb-5">
+            <span className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-[#969188] block mb-1">
+              {isClear ? 'Confirmed detail' : part.kind === 'word' ? 'Needs detail' : 'Not mentioned'}
             </span>
-            <p className="text-[14px] leading-[21px] text-on-surface">
+            <p className="text-[15px] sm:text-[16px] leading-relaxed text-[#F5F2EB]">
               {part.reason}
             </p>
           </div>
@@ -163,16 +170,16 @@ export function ExplodeFocusPanel({
           <div>
             <label
               htmlFor="explode-part-answer-input"
-              className="font-mono-stitch text-[10px] uppercase tracking-widest text-primary block mb-1.5"
+              className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#FF4D2A] block mb-1.5"
             >
-              CLARIFYING QUESTION
+              Question
             </label>
-            <p className="text-[15px] leading-[22px] text-on-surface mb-4">
+            <p className="text-[16px] leading-relaxed text-[#F5F2EB] mb-4">
               {part.question}
             </p>
 
             {/* Quick Suggestion Chips */}
-            <div className="flex flex-wrap gap-2 mb-4">
+            <div className="flex flex-wrap gap-2 mb-5">
               {part.chips.map((chip) => {
                 const selected = part.answer === chip;
                 return (
@@ -183,10 +190,10 @@ export function ExplodeFocusPanel({
                       setDraft(chip);
                       onSaveAnswer(part, chip);
                     }}
-                    className={`px-3 py-1.5 rounded border font-mono-stitch text-[12px] transition-colors ${
+                    className={`px-4 py-2 min-h-[38px] rounded border font-sans text-[14px] font-medium transition-colors ${
                       selected
-                        ? 'bg-primary/20 border-primary text-primary'
-                        : 'bg-surface-container-high border-outline text-on-surface-variant hover:border-primary hover:text-on-surface'
+                        ? 'bg-[#FF4D2A]/15 border-[#FF4D2A] text-[#F5F2EB]'
+                        : 'bg-[#1C1C21] border-[#F5F2EB]/[0.13] text-[#C9C4BA] hover:border-[#F5F2EB]/[0.26] hover:text-[#F5F2EB]'
                     }`}
                   >
                     {chip}
@@ -196,7 +203,7 @@ export function ExplodeFocusPanel({
             </div>
 
             {/* Free-text Answer Form */}
-            <form onSubmit={handleSubmit} className="flex items-center gap-2.5">
+            <form onSubmit={handleSubmit} className="flex items-center gap-3">
               <input
                 ref={inputRef}
                 id="explode-part-answer-input"
@@ -204,28 +211,28 @@ export function ExplodeFocusPanel({
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder="Type client's answer to lock this part..."
-                className="flex-1 bg-[#0D0D0D] border border-white/15 focus:border-primary rounded-md px-3.5 py-2.5 text-[14px] text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none"
+                className="flex-1 h-12 bg-[#0C0C0E] border border-[#F5F2EB]/[0.13] focus:border-[#FF4D2A] rounded px-4 text-[15px] text-[#F5F2EB] placeholder:text-[#969188] focus:outline-none"
               />
               <button
                 id="explode-save-answer-btn"
                 type="submit"
                 disabled={!draft.trim()}
-                className="px-4 py-2.5 rounded-md bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 disabled:opacity-45 transition-opacity shrink-0"
+                className="h-12 px-5 rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
               >
                 Confirm
               </button>
             </form>
 
             {part.answered ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono-stitch text-on-success-container">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span>✓ Locked into Project Brief (V score → 0.0)</span>
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#F5F2EB]">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span>✓ Confirmed in brief</span>
                   {part.citation && onInspectCitation && (
                     <button
                       type="button"
                       data-testid="focus-citation-btn"
                       onClick={() => onInspectCitation(part.citation)}
-                      className="text-[11px] text-primary hover:underline underline-offset-4"
+                      className="font-sans text-[14px] font-medium text-[#FF4D2A] hover:underline underline-offset-4"
                     >
                       ↗ {part.citation.sourceLabel}
                     </button>
@@ -237,7 +244,7 @@ export function ExplodeFocusPanel({
                     setDraft('');
                     onSaveAnswer(part, '');
                   }}
-                  className="text-on-surface-variant hover:text-on-surface underline underline-offset-4"
+                  className="text-[14px] text-[#C9C4BA] hover:text-[#F5F2EB] underline underline-offset-4"
                 >
                   Clear answer
                 </button>
@@ -245,7 +252,7 @@ export function ExplodeFocusPanel({
             ) : part.answer && part.verification && part.verification.status !== 'resolved' ? (
               <div
                 role="alert"
-                className="mt-3 rounded-md border border-primary/45 bg-primary/10 px-3 py-2 text-[12px] text-on-surface flex items-start justify-between gap-3"
+                className="mt-3.5 rounded-md border border-[#FF4D2A]/45 bg-[#FF4D2A]/10 px-3.5 py-2.5 text-[14px] text-[#F5F2EB] flex items-start justify-between gap-3"
               >
                 <span>
                   {part.verification.status === 'partial'
@@ -258,7 +265,7 @@ export function ExplodeFocusPanel({
                     setDraft('');
                     onSaveAnswer(part, '');
                   }}
-                  className="shrink-0 font-mono-stitch text-[11px] text-on-surface-variant hover:text-on-surface underline underline-offset-4"
+                  className="shrink-0 font-sans text-[13px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] underline underline-offset-4"
                 >
                   Clear
                 </button>

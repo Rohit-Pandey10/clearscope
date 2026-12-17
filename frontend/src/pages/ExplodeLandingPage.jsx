@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import gsap from 'gsap';
 import { useScope } from '../context/ScopeContext.jsx';
@@ -32,8 +32,17 @@ import { ExplodeFocusPanel } from '../components/explode/ExplodeFocusPanel.jsx';
 import { ExplodeBriefCard } from '../components/explode/ExplodeBriefCard.jsx';
 import { ExplodeTooltipPortal } from '../components/explode/ExplodeTooltipPortal.jsx';
 import { ProjectTypeChips } from '../components/explode/ProjectTypeChips.jsx';
-import { ClientReplyModal } from '../components/explode/ClientReplyModal.jsx';
-import { ReplyProvenanceModal } from '../components/explode/ReplyProvenanceModal.jsx';
+import { PrintableBrief } from '../components/explode/PrintableBrief.jsx';
+
+const ClientReplyModal = lazy(() =>
+  import('../components/explode/ClientReplyModal.jsx').then((m) => ({ default: m.ClientReplyModal }))
+);
+const ReplyProvenanceModal = lazy(() =>
+  import('../components/explode/ReplyProvenanceModal.jsx').then((m) => ({ default: m.ReplyProvenanceModal }))
+);
+const FollowUpComposerModal = lazy(() =>
+  import('../components/explode/FollowUpComposerModal.jsx').then((m) => ({ default: m.FollowUpComposerModal }))
+);
 import {
   applyRescanResult,
   loadIdeaReplyBundle,
@@ -44,8 +53,10 @@ import { KineticIntro, shouldPlayIntro } from '../components/KineticIntro.jsx';
 import { ParticleWaveBackground } from '../components/ParticleWaveBackground.jsx';
 import { normalizeProjectTypes } from '../lib/slots.js';
 import '../styles/explode.css';
+import '../styles/print.css';
 
 const EXPLODE_STORAGE_KEY = 'clearscope_explode_v1';
+const MAX_PROMPT_CHARS = 4000;
 
 function readGuestExplodeState() {
   if (typeof window === 'undefined') return null;
@@ -54,10 +65,17 @@ function readGuestExplodeState() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
+    const text = typeof parsed.text === 'string' && parsed.text.trim() ? parsed.text : EXPLODE_DEFAULT_MESSAGE;
+    const rawApiData =
+      parsed.rawApiData && typeof parsed.rawApiData === 'object' && parsed.rawApiData.source === text.trim()
+        ? parsed.rawApiData
+        : null;
     return {
-      text: typeof parsed.text === 'string' && parsed.text.trim() ? parsed.text : EXPLODE_DEFAULT_MESSAGE,
+      text,
+      rawApiData,
       wordAnswers: parsed.wordAnswers && typeof parsed.wordAnswers === 'object' ? parsed.wordAnswers : {},
       baselineAnswers: parsed.baselineAnswers && typeof parsed.baselineAnswers === 'object' ? parsed.baselineAnswers : {},
+      selectedTypesOverride: Array.isArray(parsed.selectedTypesOverride) ? parsed.selectedTypesOverride : null,
       citations: parsed.citations && typeof parsed.citations === 'object' ? parsed.citations : {},
       replies: Array.isArray(parsed.replies) ? parsed.replies : [],
       clarityDiff: parsed.clarityDiff && typeof parsed.clarityDiff === 'object' ? parsed.clarityDiff : null,
@@ -82,8 +100,8 @@ export default function ExplodeLandingPage() {
   const { ideas, recordIdeaFromExplode, recordExplodeAnswer } = useHistoryStore();
   const location = useLocation();
   const mobileAuthLabel = authenticated && user
-    ? (user.name || user.email || 'ACCOUNT').split(' ')[0].toUpperCase()
-    : 'SIGN IN';
+    ? (user.name || user.email || 'Account').split(' ')[0]
+    : 'Sign in';
 
   // First-visit GSAP kinetic intro (replays on ?intro=1)
   const prevSearchRef = useRef(location.search);
@@ -114,16 +132,19 @@ export default function ExplodeLandingPage() {
   // Prompt & dynamic analysis answers
   const initialGuest = useMemo(() => readGuestExplodeState(), []);
   const [text, setText] = useState(() => initialGuest?.text ?? EXPLODE_DEFAULT_MESSAGE);
-  const [rawApiData, setRawApiData] = useState(null);
+  const [rawApiData, setRawApiData] = useState(() => initialGuest?.rawApiData ?? null);
   const [wordAnswers, setWordAnswers] = useState(() => initialGuest?.wordAnswers ?? {});
   const [baselineAnswers, setBaselineAnswers] = useState(() => initialGuest?.baselineAnswers ?? {});
   const [citations, setCitations] = useState(() => initialGuest?.citations ?? {});
   const [replies, setReplies] = useState(() => initialGuest?.replies ?? []);
   const [clarityDiff, setClarityDiff] = useState(() => initialGuest?.clarityDiff ?? null);
   const [replyModalOpen, setReplyModalOpen] = useState(false);
+  const [followUpModalOpen, setFollowUpModalOpen] = useState(false);
   const [editingReply, setEditingReply] = useState(null);
   const [activeCitation, setActiveCitation] = useState(null);
-  const [selectedTypesOverride, setSelectedTypesOverride] = useState(null);
+  const [selectedTypesOverride, setSelectedTypesOverride] = useState(
+    () => initialGuest?.selectedTypesOverride ?? null
+  );
   const [rateLimitSeconds, setRateLimitSeconds] = useState(0);
   const [apiErrorMsg, setApiErrorMsg] = useState('');
 
@@ -198,6 +219,7 @@ export default function ExplodeLandingPage() {
 
   const isDesktopWide = viewport.w >= MIN_DESKTOP_WIDTH;
   const isTransitioning = isExplodeTransitioning(phase);
+  const anyModalOrIntroOpen = showIntro || replyModalOpen || followUpModalOpen || Boolean(activeCitation);
 
   // Dynamic exploded parts model (reuses existing ClearScope analyzer + Hinglish rules + adaptive project-type slots)
   const model = useMemo(
@@ -310,14 +332,14 @@ export default function ExplodeLandingPage() {
     }, 90);
   }, []);
 
-  // Mobile (390px): tap outside closes the open tooltip; leaving EXPLODED clears both tooltip states
+  // Mobile (390px): tap outside closes the open tooltip; leaving EXPLODED or opening any modal/intro clears both tooltip states
   useEffect(() => {
-    if (phase !== EXPLODE_STATES.EXPLODED) {
+    if (phase !== EXPLODE_STATES.EXPLODED || anyModalOrIntroOpen) {
       clearTimeout(hoverLeaveTimerRef.current);
       setHoveredPartId(null);
       setMobileTooltipPartId(null);
     }
-  }, [phase]);
+  }, [phase, anyModalOrIntroOpen]);
 
   useEffect(() => {
     if (isDesktopWide || !mobileTooltipPartId) return undefined;
@@ -352,13 +374,30 @@ export default function ExplodeLandingPage() {
           if (cancelled) return;
           const ws = res?.workspace;
           if (ws && typeof ws.brief === 'string' && ws.brief.trim()) {
+            const restoredSelectedTypes = Array.isArray(ws.selectedTypes)
+              ? ws.selectedTypes
+              : Array.isArray(ws.briefValues?._explodeSelectedTypesOverride)
+                ? ws.briefValues._explodeSelectedTypesOverride
+                : null;
+            const restoredReplies = Array.isArray(ws.replies) && ws.replies.length > 0
+              ? ws.replies
+              : Array.isArray(ws.briefValues?._explodeReplies)
+                ? ws.briefValues._explodeReplies
+                : [];
+            const restoredCitations =
+              ws.citations && Object.keys(ws.citations).length > 0
+                ? ws.citations
+                : ws.briefValues?._explodeCitations || {};
+            const restoredClarityDiff = ws.clarityDiff || ws.briefValues?._explodeClarityDiff || null;
+
             setText(ws.brief);
             setRawApiData(ws.analysisResult || null);
             setWordAnswers(ws.briefValues?._explodeWordAnswers || {});
             setBaselineAnswers(ws.briefValues?._explodeBaselineAnswers || {});
-            setCitations(ws.briefValues?._explodeCitations || {});
-            setReplies(Array.isArray(ws.briefValues?._explodeReplies) ? ws.briefValues._explodeReplies : []);
-            setClarityDiff(ws.briefValues?._explodeClarityDiff || null);
+            setSelectedTypesOverride(restoredSelectedTypes);
+            setCitations(restoredCitations);
+            setReplies(restoredReplies);
+            setClarityDiff(restoredClarityDiff);
           }
         })
         .catch(() => {
@@ -369,8 +408,10 @@ export default function ExplodeLandingPage() {
       const guest = readGuestExplodeState();
       if (guest) {
         setText(guest.text);
+        setRawApiData(guest.rawApiData || null);
         setWordAnswers(guest.wordAnswers);
         setBaselineAnswers(guest.baselineAnswers);
+        setSelectedTypesOverride(guest.selectedTypesOverride ?? null);
         setCitations(guest.citations || {});
         setReplies(guest.replies || []);
         setClarityDiff(guest.clarityDiff || null);
@@ -387,7 +428,16 @@ export default function ExplodeLandingPage() {
     if (authLoading || !hasEditedRef.current) return;
 
     if (!authenticated) {
-      writeGuestExplodeState({ text, wordAnswers, baselineAnswers, citations, replies, clarityDiff });
+      writeGuestExplodeState({
+        text,
+        rawApiData: apiMatchesCurrentText ? rawApiData : null,
+        wordAnswers,
+        baselineAnswers,
+        selectedTypesOverride,
+        citations,
+        replies,
+        clarityDiff,
+      });
       return;
     }
 
@@ -398,11 +448,17 @@ export default function ExplodeLandingPage() {
         requestTitle: text.trim().slice(0, 80) || 'New request',
         brief: text,
         analysisResult: rawApiData,
+        selectedTypes: selectedTypesOverride,
+        detectedTypes,
+        replies,
+        citations,
+        clarityDiff,
         briefValues: {
           _explodeWordAnswers: wordAnswers,
           _explodeBaselineAnswers: baselineAnswers,
-          _explodeCitations: citations,
+          _explodeSelectedTypesOverride: selectedTypesOverride,
           _explodeReplies: replies,
+          _explodeCitations: citations,
           _explodeClarityDiff: clarityDiff,
         },
       }).catch(() => {
@@ -411,7 +467,7 @@ export default function ExplodeLandingPage() {
     }, 500);
 
     return () => clearTimeout(saveTimerRef.current);
-  }, [authLoading, authenticated, user?.id, text, rawApiData, wordAnswers, baselineAnswers, citations, replies, clarityDiff]);
+  }, [authLoading, authenticated, user?.id, text, rawApiData, apiMatchesCurrentText, wordAnswers, baselineAnswers, selectedTypesOverride, detectedTypes, citations, replies, clarityDiff]);
 
   // Handle opening a specific idea from /history ("Explode view") or starting a fresh idea ("NEW IDEA")
   const handledNavKeyRef = useRef(null);
@@ -422,16 +478,25 @@ export default function ExplodeLandingPage() {
       const found = ideas.find((item) => item.id === openIdeaId);
       if (found) {
         const savedBundle = loadIdeaReplyBundle(found.id);
+        const restoredReplies =
+          Array.isArray(found.replies) && found.replies.length > 0 ? found.replies : savedBundle.replies;
+        const restoredCitations =
+          found.citations && Object.keys(found.citations).length > 0
+            ? found.citations
+            : savedBundle.citations;
+        const restoredClarityDiff = found.clarityDiff || savedBundle.clarityDiff || null;
+        const restoredSelectedTypes = Array.isArray(found.selectedTypes) ? found.selectedTypes : null;
+
         handledNavKeyRef.current = `${navKey}:${openIdeaId}`;
         activeHistoryIdRef.current = found.id;
         setText(found.promptText);
         setRawApiData(null);
         setWordAnswers(found.wordAnswers || {});
         setBaselineAnswers(found.baselineAnswers || {});
-        setReplies(savedBundle.replies);
-        setCitations(savedBundle.citations);
-        setClarityDiff(savedBundle.clarityDiff);
-        setSelectedTypesOverride(null);
+        setReplies(restoredReplies);
+        setCitations(restoredCitations);
+        setClarityDiff(restoredClarityDiff);
+        setSelectedTypesOverride(restoredSelectedTypes);
         setActiveCitation(null);
         setEditingReply(null);
         setReplyModalOpen(false);
@@ -457,6 +522,7 @@ export default function ExplodeLandingPage() {
       setSelectedTypesOverride(null);
       setActiveCitation(null);
       setReplyModalOpen(false);
+      setFollowUpModalOpen(false);
       setFocusedPartId(null);
       setHoveredPartId(null);
       setPhase(EXPLODE_STATES.IDLE);
@@ -618,7 +684,13 @@ export default function ExplodeLandingPage() {
     setClarityDiff(null);
     setEditingReply(null);
     setSelectedTypesOverride(null);
-    setApiErrorMsg(!val.trim() ? 'Original message cannot be empty.' : '');
+    if (!val.trim()) {
+      setApiErrorMsg('Original message cannot be empty.');
+    } else if (val.trim().length > MAX_PROMPT_CHARS) {
+      setApiErrorMsg(`Message exceeds the ${MAX_PROMPT_CHARS.toLocaleString()}-character limit.`);
+    } else {
+      setApiErrorMsg('');
+    }
   }, []);
 
   const handleSelectSample = useCallback((sample) => {
@@ -638,27 +710,57 @@ export default function ExplodeLandingPage() {
 
   const handleToggleProjectType = useCallback(
     (typeId) => {
+      hasEditedRef.current = true;
       const next = effectiveSelectedTypes.includes(typeId)
         ? effectiveSelectedTypes.filter((t) => t !== typeId)
         : normalizeProjectTypes([...effectiveSelectedTypes, typeId]);
       setSelectedTypesOverride(next);
       setHoveredPartId(null);
+      if (activeHistoryIdRef.current) {
+        recordIdeaFromExplode({
+          promptText: text,
+          rawApiData,
+          wordAnswers,
+          baselineAnswers,
+          selectedTypes: next,
+          detectedTypes,
+          replies,
+          citations,
+          clarityDiff,
+          existingId: activeHistoryIdRef.current,
+        });
+      }
       if (phaseRef.current !== EXPLODE_STATES.IDLE && !rateLimitActive) {
         runLiveBackendCheck(text, next);
         setDrawTrigger((n) => n + 1);
       }
     },
-    [effectiveSelectedTypes, rateLimitActive, runLiveBackendCheck, text]
+    [effectiveSelectedTypes, rateLimitActive, runLiveBackendCheck, text, rawApiData, wordAnswers, baselineAnswers, detectedTypes, replies, citations, clarityDiff, recordIdeaFromExplode]
   );
 
   const handleResetProjectTypes = useCallback(() => {
+    hasEditedRef.current = true;
     setSelectedTypesOverride(null);
     setHoveredPartId(null);
+    if (activeHistoryIdRef.current) {
+      recordIdeaFromExplode({
+        promptText: text,
+        rawApiData,
+        wordAnswers,
+        baselineAnswers,
+        selectedTypes: detectedTypes,
+        detectedTypes,
+        replies,
+        citations,
+        clarityDiff,
+        existingId: activeHistoryIdRef.current,
+      });
+    }
     if (phaseRef.current !== EXPLODE_STATES.IDLE && !rateLimitActive) {
       runLiveBackendCheck(text, detectedTypes);
       setDrawTrigger((n) => n + 1);
     }
-  }, [detectedTypes, rateLimitActive, runLiveBackendCheck, text]);
+  }, [detectedTypes, rateLimitActive, runLiveBackendCheck, text, rawApiData, wordAnswers, baselineAnswers, replies, citations, clarityDiff, recordIdeaFromExplode]);
 
   const handleToggleSound = useCallback(() => {
     setSoundOn((prev) => {
@@ -677,8 +779,13 @@ export default function ExplodeLandingPage() {
   // Transition: IDLE (or BRIEF) -> EXPLODING -> EXPLODED
   const triggerExplode = useCallback(() => {
     if (isExplodeTransitioning(phaseRef.current) || rateLimitActive) return;
-    if (!text.trim()) {
+    const clean = text.trim();
+    if (!clean) {
       setApiErrorMsg('Original message cannot be empty.');
+      return;
+    }
+    if (clean.length > MAX_PROMPT_CHARS) {
+      setApiErrorMsg(`Message exceeds the ${MAX_PROMPT_CHARS.toLocaleString()}-character limit.`);
       return;
     }
 
@@ -689,6 +796,19 @@ export default function ExplodeLandingPage() {
         activeTlRef.current?.kill();
         if (stageRef.current) gsap.set(stageRef.current, { x: 0, y: 0, scale: 1 });
         setPhase(EXPLODE_STATES.IDLE);
+      } else if (outcome?.ok && outcome.res && activeHistoryIdRef.current) {
+        recordIdeaFromExplode({
+          promptText: text,
+          rawApiData: outcome.res,
+          wordAnswers,
+          baselineAnswers,
+          selectedTypes: explicitTypes ?? (outcome.res.selectedTypes || null),
+          detectedTypes: outcome.res.detectedTypes || [],
+          replies,
+          citations,
+          clarityDiff,
+          existingId: activeHistoryIdRef.current,
+        });
       }
     });
     recordIdeaFromExplode({
@@ -696,6 +816,11 @@ export default function ExplodeLandingPage() {
       rawApiData,
       wordAnswers,
       baselineAnswers,
+      selectedTypes: explicitTypes ?? (detectedTypes.length ? detectedTypes : null),
+      detectedTypes,
+      replies,
+      citations,
+      clarityDiff,
       existingId: activeHistoryIdRef.current,
     }).then((saved) => {
       if (saved?.id) {
@@ -1040,6 +1165,11 @@ export default function ExplodeLandingPage() {
           answerText: clean,
           wordAnswers: nextWordAnswers,
           baselineAnswers: nextBaselineAnswers,
+          selectedTypes: effectiveSelectedTypes,
+          detectedTypes,
+          replies,
+          citations,
+          clarityDiff,
           rawApiData,
         });
       }
@@ -1047,7 +1177,7 @@ export default function ExplodeLandingPage() {
         audioRef.current?.playConfirm();
       }
     },
-    [wordAnswers, baselineAnswers, replies, clarityDiff, rawApiData, recordExplodeAnswer]
+    [wordAnswers, baselineAnswers, effectiveSelectedTypes, detectedTypes, replies, citations, clarityDiff, rawApiData, recordExplodeAnswer]
   );
 
   const handleApplyRescan = useCallback(
@@ -1084,6 +1214,11 @@ export default function ExplodeLandingPage() {
           rawApiData,
           wordAnswers: merged.wordAnswers,
           baselineAnswers: merged.baselineAnswers,
+          selectedTypes: effectiveSelectedTypes,
+          detectedTypes,
+          replies: merged.replies,
+          citations: merged.citations,
+          clarityDiff: merged.clarityDiff,
           existingId: activeHistoryIdRef.current,
         });
       }
@@ -1200,10 +1335,16 @@ export default function ExplodeLandingPage() {
     showFeedback('Downloaded clearscope-exploded-brief.md');
   }, [model.brief.markdown, showFeedback]);
 
+  const handleExportPdf = useCallback(() => {
+    if (typeof window !== 'undefined' && typeof window.print === 'function') {
+      window.print();
+    }
+  }, []);
+
   // Global keyboard shortcuts: Esc zooms out / returns from brief; ArrowLeft/Right hops focused neighbors
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (isExplodeTransitioning(phaseRef.current) || replyModalOpen || activeCitation) return;
+      if (isExplodeTransitioning(phaseRef.current) || replyModalOpen || followUpModalOpen || activeCitation) return;
 
       if (e.key === 'Escape') {
         if (phaseRef.current === EXPLODE_STATES.FOCUSED) {
@@ -1231,7 +1372,7 @@ export default function ExplodeLandingPage() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleZoomOut, triggerExplode, handleStepNeighbor, replyModalOpen, activeCitation]);
+  }, [handleZoomOut, triggerExplode, handleStepNeighbor, replyModalOpen, followUpModalOpen, activeCitation]);
 
   const handleMobileAnalyse = () => {
     const clean = text.trim();
@@ -1239,11 +1380,28 @@ export default function ExplodeLandingPage() {
       setApiErrorMsg('Original message cannot be empty.');
       return;
     }
+    if (clean.length > MAX_PROMPT_CHARS) {
+      setApiErrorMsg(`Message exceeds the ${MAX_PROMPT_CHARS.toLocaleString()}-character limit.`);
+      return;
+    }
     if (rateLimitActive) return;
     const explicitTypes = Array.isArray(selectedTypesOverride) ? selectedTypesOverride : undefined;
     runLiveBackendCheck(clean, explicitTypes).then((outcome) => {
       if (outcome?.rateLimited || outcome?.badRequest) {
         setPhase(EXPLODE_STATES.IDLE);
+      } else if (outcome?.ok && outcome.res && activeHistoryIdRef.current) {
+        recordIdeaFromExplode({
+          promptText: clean,
+          rawApiData: outcome.res,
+          wordAnswers,
+          baselineAnswers,
+          selectedTypes: explicitTypes ?? (outcome.res.selectedTypes || null),
+          detectedTypes: outcome.res.detectedTypes || [],
+          replies,
+          citations,
+          clarityDiff,
+          existingId: activeHistoryIdRef.current,
+        });
       }
     });
     recordIdeaFromExplode({
@@ -1251,6 +1409,11 @@ export default function ExplodeLandingPage() {
       rawApiData,
       wordAnswers,
       baselineAnswers,
+      selectedTypes: explicitTypes ?? (detectedTypes.length ? detectedTypes : null),
+      detectedTypes,
+      replies,
+      citations,
+      clarityDiff,
       existingId: activeHistoryIdRef.current,
     }).then((saved) => {
       if (saved?.id) {
@@ -1295,13 +1458,13 @@ export default function ExplodeLandingPage() {
               setFocusedPartId(null);
               setPhase(EXPLODE_STATES.IDLE);
             }}
-            className="inline-flex items-center gap-2 shrink-0 text-left"
+            className="inline-flex items-center gap-2.5 shrink-0 text-left"
           >
             <span
-              className="w-2.5 h-2.5 rounded-sm bg-primary inline-block shadow-[0_0_10px_#F07030]"
+              className="w-2.5 h-2.5 rounded-none bg-[#FF4D2A] inline-block"
               aria-hidden="true"
             />
-            <span className="font-headline text-[15px] font-semibold tracking-tight text-on-surface">
+            <span className="font-sans text-[18px] font-semibold tracking-tight text-[#F5F2EB]">
               ClearScope
             </span>
           </button>
@@ -1310,14 +1473,14 @@ export default function ExplodeLandingPage() {
             <Link
               to="/history"
               data-testid="home-history-btn"
-              className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors shrink-0"
+              className="explode-hud-chip inline-flex items-center justify-center rounded px-3.5 py-2 min-h-[38px] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors shrink-0 whitespace-nowrap"
             >
-              HISTORY
+              History
             </Link>
             <Link
               to="/auth"
               data-testid="home-auth-btn"
-              className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors shrink-0"
+              className="explode-hud-chip inline-flex items-center justify-center rounded px-3.5 py-2 min-h-[38px] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors shrink-0 whitespace-nowrap"
             >
               {mobileAuthLabel}
             </Link>
@@ -1326,11 +1489,20 @@ export default function ExplodeLandingPage() {
 
         {phase === EXPLODE_STATES.IDLE && (
           <main className="relative z-10 my-auto py-4">
-            <h1 className="sr-only">ClearScope — Turn vague requests into clear decisions</h1>
-            <article className="relative explode-glass border border-white/15 rounded-xl p-5 text-left">
-              <header className="flex items-center justify-between mb-2.5">
-                <span className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-on-surface-variant">
+            <h1 className="font-sans text-[24px] leading-[1.18] font-semibold tracking-[-0.02em] text-[#F5F2EB] mb-4 text-left">
+              Turn vague client requests into clear decisions.
+            </h1>
+            <article className="relative explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-5 sm:p-6 text-left">
+              <header className="flex items-center justify-between mb-3">
+                <span className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-[#969188]">
                   ORIGINAL CLIENT MESSAGE
+                </span>
+                <span
+                  className={`font-mono-stitch text-[12px] tabular-nums ${
+                    text.length >= MAX_PROMPT_CHARS ? 'text-[#FF4D2A]' : 'text-[#969188]'
+                  }`}
+                >
+                  {text.length.toLocaleString()} / {MAX_PROMPT_CHARS.toLocaleString()}
                 </span>
               </header>
 
@@ -1341,6 +1513,7 @@ export default function ExplodeLandingPage() {
                 ref={promptInputRef}
                 id="explode-prompt-input"
                 rows={3}
+                maxLength={MAX_PROMPT_CHARS}
                 value={text}
                 onChange={(e) => handleChangeText(e.target.value)}
                 onKeyDown={(e) => {
@@ -1350,15 +1523,15 @@ export default function ExplodeLandingPage() {
                   }
                 }}
                 placeholder="Paste any client message to analyse it..."
-                className="w-full resize-none bg-transparent border-0 p-0 mb-4 text-[19px] font-medium leading-[28px] tracking-[-0.015em] text-on-surface focus:ring-0 focus:outline-none placeholder:text-on-surface-variant/55"
+                className="w-full min-h-[104px] resize-none bg-transparent border-0 p-0 mb-4 text-[20px] font-medium leading-snug tracking-[-0.015em] text-[#F5F2EB] focus:ring-0 focus:outline-none placeholder:text-[#969188]"
               />
 
-              <div className="space-y-3 pt-3 border-t border-white/10">
+              <div className="space-y-3.5 pt-3.5 border-t border-[#F5F2EB]/[0.13]">
                 {alertMessage && (
                   <div
                     role="alert"
                     data-testid="analyze-status-alert"
-                    className="rounded-md border border-primary/70 bg-primary/10 px-3 py-2 font-mono-stitch text-[11px] text-primary"
+                    className="rounded-md border border-[#FF4D2A]/70 bg-[#FF4D2A]/10 px-3.5 py-2.5 text-[13px] text-[#FF4D2A]"
                   >
                     {alertMessage}
                   </div>
@@ -1373,19 +1546,19 @@ export default function ExplodeLandingPage() {
                   onResetToDetected={handleResetProjectTypes}
                 />
 
-                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
-                  <span className="text-[12px] text-on-surface-variant mr-1">
-                    Samples:
-                  </span>
-                  {EXPLODE_SAMPLES.map((s) => (
-                    <button
-                      key={s.label}
-                      type="button"
-                      onClick={() => handleSelectSample(s.sample)}
-                      className="px-2.5 py-1 rounded border border-white/15 bg-white/[0.03] text-[12px] font-medium text-on-surface-variant hover:border-primary/70 hover:text-on-surface transition-colors"
-                    >
-                      {s.label}
-                    </button>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-3 border-t border-[#F5F2EB]/[0.13] text-[14px] text-[#C9C4BA]">
+                  <span>Samples:</span>
+                  {EXPLODE_SAMPLES.map((s, idx) => (
+                    <span key={s.label} className="inline-flex items-center gap-2.5">
+                      {idx > 0 && <span className="text-[#969188]" aria-hidden="true">/</span>}
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSample(s.sample)}
+                        className="text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:underline underline-offset-4 decoration-[#F5F2EB]/30 transition-colors"
+                      >
+                        {s.label}
+                      </button>
+                    </span>
                   ))}
                 </div>
 
@@ -1394,7 +1567,7 @@ export default function ExplodeLandingPage() {
                   type="button"
                   disabled={!text.trim() || rateLimitActive}
                   onClick={handleMobileAnalyse}
-                  className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-primary text-on-primary font-label text-[14px] font-semibold hover:opacity-90 disabled:opacity-45 transition-opacity shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors"
                 >
                   <span>{rateLimitActive ? `Try again in ${rateLimitSeconds}s` : 'Analyse'}</span>
                   <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
@@ -1414,32 +1587,40 @@ export default function ExplodeLandingPage() {
 
         {phase === EXPLODE_STATES.EXPLODED && (
           <main className="relative z-10 flex-1 py-4 space-y-4">
-            {/* Compact Mobile Telemetry Strip */}
-            <div className="explode-glass rounded-xl border border-white/15 p-4 space-y-3">
+            {/* Compact Mobile Clarity Summary */}
+            <div className="explode-glass rounded-md border border-[#F5F2EB]/[0.13] p-4 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-primary">
-                    CLARITY SCORE
+                  <div className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#FF4D2A]">
+                    CLARITY
                   </div>
-                  <div className="font-mono-stitch text-[24px] font-bold text-on-surface tabular-nums leading-tight">
+                  <div className="font-mono-stitch text-[26px] font-bold text-[#F5F2EB] tabular-nums leading-tight">
                     {model.clarityScore}%
                   </div>
-                  <div className="mt-1 font-mono-stitch text-[10px] text-on-surface-variant">
-                    <span className="text-primary">{model.counts.vague} vague</span> ·{' '}
-                    <span className="text-on-success-container">{model.counts.clear} clear</span> ·{' '}
-                    <span>{model.counts.missing} missing</span>
+                  <div className="mt-1 text-[13px] text-[#C9C4BA]">
+                    <span className="text-[#FF4D2A]">
+                      <span className="font-mono-stitch tabular-nums">{model.counts.vague}</span> unclear
+                    </span>{' '}
+                    ·{' '}
+                    <span className="text-[#F5F2EB]">
+                      <span className="font-mono-stitch tabular-nums">{model.counts.clear}</span> confirmed
+                    </span>{' '}
+                    ·{' '}
+                    <span>
+                      <span className="font-mono-stitch tabular-nums">{model.counts.missing}</span> missing
+                    </span>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setPhase(EXPLODE_STATES.IDLE)}
-                  className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors shrink-0"
+                  className="explode-hud-chip rounded px-3.5 py-2 min-h-[38px] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors shrink-0"
                 >
                   Edit ↺
                 </button>
               </div>
 
-              <div className="pt-2.5 border-t border-white/10 space-y-2">
+              <div className="pt-3 border-t border-[#F5F2EB]/[0.13] space-y-2.5">
                 <ProjectTypeChips
                   detectedTypes={detectedTypes}
                   selectedTypes={effectiveSelectedTypes}
@@ -1452,7 +1633,7 @@ export default function ExplodeLandingPage() {
                   <div
                     role="alert"
                     data-testid="analyze-status-alert"
-                    className="rounded-md border border-primary/70 bg-primary/10 px-3 py-2 font-mono-stitch text-[11px] text-primary"
+                    className="rounded-md border border-[#FF4D2A]/70 bg-[#FF4D2A]/10 px-3.5 py-2 text-[13px] text-[#FF4D2A]"
                   >
                     {alertMessage}
                   </div>
@@ -1463,20 +1644,20 @@ export default function ExplodeLandingPage() {
             {/* Interactive Extracted Parts grouped under From Message, Universal, and <Type> specific */}
             <div className="space-y-4" data-testid="mobile-exploded-parts">
               {model.wordParts.length > 0 && (
-                <section className="space-y-2" aria-label="From client message">
-                  <h2 className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-on-surface-variant px-0.5">
+                <section className="space-y-2.5" aria-label="From client message">
+                  <h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#969188] px-0.5">
                     From message
                   </h2>
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {model.wordParts.map((part) => {
                       const isVague = part.status === 'VAGUE';
                       const isClear = part.status === 'CLEAR';
                       const isTooltipActive = mobileTooltipPartId === part.id;
                       const borderStyle = isVague
-                        ? 'border-primary/70'
+                        ? 'border-[#FF4D2A]/75'
                         : isClear
-                          ? 'border-white/30'
-                          : 'border-white/25 border-dashed';
+                          ? 'border-[#F5F2EB]/[0.26]'
+                          : 'border-[#F5F2EB]/[0.18] border-dashed';
                       return (
                         <button
                           key={part.id}
@@ -1496,28 +1677,28 @@ export default function ExplodeLandingPage() {
                               setMobileTooltipPartId(part.id);
                             }
                           }}
-                          className={`relative w-full explode-glass rounded-lg border px-4 py-3 text-left transition-colors hover:border-primary ${isTooltipActive ? 'z-50 border-primary' : 'z-10'
+                          className={`relative w-full explode-glass rounded-md border px-4 py-3.5 text-left transition-colors hover:border-[#FF4D2A] ${isTooltipActive ? 'z-50 border-[#FF4D2A]' : 'z-10'
                             } ${borderStyle}`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
                             <span
-                              className={`font-mono-stitch text-[10px] tracking-wider ${isVague
-                                  ? 'text-primary'
+                              className={`font-mono-stitch text-[11px] tracking-wider ${isVague
+                                  ? 'text-[#FF4D2A]'
                                   : isClear
-                                    ? 'text-on-success-container'
-                                    : 'text-on-surface-variant'
+                                    ? 'text-[#F5F2EB]'
+                                    : 'text-[#C9C4BA]'
                                 }`}
                             >
                               {part.category}
                             </span>
-                            <span className="font-mono-stitch text-[10px] uppercase text-on-surface-variant">
+                            <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-[#C9C4BA]">
                               {part.answered ? 'RESOLVED' : part.status}
                             </span>
                           </div>
-                          <div className="text-[17px] font-semibold leading-[24px] tracking-[-0.01em] text-on-surface">
+                          <div className="text-[18px] font-semibold leading-snug tracking-[-0.01em] text-[#F5F2EB]">
                             “{part.label}”
                           </div>
-                          <p className="mt-1 text-[12px] text-on-surface-variant line-clamp-1">
+                          <p className="mt-1 text-[13.5px] text-[#C9C4BA] line-clamp-1">
                             {part.reason}
                           </p>
                         </button>
@@ -1532,26 +1713,26 @@ export default function ExplodeLandingPage() {
                   key={grp.group}
                   data-slot-group={grp.group}
                   aria-label={grp.heading}
-                  className="space-y-2"
+                  className="space-y-2.5"
                 >
                   <div className="flex items-center justify-between gap-2 px-0.5">
-                    <h2 className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-primary">
+                    <h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#FF4D2A]">
                       {grp.heading}
                     </h2>
-                    <span className="font-mono-stitch text-[10px] text-on-surface-variant">
+                    <span className="font-mono-stitch text-[12px] tabular-nums text-[#969188]">
                       {grp.slots.length} {grp.slots.length === 1 ? 'item' : 'items'}
                     </span>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {grp.slots.map((part) => {
                       const isVague = part.status === 'VAGUE';
                       const isClear = part.status === 'CLEAR';
                       const isTooltipActive = mobileTooltipPartId === part.id;
                       const borderStyle = isVague
-                        ? 'border-primary/70'
+                        ? 'border-[#FF4D2A]/75'
                         : isClear
-                          ? 'border-white/30'
-                          : 'border-white/25 border-dashed';
+                          ? 'border-[#F5F2EB]/[0.26]'
+                          : 'border-[#F5F2EB]/[0.18] border-dashed';
                       return (
                         <button
                           key={part.id}
@@ -1571,28 +1752,28 @@ export default function ExplodeLandingPage() {
                               setMobileTooltipPartId(part.id);
                             }
                           }}
-                          className={`relative w-full explode-glass rounded-lg border px-4 py-3 text-left transition-colors hover:border-primary ${isTooltipActive ? 'z-50 border-primary' : 'z-10'
+                          className={`relative w-full explode-glass rounded-md border px-4 py-3.5 text-left transition-colors hover:border-[#FF4D2A] ${isTooltipActive ? 'z-50 border-[#FF4D2A]' : 'z-10'
                             } ${borderStyle}`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
                             <span
-                              className={`font-mono-stitch text-[10px] tracking-wider ${isVague
-                                  ? 'text-primary'
+                              className={`font-mono-stitch text-[11px] tracking-wider ${isVague
+                                  ? 'text-[#FF4D2A]'
                                   : isClear
-                                    ? 'text-on-success-container'
-                                    : 'text-on-surface-variant'
+                                    ? 'text-[#F5F2EB]'
+                                    : 'text-[#C9C4BA]'
                                 }`}
                             >
                               {part.tag}
                             </span>
-                            <span className="font-mono-stitch text-[10px] uppercase text-on-surface-variant">
+                            <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-[#C9C4BA]">
                               {part.answered ? 'RESOLVED' : part.status}
                             </span>
                           </div>
-                          <div className="text-[15px] font-semibold text-on-surface">
+                          <div className="text-[16px] font-semibold text-[#F5F2EB]">
                             {part.fullLabel || part.label}
                           </div>
-                          <p className="mt-1 text-[12px] text-on-surface-variant line-clamp-1">
+                          <p className="mt-1 text-[13.5px] text-[#C9C4BA] line-clamp-1">
                             {part.status === 'CLEAR'
                               ? part.answer || part.reason
                               : 'To be confirmed'}
@@ -1605,18 +1786,18 @@ export default function ExplodeLandingPage() {
               ))}
             </div>
 
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2.5 pt-1">
+              <div className="flex items-center gap-2.5">
                 {replies.length > 0 && (
                   <button
                     id="explode-view-replies-btn"
                     data-testid="explode-view-replies-btn"
                     type="button"
                     onClick={handleViewReplies}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-md border border-primary/45 bg-primary/10 font-label text-[14px] font-medium text-on-surface hover:border-primary transition-colors"
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded border border-[#F5F2EB]/[0.20] bg-[#141417] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors"
                   >
                     <span>Replies</span>
-                    <span className="font-mono-stitch text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary">
+                    <span className="font-mono-stitch text-[12px] px-1.5 py-0.5 rounded bg-[#1C1C21] text-[#F5F2EB] tabular-nums">
                       {replies.length}
                     </span>
                   </button>
@@ -1626,7 +1807,7 @@ export default function ExplodeLandingPage() {
                   data-testid="explode-paste-reply-btn"
                   type="button"
                   onClick={handleOpenNewReplyModal}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md border border-white/20 bg-white/[0.04] font-label text-[14px] font-medium text-on-surface hover:border-primary/80 transition-colors"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded border border-[#F5F2EB]/[0.20] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#FF4D2A]/80 transition-colors"
                 >
                   <span>Paste client reply</span>
                 </button>
@@ -1635,7 +1816,7 @@ export default function ExplodeLandingPage() {
                 id="explode-generate-brief-btn"
                 type="button"
                 onClick={() => setPhase(EXPLODE_STATES.BRIEF)}
-                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-primary text-on-primary font-label text-[14px] font-semibold hover:opacity-90 transition-opacity shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[46px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] font-semibold hover:bg-[#FF6647] transition-colors"
               >
                 <span>Generate brief</span>
                 <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
@@ -1652,7 +1833,7 @@ export default function ExplodeLandingPage() {
           </main>
         )}
 
-        {phase === EXPLODE_STATES.EXPLODED && mobileTooltipPart && (
+        {phase === EXPLODE_STATES.EXPLODED && mobileTooltipPart && !anyModalOrIntroOpen && (
           <ExplodeTooltipPortal
             part={mobileTooltipPart}
             anchorEl={mobilePartRefs.current.get(mobileTooltipPart.id) || null}
@@ -1685,6 +1866,8 @@ export default function ExplodeLandingPage() {
             feedbackMsg={feedbackMsg}
             onCopyBrief={handleCopyBrief}
             onDownloadMd={handleDownloadMd}
+            onExportPdf={handleExportPdf}
+            onOpenFollowUp={() => setFollowUpModalOpen(true)}
             onBackToExploded={() => setPhase(EXPLODE_STATES.EXPLODED)}
             onStartOver={() => {
               setFocusedPartId(null);
@@ -1695,26 +1878,44 @@ export default function ExplodeLandingPage() {
           />
         )}
 
-        <ClientReplyModal
-          open={replyModalOpen}
-          model={modelForReplyModal}
-          turn={replies.length + 1}
-          editingReply={editingReply}
-          backendOnline={Boolean(serverHealth?.ok)}
-          onApply={handleApplyRescan}
-          onClose={() => {
-            setEditingReply(null);
-            setReplyModalOpen(false);
-          }}
-        />
+        <Suspense fallback={null}>
+          {followUpModalOpen && (
+            <FollowUpComposerModal
+              open={followUpModalOpen}
+              model={model}
+              onCopied={showFeedback}
+              onClose={() => setFollowUpModalOpen(false)}
+            />
+          )}
 
-        <ReplyProvenanceModal
-          citation={activeCitation}
-          replies={replies}
-          allCitations={allBriefCitations}
-          onEditReply={handleEditReply}
-          onClose={() => setActiveCitation(null)}
-        />
+          {replyModalOpen && (
+            <ClientReplyModal
+              open={replyModalOpen}
+              model={modelForReplyModal}
+              turn={replies.length + 1}
+              editingReply={editingReply}
+              existingReplies={replies}
+              backendOnline={Boolean(serverHealth?.ok)}
+              onApply={handleApplyRescan}
+              onClose={() => {
+                setEditingReply(null);
+                setReplyModalOpen(false);
+              }}
+            />
+          )}
+
+          {activeCitation && (
+            <ReplyProvenanceModal
+              citation={activeCitation}
+              replies={replies}
+              allCitations={allBriefCitations}
+              onEditReply={handleEditReply}
+              onClose={() => setActiveCitation(null)}
+            />
+          )}
+        </Suspense>
+
+        <PrintableBrief model={model} />
 
         <div aria-hidden="true" className="h-2" />
       </div>
@@ -1779,16 +1980,25 @@ export default function ExplodeLandingPage() {
       />
 
       {/* =====================================================================
-          1. START STATE: Single Centered Prompt Bar (nothing else on screen)
+          1. START STATE: Single Centered Prompt Bar
          ===================================================================== */}
       {phase === EXPLODE_STATES.IDLE && (
-        <main className="fixed inset-0 z-20 flex flex-col items-center justify-center px-8">
-          <h1 className="sr-only">ClearScope — Turn vague requests into clear decisions</h1>
-          <div className="w-[740px] max-w-[84vw]">
-            <article className="relative explode-glass border border-white/15 rounded-xl p-7 text-left">
-              <header className="flex items-center justify-between mb-3">
-                <span className="font-mono-stitch text-[11px] uppercase tracking-[0.16em] text-on-surface-variant">
+        <main className="fixed inset-0 z-20 flex flex-col items-center justify-center px-6 sm:px-8">
+          <div className="w-full max-w-[900px]">
+            <h1 className="font-sans text-[28px] lg:text-[38px] leading-[1.14] font-semibold tracking-[-0.025em] text-[#F5F2EB] mb-5 text-left">
+              Turn vague client requests into clear decisions.
+            </h1>
+            <article className="relative explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-7 sm:p-9 text-left">
+              <header className="flex items-center justify-between mb-3.5">
+                <span className="font-sans text-[12px] sm:text-[13px] font-medium uppercase tracking-[0.14em] text-[#969188]">
                   ORIGINAL CLIENT MESSAGE
+                </span>
+                <span
+                  className={`font-mono-stitch text-[12px] sm:text-[13px] tabular-nums ${
+                    text.length >= MAX_PROMPT_CHARS ? 'text-[#FF4D2A]' : 'text-[#969188]'
+                  }`}
+                >
+                  {text.length.toLocaleString()} / {MAX_PROMPT_CHARS.toLocaleString()}
                 </span>
               </header>
 
@@ -1798,7 +2008,8 @@ export default function ExplodeLandingPage() {
               <textarea
                 ref={promptInputRef}
                 id="explode-prompt-input"
-                rows={2}
+                rows={3}
+                maxLength={MAX_PROMPT_CHARS}
                 value={text}
                 onChange={(e) => handleChangeText(e.target.value)}
                 onKeyDown={(e) => {
@@ -1808,20 +2019,20 @@ export default function ExplodeLandingPage() {
                   }
                 }}
                 placeholder="Paste any client message to explode it into parts..."
-                className="w-full resize-none bg-transparent border-0 p-0 mb-4 text-[24px] font-medium leading-[34px] tracking-[-0.02em] text-on-surface focus:ring-0 focus:outline-none placeholder:text-on-surface-variant/55"
+                className="w-full min-h-[136px] resize-none bg-transparent border-0 p-0 mb-5 text-2xl sm:text-[26px] font-medium leading-snug tracking-[-0.02em] text-[#F5F2EB] focus:ring-0 focus:outline-none placeholder:text-[#969188]"
               />
 
               {alertMessage && (
                 <div
                   role="alert"
                   data-testid="analyze-status-alert"
-                  className="mb-3 rounded-md border border-primary/70 bg-primary/10 px-3.5 py-2.5 font-mono-stitch text-[12px] text-primary"
+                  className="mb-4 rounded-md border border-[#FF4D2A]/70 bg-[#FF4D2A]/10 px-4 py-3 text-[14px] text-[#FF4D2A]"
                 >
                   {alertMessage}
                 </div>
               )}
 
-              <div className="py-3 border-t border-white/10">
+              <div className="py-4 border-t border-[#F5F2EB]/[0.13]">
                 <ProjectTypeChips
                   detectedTypes={detectedTypes}
                   selectedTypes={effectiveSelectedTypes}
@@ -1832,20 +2043,20 @@ export default function ExplodeLandingPage() {
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 pt-3 border-t border-white/10">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[12px] text-on-surface-variant mr-1">
-                    Samples:
-                  </span>
-                  {EXPLODE_SAMPLES.map((s) => (
-                    <button
-                      key={s.label}
-                      type="button"
-                      onClick={() => handleSelectSample(s.sample)}
-                      className="px-2.5 py-1 rounded border border-white/15 bg-white/[0.03] text-[12px] font-medium text-on-surface-variant hover:border-primary/70 hover:text-on-surface transition-colors"
-                    >
-                      {s.label}
-                    </button>
+              <div className="flex items-center justify-between gap-4 pt-4 border-t border-[#F5F2EB]/[0.13]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] text-[#C9C4BA]">
+                  <span>Samples:</span>
+                  {EXPLODE_SAMPLES.map((s, idx) => (
+                    <span key={s.label} className="inline-flex items-center gap-2.5">
+                      {idx > 0 && <span className="text-[#969188]" aria-hidden="true">/</span>}
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSample(s.sample)}
+                        className="text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:underline underline-offset-4 decoration-[#F5F2EB]/30 transition-colors"
+                      >
+                        {s.label}
+                      </button>
+                    </span>
                   ))}
                 </div>
 
@@ -1854,7 +2065,7 @@ export default function ExplodeLandingPage() {
                   type="button"
                   disabled={!text.trim() || isTransitioning || rateLimitActive}
                   onClick={triggerExplode}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-primary text-on-primary font-label text-[14px] font-semibold hover:opacity-90 disabled:opacity-45 transition-opacity shrink-0 shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
+                  className="inline-flex items-center justify-center gap-2 px-7 py-3 min-h-[46px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] sm:text-[16px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
                 >
                   <span>{rateLimitActive ? `Try again in ${rateLimitSeconds}s` : 'Analyse'}</span>
                   <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
@@ -1915,21 +2126,21 @@ export default function ExplodeLandingPage() {
 
             const borderStyle = isVague
               ? isHovered
-                ? 'border-primary shadow-[0_0_26px_-6px_rgba(240,112,48,0.65)]'
-                : 'border-primary/70'
+                ? 'border-[#FF4D2A]'
+                : 'border-[#FF4D2A]/75'
               : isClear
                 ? isHovered
-                  ? 'border-on-success-container shadow-[0_0_22px_-8px_rgba(134,239,172,0.5)]'
-                  : 'border-white/35'
+                  ? 'border-[#F5F2EB]/75'
+                  : 'border-[#F5F2EB]/[0.26]'
                 : isHovered
-                  ? 'border-white/70 border-dashed'
-                  : 'border-white/25 border-dashed';
+                  ? 'border-[#F5F2EB]/65 border-dashed'
+                  : 'border-[#F5F2EB]/[0.20] border-dashed';
 
             const bracketColor = isVague
-              ? 'border-primary'
+              ? 'border-[#FF4D2A]'
               : isClear
-                ? 'border-on-success-container'
-                : 'border-white/50';
+                ? 'border-[#F5F2EB]/65'
+                : 'border-[#C9C4BA]/60';
 
             const bracketOffset = isHovered ? '-8px' : '-13px';
 
@@ -2031,22 +2242,22 @@ export default function ExplodeLandingPage() {
                       {/* Mono ID Tag row */}
                       <div className="flex items-center justify-between gap-1.5">
                         <span
-                          className={`font-mono-stitch text-[10px] tracking-wider ${isVague
-                              ? 'text-primary'
+                          className={`font-mono-stitch text-[10.5px] tracking-wider ${isVague
+                              ? 'text-[#FF4D2A]'
                               : isClear
-                                ? 'text-on-success-container'
-                                : 'text-on-surface-variant'
+                                ? 'text-[#F5F2EB]'
+                                : 'text-[#C9C4BA]'
                             }`}
                         >
                           {part.tag}
                         </span>
                         <span
                           aria-hidden="true"
-                          className={`w-1.5 h-1.5 rounded-full ${isVague
-                              ? 'bg-primary'
+                          className={`w-1.5 h-1.5 rounded-none ${isVague
+                              ? 'bg-[#FF4D2A]'
                               : isClear
-                                ? 'bg-on-success-container'
-                                : 'bg-white/35'
+                                ? 'bg-[#F5F2EB]'
+                                : 'bg-[#C9C4BA]/60'
                             }`}
                         />
                       </div>
@@ -2054,19 +2265,19 @@ export default function ExplodeLandingPage() {
                       {/* Word / Area Main Label */}
                       <div
                         className={`truncate ${part.kind === 'word'
-                            ? 'text-[17px] font-semibold leading-[22px] tracking-[-0.015em] text-on-surface'
-                            : 'text-[14px] leading-[18px] font-semibold text-on-surface'
+                            ? 'text-[18px] font-semibold leading-[23px] tracking-[-0.015em] text-[#F5F2EB]'
+                            : 'text-[15px] leading-[20px] font-semibold text-[#F5F2EB]'
                           }`}
                       >
                         {part.kind === 'word' ? `“${part.label}”` : part.label}
                       </div>
 
                       {/* Category / Status Footer */}
-                      <div className="flex items-center justify-between gap-1 font-mono-stitch text-[9px] tracking-[0.12em] uppercase text-on-surface-variant">
+                      <div className="flex items-center justify-between gap-1 font-sans text-[11px] font-medium tracking-[0.06em] uppercase text-[#C9C4BA]">
                         <span className="truncate">
                           {part.kind === 'word' ? 'From brief' : part.groupHeading || 'Universal'}
                         </span>
-                        <span className={isMissing ? 'text-white/45' : ''}>
+                        <span className={isMissing ? 'text-[#969188]' : ''}>
                           {part.answered ? 'RESOLVED' : part.status}
                         </span>
                       </div>
@@ -2080,7 +2291,7 @@ export default function ExplodeLandingPage() {
       )}
 
       {/* Portal tooltip rendered directly on document.body (z-index: 9999, pointer-events: none) */}
-      {phase === EXPLODE_STATES.EXPLODED && hoveredPart && (
+      {phase === EXPLODE_STATES.EXPLODED && hoveredPart && !anyModalOrIntroOpen && (
         <ExplodeTooltipPortal
           part={hoveredPart}
           anchorEl={partOuterRefs.current.get(hoveredPart.id) || null}
@@ -2118,6 +2329,8 @@ export default function ExplodeLandingPage() {
           feedbackMsg={feedbackMsg}
           onCopyBrief={handleCopyBrief}
           onDownloadMd={handleDownloadMd}
+          onExportPdf={handleExportPdf}
+          onOpenFollowUp={() => setFollowUpModalOpen(true)}
           onBackToExploded={triggerExplode}
           onStartOver={handleReassemble}
           onOpenReplyModal={handleOpenNewReplyModal}
@@ -2125,26 +2338,44 @@ export default function ExplodeLandingPage() {
         />
       )}
 
-      <ClientReplyModal
-        open={replyModalOpen}
-        model={modelForReplyModal}
-        turn={replies.length + 1}
-        editingReply={editingReply}
-        backendOnline={Boolean(serverHealth?.ok)}
-        onApply={handleApplyRescan}
-        onClose={() => {
-          setEditingReply(null);
-          setReplyModalOpen(false);
-        }}
-      />
+      <Suspense fallback={null}>
+        {followUpModalOpen && (
+          <FollowUpComposerModal
+            open={followUpModalOpen}
+            model={model}
+            onCopied={showFeedback}
+            onClose={() => setFollowUpModalOpen(false)}
+          />
+        )}
 
-      <ReplyProvenanceModal
-        citation={activeCitation}
-        replies={replies}
-        allCitations={allBriefCitations}
-        onEditReply={handleEditReply}
-        onClose={() => setActiveCitation(null)}
-      />
+        {replyModalOpen && (
+          <ClientReplyModal
+            open={replyModalOpen}
+            model={modelForReplyModal}
+            turn={replies.length + 1}
+            editingReply={editingReply}
+            existingReplies={replies}
+            backendOnline={Boolean(serverHealth?.ok)}
+            onApply={handleApplyRescan}
+            onClose={() => {
+              setEditingReply(null);
+              setReplyModalOpen(false);
+            }}
+          />
+        )}
+
+        {activeCitation && (
+          <ReplyProvenanceModal
+            citation={activeCitation}
+            replies={replies}
+            allCitations={allBriefCitations}
+            onEditReply={handleEditReply}
+            onClose={() => setActiveCitation(null)}
+          />
+        )}
+      </Suspense>
+
+      <PrintableBrief model={model} />
     </div>
   );
 }

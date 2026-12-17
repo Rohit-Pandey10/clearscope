@@ -97,7 +97,8 @@ npm run dev             # frontend on http://localhost:5173 (proxies /api) + bac
 Full contract in [`backend/API.md`](backend/API.md). Key endpoints:
 
 - `GET /api/health` — Returns `{ "ok": true, "drafts": <boolean> }`
-- `POST /api/analyze` — Accepts `{ "text": "<client message>" }` (max 5,000 chars) and returns verified `items`, `baseline`, ranked `questions`, `brief`, `checklist`, `rejected`, and `meta`.
+- `POST /api/analyze` — Accepts `{ "text": "<client message>" }` (max 4,000 chars) and returns verified `items`, `baseline`, ranked `questions`, `brief`, `checklist`, `rejected`, and `meta`.
+- `POST /api/rescan` — Accepts `{ "replyText": "<follow-up reply>", ... }` (max 4,000 chars) and returns verbatim-verified `promotions`, `partial`, `rejected`, and clarity `diff`.
 - `POST /api/drafts` & `GET /api/drafts/:id` — Optional 30-day TTL draft persistence (when `MONGODB_URI` is configured).
 - `GET /api/auth/url`, `GET /api/auth/me`, `POST /api/auth/logout`, `GET/PUT/DELETE /api/workspace` — Optional Google OAuth and cloud workspace sync.
 

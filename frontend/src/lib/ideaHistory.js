@@ -94,6 +94,11 @@ export function buildIdeaThread({
   rawApiData = null,
   wordAnswers = {},
   baselineAnswers = {},
+  selectedTypes = null,
+  detectedTypes = [],
+  replies = [],
+  citations = {},
+  clarityDiff = null,
   now = new Date().toISOString(),
 }) {
   const cleanPrompt = String(promptText || '').trim();
@@ -104,6 +109,10 @@ export function buildIdeaThread({
     rawApiData,
     wordAnswers,
     baselineAnswers,
+    selectedTypes,
+    citations,
+    replies,
+    clarityDiff,
   });
 
   const baseTime = Date.parse(now) || Date.now();
@@ -196,12 +205,27 @@ export function buildIdeaThread({
     messages.push(makeBriefMessage(model, ts(step)));
   }
 
+  const persistedSelectedTypes = Array.isArray(selectedTypes)
+    ? selectedTypes
+    : Array.isArray(model.selectedTypes) && model.selectedTypes.length > 0
+      ? model.selectedTypes
+      : null;
+  const persistedDetectedTypes =
+    Array.isArray(detectedTypes) && detectedTypes.length > 0
+      ? detectedTypes
+      : model.detectedTypes || [];
+
   return {
     id: id || makeId('idea'),
     title: deriveIdeaTitle(cleanPrompt),
     promptText: cleanPrompt,
     wordAnswers: { ...wordAnswers },
     baselineAnswers: { ...baselineAnswers },
+    selectedTypes: persistedSelectedTypes,
+    detectedTypes: persistedDetectedTypes,
+    replies: Array.isArray(replies) ? replies : [],
+    citations: citations && typeof citations === 'object' ? citations : {},
+    clarityDiff: clarityDiff && typeof clarityDiff === 'object' ? clarityDiff : null,
     clarityScore: model.clarityScore,
     counts: {
       objects: model.counts.objects,
@@ -218,14 +242,40 @@ export function buildIdeaThread({
 /**
  * Syncs an answer recorded in the Explode HUD into an existing Idea History record.
  */
-export function syncExplodeAnswerToIdea(idea, { part, answerText, wordAnswers, baselineAnswers, rawApiData = null, now = new Date().toISOString() }) {
+export function syncExplodeAnswerToIdea(
+  idea,
+  {
+    part,
+    answerText,
+    wordAnswers,
+    baselineAnswers,
+    selectedTypes = undefined,
+    detectedTypes = undefined,
+    replies = undefined,
+    citations = undefined,
+    clarityDiff = undefined,
+    rawApiData = null,
+    now = new Date().toISOString(),
+  }
+) {
   if (!idea || !part) return idea;
   const cleanAnswer = String(answerText || '').trim();
+  const effectiveSelectedTypes =
+    selectedTypes !== undefined ? selectedTypes : (Array.isArray(idea.selectedTypes) ? idea.selectedTypes : null);
+  const effectiveDetectedTypes =
+    detectedTypes !== undefined ? detectedTypes : (Array.isArray(idea.detectedTypes) ? idea.detectedTypes : []);
+  const effectiveReplies = replies !== undefined ? replies : (Array.isArray(idea.replies) ? idea.replies : []);
+  const effectiveCitations = citations !== undefined ? citations : (idea.citations || {});
+  const effectiveClarityDiff = clarityDiff !== undefined ? clarityDiff : (idea.clarityDiff || null);
   const nextModel = buildExplodedModel({
     rawText: idea.promptText,
     rawApiData,
     wordAnswers,
     baselineAnswers,
+    selectedTypes: effectiveSelectedTypes,
+    citations: effectiveCitations,
+    replies: effectiveReplies,
+    clarityDiff: effectiveClarityDiff,
   });
   const baseTime = Date.parse(now) || Date.now();
   const ts = (offsetMs) => new Date(baseTime + offsetMs).toISOString();
@@ -286,6 +336,11 @@ export function syncExplodeAnswerToIdea(idea, { part, answerText, wordAnswers, b
     ...idea,
     wordAnswers: { ...wordAnswers },
     baselineAnswers: { ...baselineAnswers },
+    selectedTypes: effectiveSelectedTypes,
+    detectedTypes: effectiveDetectedTypes,
+    replies: effectiveReplies,
+    citations: effectiveCitations,
+    clarityDiff: effectiveClarityDiff,
     clarityScore: nextModel.clarityScore,
     counts: {
       objects: nextModel.counts.objects,
@@ -317,11 +372,19 @@ export function processChatReply({
 
   const currentWordAnswers = { ...(idea.wordAnswers || {}) };
   const currentBaselineAnswers = { ...(idea.baselineAnswers || {}) };
+  const currentSelectedTypes = Array.isArray(idea.selectedTypes) ? idea.selectedTypes : null;
+  const currentCitations = idea.citations || {};
+  const currentReplies = Array.isArray(idea.replies) ? idea.replies : [];
+  const currentClarityDiff = idea.clarityDiff || null;
   const prevModel = buildExplodedModel({
     rawText: idea.promptText,
     rawApiData,
     wordAnswers: currentWordAnswers,
     baselineAnswers: currentBaselineAnswers,
+    selectedTypes: currentSelectedTypes,
+    citations: currentCitations,
+    replies: currentReplies,
+    clarityDiff: currentClarityDiff,
   });
 
   const nextMessages = [...(Array.isArray(idea.messages) ? idea.messages : [])];
@@ -368,6 +431,10 @@ export function processChatReply({
       rawApiData,
       wordAnswers: nextWordAnswers,
       baselineAnswers: nextBaselineAnswers,
+      selectedTypes: currentSelectedTypes,
+      citations: currentCitations,
+      replies: currentReplies,
+      clarityDiff: currentClarityDiff,
     });
     const updatedPart = nextModel.parts.find((p) => p.id === targetPart.id) || targetPart;
 
@@ -461,6 +528,10 @@ export function processChatReply({
     rawApiData,
     wordAnswers: currentWordAnswers,
     baselineAnswers: currentBaselineAnswers,
+    selectedTypes: currentSelectedTypes,
+    citations: currentCitations,
+    replies: currentReplies,
+    clarityDiff: currentClarityDiff,
   });
 
   nextMessages.push({

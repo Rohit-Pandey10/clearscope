@@ -1,9 +1,9 @@
 /* Experimental "/explode" Technical HUD Prompt Explorer Styles (isolated from other routes) */
 
 .explode-root {
-  background-color: #0A0A0A;
-  color: #F5F5F5;
-  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: #0C0C0E;
+  color: #F5F2EB;
+  font-family: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 /* Subtle optical vignette over the particle wave canvas */
@@ -17,21 +17,18 @@
   );
 }
 
-/* Core ClearScope dark glass panel (#141414 @ 85%) */
+/* Core ClearScope warm dark surface (#141417) */
 .explode-glass {
-  background-color: rgba(20, 20, 20, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  box-shadow:
-    0 20px 54px -20px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  background-color: rgba(20, 20, 23, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .explode-hud-chip {
-  background-color: rgba(20, 20, 20, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: rgba(20, 20, 23, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(245, 242, 235, 0.13);
 }
 
 /* Floating exploded part wrapper: raise above siblings on hover or keyboard focus */
@@ -51,24 +48,15 @@
 }
 
 .explode-part-card {
-  background-color: rgba(18, 18, 18, 0.88);
+  background-color: rgba(20, 20, 23, 0.92);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), border-color 200ms ease-out, box-shadow 220ms ease-out;
 }
 
-/* Gentle orange scanning pulse for VAGUE parts (opacity-only, GPU friendly) */
-@keyframes explode-vague-pulse {
-  0%, 100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 0.9;
-  }
-}
-
+/* Static accent border for VAGUE parts (no idle pulsing / glow animations) */
 .explode-vague-pulse-ring {
-  animation: explode-vague-pulse 2.4s ease-in-out infinite;
+  opacity: 0.72;
 }
 
 /* Corner brackets that tighten inward on hover */
@@ -83,7 +71,7 @@
     #2563EB 0%,
     #38BDF8 34%,
     #F59E0B 68%,
-    #F07030 100%
+    #FF4D2A 100%
   );
 }
 

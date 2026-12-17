@@ -2,4 +2,6 @@ backend/eval
 backend/test
 backend/fixtures
 frontend/src/test
+public/assets/aistudio
+stitch_clearscope_scroll_driven_landing_page
 .DS_Store

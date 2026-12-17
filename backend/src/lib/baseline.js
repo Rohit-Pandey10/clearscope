@@ -8,9 +8,17 @@ export const BASELINE_KEYS = BASELINE.map((b) => b.key);
 const MONTH = '(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*';
 export const DATE_RE = new RegExp(
   `\\b(\\d{1,2}(st|nd|rd|th)?\\s*(of\\s+)?${MONTH}|${MONTH}\\s*\\d{1,2}(st|nd|rd|th)?|\\d{1,2}[/\\-.]\\d{1,2}([/\\-.]\\d{2,4})?|(within|in|by)\\s+\\d+\\s*(day|week|month|din|hafte|hafta|mahina|mahine)s?|\\d+\\s*(day|week|month|din|hafte|hafta|mahina|mahine)s?|by\\s+(mon|tue|wed|thu|fri|sat|sun|tomorrow|today|next\\s+(?:mon|tue|wed|thu|fri|sat|sun))[a-z]*|deadline|eod|eow)\\b`, 'i');
-export const BUDGET_RE = /([$\u20B9\u20AC\u00A3]\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?)|\b(rs\.?|inr|usd|eur)\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?|\d[\d,]*(?:\.\d+)?\s?(k|lakh|lakhs|rupees|dollars|usd|inr)\b|\bbudget\b[^.,\n]*\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?/i;
+export const BUDGET_RE =
+  /([$\u20B9\u20AC\u00A3]\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?)|\b(rs\.?|inr|usd|eur)\s?\d[\d,]*(?:\.\d+)?(?:\s?[kKmM]\b)?|\d[\d,]*(?:\.\d+)?\s?(k|lakh|lakhs|crore|crores|million|rupees|dollars|usd|inr)\b|\bbudget\b[^.,\n]*?(?:[$\u20B9\u20AC\u00A3]\s*)?\d[\d,]*(?:\.\d+)?(?:\s?k\b)?(?!\s*(?:m|mo|mos|months?|min|mins|minutes?|w|wk|wks|weeks?|d|days?|y|yr|yrs|years?|h|hr|hrs|hours?|pages?|screens?|users?|products?|items?|skus?|revisions?|rounds?)\b)/i;
 const CONTENT_RE = /\b(copy|copywriting|content|text|script|images?|photos?|videos?|logo|logos|brand\w*|colou?rs?|fonts?|assets?|graphics?|material|written|write)\b/i;
+const NEGATED_ACCEPT_RE =
+  /\b(?:not|never|no|without|before|won't|will\s+not|can't|cannot|don't|do\s+not|doesn't|does\s+not|isn't|is\s+not|aren't|are\s+not|refuse\s+to|hold(?:ing)?\s+off\s+on)\s+(?:be\s+|on\s+|any\s+|final\s+)?(?:sign(?:ing)?[- ]?off|approv\w*|accept\w*|review(?:ing)?)\b/gi;
 const ACCEPT_RE = /\b(revisions?|rounds? of|sign(?:ing)?[- ]?off|approv\w*|accept\w*|done when|complete when|delivered as|testing|qa)\b/i;
+
+export function hasAffirmativeAcceptance(quote) {
+  const scrubbed = String(quote ?? '').replace(NEGATED_ACCEPT_RE, ' ');
+  return ACCEPT_RE.test(scrubbed);
+}
 
 // Domain-specific plausibility guards (used alongside verbatim quote verification)
 const DOMAIN_GUARDS = {
@@ -94,7 +102,7 @@ export function guardFor(baselineKey, quote) {
     case 'timeline': return DATE_RE.test(quote) ? { ok: true } : fail('No concrete date or duration in this quote.');
     case 'budget': return BUDGET_RE.test(quote) ? { ok: true } : fail('No concrete amount in this quote.');
     case 'content': return CONTENT_RE.test(quote) ? { ok: true } : fail('Quote does not say who supplies content or assets.');
-    case 'acceptance': return ACCEPT_RE.test(quote) ? { ok: true } : fail('Quote does not state how completion is decided.');
+    case 'acceptance': return hasAffirmativeAcceptance(quote) ? { ok: true } : fail('Quote does not state how completion is decided.');
     default: {
       const domainGuard = DOMAIN_GUARDS[baselineKey];
       if (domainGuard) {

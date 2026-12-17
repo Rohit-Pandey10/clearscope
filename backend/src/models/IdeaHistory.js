@@ -95,6 +95,26 @@ function sanitizeMessages(rawMessages) {
   return out;
 }
 
+function sanitizeTypeList(raw) {
+  if (!Array.isArray(raw)) return [];
+  const allowed = new Set(['marketing', 'webapp', 'ecommerce', 'mobile']);
+  return [...new Set(raw.map((t) => String(t || '').trim().toLowerCase()).filter((t) => allowed.has(t)))].slice(0, 4);
+}
+
+function sanitizeRepliesList(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 50)
+    .map((r) => sanitizePlainValue(r))
+    .filter((r) => r && typeof r === 'object' && typeof r.id === 'string' && typeof r.text === 'string');
+}
+
+function sanitizeCitationsMap(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const sanitized = sanitizePlainValue(raw);
+  return sanitized && typeof sanitized === 'object' && !Array.isArray(sanitized) ? sanitized : {};
+}
+
 export function sanitizeIdeaPayload(raw, { partial = false } = {}) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 
@@ -119,6 +139,29 @@ export function sanitizeIdeaPayload(raw, { partial = false } = {}) {
 
   if (!partial || raw.baselineAnswers !== undefined) {
     out.baselineAnswers = sanitizeStringMap(raw.baselineAnswers);
+  }
+
+  if (!partial || raw.selectedTypes !== undefined) {
+    out.selectedTypes = Array.isArray(raw.selectedTypes) ? sanitizeTypeList(raw.selectedTypes) : null;
+  }
+
+  if (!partial || raw.detectedTypes !== undefined) {
+    out.detectedTypes = sanitizeTypeList(raw.detectedTypes);
+  }
+
+  if (!partial || raw.replies !== undefined) {
+    out.replies = sanitizeRepliesList(raw.replies);
+  }
+
+  if (!partial || raw.citations !== undefined) {
+    out.citations = sanitizeCitationsMap(raw.citations);
+  }
+
+  if (!partial || raw.clarityDiff !== undefined) {
+    out.clarityDiff =
+      raw.clarityDiff && typeof raw.clarityDiff === 'object' && !Array.isArray(raw.clarityDiff)
+        ? sanitizePlainValue(raw.clarityDiff)
+        : null;
   }
 
   if (!partial || raw.clarityScore !== undefined) {
@@ -147,6 +190,11 @@ function toPublicIdea(doc) {
     promptText: doc.promptText,
     wordAnswers: doc.wordAnswers || {},
     baselineAnswers: doc.baselineAnswers || {},
+    selectedTypes: Array.isArray(doc.selectedTypes) ? doc.selectedTypes : null,
+    detectedTypes: Array.isArray(doc.detectedTypes) ? doc.detectedTypes : [],
+    replies: Array.isArray(doc.replies) ? doc.replies : [],
+    citations: doc.citations || {},
+    clarityDiff: doc.clarityDiff || null,
     clarityScore: typeof doc.clarityScore === 'number' ? doc.clarityScore : 0,
     counts: doc.counts || { objects: 0, vague: 0, clear: 0, missing: 0 },
     messages: Array.isArray(doc.messages) ? doc.messages : [],

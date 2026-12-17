@@ -187,44 +187,47 @@ test('buildMarkdownSpec returns empty without analysisResult, puts original requ
   assert.match(md, /Budget & constraints:\*\* Missing/);
 });
 
-test('computeExplodedLayout keeps all tiles (including Content & assets) clear of the top-left terminal and each other at 1440x900', () => {
+test('computeExplodedLayout keeps all tiles clear of HUD zones and each other at 1440x900 and 1060x860', () => {
   const model = buildExplodedModel({
     rawText:
       'Hey, I want a website like Amazon but for my clothing brand. People should be able to order and pay easily. Let me know the price and how soon you can finish it.',
     selectedTypes: ['ecommerce'],
   });
-  const vw = 1440;
-  const vh = 900;
-  const items = computeExplodedLayout(model.parts, vw, vh);
-  const { obstacles } = getHudExclusionZones(vw, vh);
+  for (const [vw, vh] of [
+    [1440, 900],
+    [1060, 860],
+  ]) {
+    const items = computeExplodedLayout(model.parts, vw, vh);
+    const { obstacles } = getHudExclusionZones(vw, vh);
 
-  // Every tile must stay completely outside every HUD exclusion zone (including top-left terminal)
-  for (const item of items) {
-    const r = {
-      l: item.x - item.w / 2,
-      r: item.x + item.w / 2,
-      t: item.y - item.h / 2,
-      b: item.y + item.h / 2,
-    };
-    for (const obs of obstacles) {
-      const ox = Math.max(0, Math.min(r.r, obs.right) - Math.max(r.l, obs.left));
-      const oy = Math.max(0, Math.min(r.b, obs.bottom) - Math.max(r.t, obs.top));
-      assert.equal(
-        ox * oy,
-        0,
-        `Tile ${item.id} overlaps HUD obstacle (${JSON.stringify(obs)})`
-      );
+    // Every tile must stay completely outside every HUD exclusion zone
+    for (const item of items) {
+      const r = {
+        l: item.x - item.w / 2,
+        r: item.x + item.w / 2,
+        t: item.y - item.h / 2,
+        b: item.y + item.h / 2,
+      };
+      for (const obs of obstacles) {
+        const ox = Math.max(0, Math.min(r.r, obs.right) - Math.max(r.l, obs.left));
+        const oy = Math.max(0, Math.min(r.b, obs.bottom) - Math.max(r.t, obs.top));
+        assert.equal(
+          ox * oy,
+          0,
+          `Tile ${item.id} overlaps HUD obstacle at ${vw}x${vh} (${JSON.stringify(obs)})`
+        );
+      }
     }
-  }
 
-  // No two tiles may overlap each other
-  for (let i = 0; i < items.length; i++) {
-    for (let j = i + 1; j < items.length; j++) {
-      const a = items[i];
-      const b = items[j];
-      const ox = Math.max(0, Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2));
-      const oy = Math.max(0, Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2));
-      assert.equal(ox * oy, 0, `Tiles ${a.id} and ${b.id} overlap`);
+    // No two tiles may overlap each other
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const a = items[i];
+        const b = items[j];
+        const ox = Math.max(0, Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2));
+        const oy = Math.max(0, Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2));
+        assert.equal(ox * oy, 0, `Tiles ${a.id} and ${b.id} overlap at ${vw}x${vh}`);
+      }
     }
   }
 });

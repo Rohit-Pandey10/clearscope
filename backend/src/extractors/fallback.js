@@ -6,7 +6,10 @@ const g = (re) => new RegExp(re.source, re.flags.includes('g') ? re.flags : re.f
 const DELIVERABLE = /\b(landing pages?|web ?sites?|web pages?|web apps?|mobile apps?|e-?commerce (?:stores?|sites?)|online stores?|shopify stores?|stores?|portfolios?|dashboards?|logos?|branding|presentation sites?|redesign|mockups?|prototypes?|videos?|reels?|posters?|chatbots?|crm|apps?)\b/i;
 const FEATURE = /\b(contact form|log-?in|sign[- ]?up|payments?|checkout|cart|booking|search|blog|newsletter|live chat|admin panel|cms|call[- ]to[- ]action|social media links?|google reviews|seo|analytics|dark mode|notifications?|menu)\b/i;
 const ASSET = '(?:logos?|photos?|images?|content|copy|text|script|branding|brand \\w+|assets?)';
-const CONTENT = new RegExp(`\\b(?:my|our)\\s+(?:\\w+\\s+)?${ASSET}\\b|\\b${ASSET}\\s+(?:is|are)\\s+ready\\b|\\b(?:i|we)(?:'ll| will)\\s+(?:provide|send|write|share|supply|give|upload)\\b[^.\\n]*`, 'i');
+const CONTENT = new RegExp(
+  `\\b(?:my|our)\\s+(?:\\w+\\s+)?${ASSET}\\b|\\b${ASSET}\\s+(?:is|are)\\s+ready\\b|\\b(?:i|we)(?:'ll| will)\\s+(?:provide|send|write|share|supply|give|upload)\\b[^.\\n]*|\\b${ASSET}(?:\\s+(?:aur|and|or)\\s+${ASSET})*\\s+(?:main|hum|ham|client)\\s+(?:dunga|doonga|dega|denge|bhejunga|bhejoonga|bhejega|bhejenge|provide\\s+kar\\w+)\\b`,
+  'i'
+);
 const ACCEPT = /\b\d+\s+(?:rounds? of\s+)?revisions?\b|\bsign[- ]?off\b|\bapproval\b/i;
 
 const PEOPLE_APPROVERS_RE = /\b(the team|our team|my team|stakeholders|management)\b/i;

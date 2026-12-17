@@ -3,9 +3,14 @@ import { rescanReply as apiRescanReply } from '../../api.js';
 import {
   buildRescanPayload,
   buildSampleReplies,
+  MAX_REPLY_CHARS,
   rescanReplyLocally,
   sliceHighlightedReply,
 } from '../../lib/rescanLocal.js';
+
+function normalizeReplyForDedup(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
 
 /**
  * Multi-turn Client-Reply Re-Scan Modal:
@@ -18,6 +23,7 @@ export function ClientReplyModal({
   model,
   turn = 1,
   editingReply = null,
+  existingReplies = [],
   backendOnline = false,
   onApply,
   onClose,
@@ -77,6 +83,22 @@ export function ClientReplyModal({
     if (!textToScan.trim()) {
       setErrorMsg('Reply cannot be empty — paste the client’s follow-up message first.');
       return;
+    }
+    if (textToScan.trim().length > MAX_REPLY_CHARS) {
+      setErrorMsg(`That reply is ${textToScan.trim().length} characters. The limit is ${MAX_REPLY_CHARS}.`);
+      return;
+    }
+    if (!isEditing && Array.isArray(existingReplies) && existingReplies.length > 0) {
+      const normalized = normalizeReplyForDedup(textToScan);
+      const duplicate = existingReplies.find(
+        (r) => normalizeReplyForDedup(r?.text) === normalized
+      );
+      if (duplicate) {
+        setErrorMsg(
+          `This reply was already scanned and applied as ${duplicate.sourceLabel || `Client reply #${duplicate.turn}`}. Edit it from Replies instead.`
+        );
+        return;
+      }
     }
 
     setScanning(true);
@@ -153,7 +175,7 @@ export function ClientReplyModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -163,45 +185,45 @@ export function ClientReplyModal({
         aria-modal="true"
         aria-label="Paste client reply to re-scan"
         data-testid="client-reply-modal"
-        className="relative w-[760px] max-w-[95vw] max-h-[88dvh] explode-glass border border-white/15 rounded-xl flex flex-col text-left overflow-hidden shadow-2xl"
+        className="relative w-full max-w-2xl max-h-[88dvh] explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col text-left overflow-hidden"
       >
         {/* Header */}
-        <header className="shrink-0 flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-white/10">
+        <header className="shrink-0 flex items-start justify-between gap-4 px-7 pt-6 pb-4 border-b border-[#F5F2EB]/[0.13]">
           <div>
-            <span className="font-mono-stitch text-[10px] tracking-[0.14em] uppercase text-primary block mb-0.5">
-              {isEditing ? `EDIT CLIENT REPLY #${effectiveTurn}` : `CLIENT REPLY #${effectiveTurn}`} // MULTI-TURN RE-SCAN
+            <span className="font-sans text-[12px] font-medium tracking-[0.12em] uppercase text-[#FF4D2A] block mb-1">
+              {isEditing ? `Edit client reply #${effectiveTurn}` : `Client reply #${effectiveTurn}`}
             </span>
-            <h2 className="font-headline text-[22px] leading-[28px] font-bold text-on-surface tracking-tight">
+            <h2 className="font-sans text-[24px] leading-tight font-semibold text-[#F5F2EB] tracking-[-0.02em]">
               {isEditing ? `Edit client reply #${effectiveTurn}` : 'Paste client follow-up reply'}
             </h2>
-            <p className="mt-1 text-[13px] text-on-surface-variant">
+            <p className="mt-1.5 text-[15px] leading-relaxed text-[#C9C4BA]">
               {isEditing
                 ? 'Update the reply text and re-scan to refresh verified quotes and citations. Empty replies cannot be saved.'
-                : 'Paste a WhatsApp, Slack, or email reply. ClearScope verifies quotes verbatim and promotes only concrete answers.'}
+                : 'Paste a WhatsApp, Slack, or email reply. ClearScope verifies quotes verbatim and confirms only concrete answers.'}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close reply modal"
-            className="shrink-0 px-2.5 py-1.5 rounded-md border border-white/15 bg-white/[0.04] font-mono-stitch text-[11px] text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+            className="shrink-0 px-3 py-1.5 min-h-[36px] rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] font-sans text-[13px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors"
           >
-            ESC
+            Esc
           </button>
         </header>
 
         {/* Scrollable body */}
-        <div className="overflow-y-auto px-6 py-4 space-y-4">
+        <div className="overflow-y-auto px-7 py-5 space-y-4">
           {/* Input box */}
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <label
                 htmlFor="client-reply-textarea"
-                className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-surface-variant"
+                className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-[#969188]"
               >
-                VERBATIM CLIENT REPLY
+                CLIENT REPLY
               </label>
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
                 {samples.map((s) => (
                   <button
                     key={s.label}
@@ -211,7 +233,7 @@ export function ClientReplyModal({
                       setErrorMsg('');
                       setResult(null);
                     }}
-                    className="px-2.5 py-1 rounded border border-white/12 bg-white/[0.03] font-mono-stitch text-[10px] text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+                    className="px-3 py-1.5 min-h-[34px] rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] font-sans text-[13px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors"
                   >
                     Try: {s.label}
                   </button>
@@ -223,6 +245,7 @@ export function ClientReplyModal({
               id="client-reply-textarea"
               ref={textareaRef}
               rows={4}
+              maxLength={MAX_REPLY_CHARS}
               value={replyText}
               onChange={(e) => {
                 const nextVal = e.target.value;
@@ -238,13 +261,17 @@ export function ClientReplyModal({
                 }
               }}
               placeholder="e.g. Launch by Oct 15, budget is ₹40,000. We need Home, Menu, and Contact pages. Style like linear.app..."
-              className="w-full rounded-lg bg-[#0E0E0E] border border-white/15 focus:border-primary/80 focus:outline-none px-3.5 py-2.5 text-[14px] leading-[21px] text-on-surface placeholder:text-on-surface-variant/60 resize-y"
+              className="w-full rounded bg-[#0C0C0E] border border-[#F5F2EB]/[0.13] focus:border-[#FF4D2A] focus:outline-none px-4 py-3 text-[15px] leading-relaxed text-[#F5F2EB] placeholder:text-[#969188] resize-y"
             />
+
+            <div className="mt-1.5 flex items-center justify-end font-mono-stitch text-[12px] tabular-nums text-[#969188]">
+              <span>{replyText.length.toLocaleString()} / {MAX_REPLY_CHARS.toLocaleString()}</span>
+            </div>
 
             {errorMsg && (
               <p
                 role="alert"
-                className="mt-2 rounded-md border border-primary/45 bg-primary/10 px-3 py-2 text-[12px] text-primary"
+                className="mt-2.5 rounded-md border border-[#FF4D2A]/45 bg-[#FF4D2A]/10 px-3.5 py-2.5 text-[14px] text-[#FF4D2A]"
               >
                 {errorMsg}
               </p>
@@ -253,78 +280,82 @@ export function ClientReplyModal({
 
           {/* Scan Results & Clarity Diff */}
           {result && (
-            <div data-testid="rescan-results" className="space-y-3.5">
+            <div data-testid="rescan-results" className="space-y-4">
               {/* Before / After Clarity Diff banner */}
               <section
-                aria-label="Before and after clarity diff"
-                className="rounded-lg bg-white/[0.03] border border-primary/35 px-4 py-3"
+                aria-label="Clarity changes from reply"
+                className="rounded-md bg-[#1C1C21] border border-[#F5F2EB]/[0.13] px-4 py-3.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-primary block">
-                      CLARITY DIFF · {result.sourceLabel.toUpperCase()}
+                    <span className="font-sans text-[12px] font-medium uppercase tracking-wider text-[#969188] block">
+                      Changes · {result.sourceLabel}
                     </span>
                     <div className="mt-1 flex items-baseline gap-2.5 font-mono-stitch">
-                      <span className="text-[18px] text-on-surface-variant tabular-nums">
+                      <span className="text-[19px] text-[#C9C4BA] tabular-nums">
                         {result.diff.beforeClarity}%
                       </span>
-                      <span className="text-on-surface-variant">→</span>
-                      <span className="text-[22px] font-bold text-on-surface tabular-nums">
+                      <span className="text-[#969188]">→</span>
+                      <span className="text-[23px] font-bold text-[#F5F2EB] tabular-nums">
                         {result.diff.afterClarity}%
                       </span>
                       {result.diff.delta > 0 ? (
                         <span
                           data-testid="rescan-clarity-delta"
-                          className="text-[12px] font-semibold px-2 py-0.5 rounded bg-success-container text-on-success-container tabular-nums"
+                          className="inline-flex items-center gap-1.5 text-[12px] font-semibold px-2.5 py-0.5 rounded border border-[#F5F2EB]/[0.13] bg-[#141417] text-[#F5F2EB] tabular-nums"
                         >
+                          <span className="w-1.5 h-1.5 bg-[#F5F2EB] inline-block" aria-hidden="true" />
                           +{result.diff.delta}%
                         </span>
                       ) : (
-                        <span className="text-[11px] px-2 py-0.5 rounded bg-white/10 text-on-surface-variant">
+                        <span className="font-sans text-[13px] px-2.5 py-0.5 rounded border border-[#F5F2EB]/[0.13] bg-[#141417] text-[#C9C4BA]">
                           No clarity change
                         </span>
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 font-mono-stitch text-[11px]">
-                    <span className="px-2 py-1 rounded bg-success-container text-on-success-container">
-                      {result.promotions.length} promoted
+                  <div className="flex flex-wrap items-center gap-2 font-sans text-[13px] font-medium">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#F5F2EB]/[0.13] bg-[#141417] text-[#F5F2EB]">
+                      <span className="w-1.5 h-1.5 bg-[#F5F2EB] inline-block" aria-hidden="true" />
+                      <span className="font-mono-stitch tabular-nums">{result.promotions.length}</span> confirmed
                     </span>
                     {result.partial.length > 0 && (
-                      <span className="px-2 py-1 rounded bg-primary-container text-on-primary-container">
-                        {result.partial.length} partial
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#F5F2EB]/[0.13] bg-[#141417] text-[#FF4D2A]">
+                        <span className="w-1.5 h-1.5 bg-[#FF4D2A] inline-block" aria-hidden="true" />
+                        <span className="font-mono-stitch tabular-nums">{result.partial.length}</span> partial
                       </span>
                     )}
                     {result.rejected.length > 0 && (
-                      <span className="px-2 py-1 rounded bg-white/10 text-on-surface-variant">
-                        {result.rejected.length} rejected
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#F5F2EB]/[0.13] bg-[#141417] text-[#C9C4BA]">
+                        <span className="w-1.5 h-1.5 bg-[#969188] inline-block" aria-hidden="true" />
+                        <span className="font-mono-stitch tabular-nums">{result.rejected.length}</span> unchanged
                       </span>
                     )}
                   </div>
                 </div>
 
                 {/* Progress bar showing before + delta */}
-                <div className="mt-2.5 h-1.5 w-full rounded-full bg-white/10 overflow-hidden flex">
+                <div className="mt-3 h-1.5 w-full rounded-sm bg-[#0C0C0E] overflow-hidden flex">
                   <div
-                    className="h-full bg-white/40 transition-all"
+                    className="h-full bg-[#C9C4BA]/50 transition-all"
                     style={{ width: `${Math.min(100, result.diff.beforeClarity)}%` }}
                   />
                   {result.diff.delta > 0 && (
                     <div
-                      className="h-full bg-primary transition-all"
+                      className="h-full bg-[#FF4D2A] transition-all"
                       style={{ width: `${Math.min(100 - result.diff.beforeClarity, result.diff.delta)}%` }}
                     />
                   )}
                 </div>
               </section>
 
-              {/* Promoted to Confirmed */}
+              {/* Confirmed from reply */}
               {result.promotions.length > 0 && (
-                <section className="rounded-lg bg-white/[0.03] border border-white/10 p-3.5">
-                  <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-success-container block mb-2">
-                    PROMOTED TO CONFIRMED ({result.promotions.length})
+                <section className="rounded-md bg-[#1C1C21] border border-[#F5F2EB]/[0.13] p-4">
+                  <span className="font-sans text-[12px] font-semibold uppercase tracking-wider text-[#F5F2EB] block mb-2.5">
+                    Confirmed from reply (<span className="font-mono-stitch tabular-nums">{result.promotions.length}</span>)
                   </span>
-                  <ul className="space-y-2">
+                  <ul className="space-y-2.5">
                     {result.promotions.map((p) => {
                       const isSelected =
                         activeCite &&
@@ -333,31 +364,29 @@ export function ClientReplyModal({
                       return (
                         <li
                           key={`${p.targetType}:${p.targetKey}`}
-                          className="flex items-start justify-between gap-3 rounded-md border border-white/10 bg-white/[0.02] px-3 py-2"
+                          className="flex items-start justify-between gap-3 rounded border border-[#F5F2EB]/[0.13] bg-[#141417] px-3.5 py-2.5"
                         >
                           <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-[13px] font-medium text-on-surface">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[15px] font-medium text-[#F5F2EB]">
                                 {p.label}
                               </span>
-                              <span className="font-mono-stitch text-[10px] text-on-surface-variant">
-                                {p.beforeStatus} →
-                              </span>
-                              <span className="font-mono-stitch text-[10px] px-1.5 py-0.5 rounded bg-success-container text-on-success-container">
-                                CLEAR
+                              <span className="inline-flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wider text-[#F5F2EB]">
+                                <span className="w-1.5 h-1.5 bg-[#F5F2EB] inline-block" aria-hidden="true" />
+                                CONFIRMED
                               </span>
                             </div>
-                            <p className="mt-0.5 text-[12px] text-on-surface-variant">
+                            <p className="mt-1 text-[14px] text-[#C9C4BA]">
                               “{p.citation.quote}”
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => setActiveCite(p.citation)}
-                            className={`shrink-0 px-2 py-1 rounded font-mono-stitch text-[10px] border transition-colors ${
+                            className={`shrink-0 px-3 py-1.5 rounded font-sans text-[13px] font-medium border transition-colors ${
                               isSelected
-                                ? 'border-primary text-primary bg-primary/15'
-                                : 'border-white/15 text-on-surface-variant hover:text-on-surface hover:border-primary/60'
+                                ? 'border-[#FF4D2A] text-[#F5F2EB] bg-[#FF4D2A]/15'
+                                : 'border-[#F5F2EB]/[0.13] text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26]'
                             }`}
                           >
                             Highlight quote
@@ -371,26 +400,27 @@ export function ClientReplyModal({
 
               {/* Partial Matches */}
               {result.partial.length > 0 && (
-                <section className="rounded-lg bg-white/[0.03] border border-primary/30 p-3.5">
-                  <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-primary block mb-2">
-                    PARTIALLY ANSWERED — STILL NEEDS FOLLOW-UP ({result.partial.length})
+                <section className="rounded-md bg-[#1C1C21] border border-[#F5F2EB]/[0.13] p-4">
+                  <span className="inline-flex items-center gap-1.5 font-sans text-[12px] font-semibold uppercase tracking-wider text-[#FF4D2A] mb-2.5">
+                    <span className="w-1.5 h-1.5 bg-[#FF4D2A] inline-block" aria-hidden="true" />
+                    Partially answered — needs follow-up (<span className="font-mono-stitch tabular-nums">{result.partial.length}</span>)
                   </span>
-                  <ul className="space-y-2 text-[12.5px]">
+                  <ul className="space-y-2 text-[14px]">
                     {result.partial.map((p) => (
                       <li
                         key={`${p.targetType}:${p.targetKey}`}
                         className="flex items-start justify-between gap-3"
                       >
                         <div>
-                          <span className="font-medium text-on-surface">{p.label}:</span>{' '}
-                          <span className="text-on-surface-variant">
+                          <span className="font-medium text-[#F5F2EB]">{p.label}:</span>{' '}
+                          <span className="text-[#C9C4BA]">
                             {p.verification?.reason || `Matched "${p.citation.quote}" (partial)`}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveCite(p.citation)}
-                          className="shrink-0 font-mono-stitch text-[10px] text-primary hover:underline underline-offset-4"
+                          className="shrink-0 font-sans text-[13px] font-medium text-[#FF4D2A] hover:underline underline-offset-4"
                         >
                           View span
                         </button>
@@ -400,22 +430,22 @@ export function ClientReplyModal({
                 </section>
               )}
 
-              {/* Rejected Vague / Non-Answers */}
+              {/* Unconfirmed Vague / Non-Answers */}
               {result.rejected.length > 0 && (
-                <section className="rounded-lg bg-white/[0.02] border border-white/10 p-3.5">
-                  <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-surface-variant block mb-2">
-                    NOT PROMOTED — ZERO-ASSUMPTION GUARD ({result.rejected.length})
+                <section className="rounded-md bg-[#1C1C21] border border-[#F5F2EB]/[0.13] p-4">
+                  <span className="font-sans text-[12px] font-semibold uppercase tracking-wider text-[#C9C4BA] block mb-2.5">
+                    Not confirmed — needs specifics (<span className="font-mono-stitch tabular-nums">{result.rejected.length}</span>)
                   </span>
-                  <ul className="space-y-1.5 text-[12px] text-on-surface-variant">
+                  <ul className="space-y-2 text-[14px] text-[#C9C4BA]">
                     {result.rejected.map((r, idx) => (
                       <li key={`${r.targetKey}-${idx}`} className="flex items-start justify-between gap-3">
                         <span>
-                          <strong className="text-on-surface">{r.label}:</strong> {r.reason}
+                          <strong className="text-[#F5F2EB]">{r.label}:</strong> {r.reason}
                         </span>
                         <button
                           type="button"
                           onClick={() => setActiveCite(r.citation)}
-                          className="shrink-0 font-mono-stitch text-[10px] text-on-surface-variant hover:text-primary"
+                          className="shrink-0 font-sans text-[13px] font-medium text-[#C9C4BA] hover:text-[#FF4D2A]"
                         >
                           Inspect
                         </button>
@@ -429,23 +459,23 @@ export function ClientReplyModal({
               {result.promotions.length === 0 &&
                 result.partial.length === 0 &&
                 result.rejected.length === 0 && (
-                  <p className="rounded-lg bg-white/[0.03] border border-white/10 px-4 py-3 text-[13px] text-on-surface-variant">
+                  <p className="rounded-md bg-[#1C1C21] border border-[#F5F2EB]/[0.13] px-4 py-3 text-[15px] text-[#C9C4BA]">
                     No open requirements were matched in this reply. Try pasting a message with concrete dates, budget numbers, deliverables, or tool choices.
                   </p>
                 )}
 
-              {/* Verbatim Highlight Preview */}
+              {/* Highlighted Source Preview */}
               {highlightParts && (
-                <section className="rounded-lg bg-[#0D0D0D] border border-white/10 p-3.5">
-                  <div className="flex items-center justify-between gap-2 mb-1.5 font-mono-stitch text-[10px] text-on-surface-variant">
-                    <span>VERBATIM AUDIT TRAIL · {activeCite.sourceLabel.toUpperCase()}</span>
-                    <span>
+                <section className="rounded-md bg-[#0C0C0E] border border-[#F5F2EB]/[0.13] p-4">
+                  <div className="flex items-center justify-between gap-2 mb-2 text-[12px] text-[#969188]">
+                    <span className="font-sans font-medium">{activeCite.sourceLabel}</span>
+                    <span className="font-mono-stitch tabular-nums">
                       chars {activeCite.start}–{activeCite.end}
                     </span>
                   </div>
-                  <p className="text-[13.5px] leading-[21px] text-on-surface/90 whitespace-pre-wrap break-words">
+                  <p className="text-[15px] leading-relaxed text-[#F5F2EB] whitespace-pre-wrap break-words">
                     {highlightParts.before}
-                    <mark className="bg-primary/25 text-on-surface border-b border-primary px-0.5 rounded-sm">
+                    <mark className="bg-[#FF4D2A]/25 text-[#F5F2EB] border-b border-[#FF4D2A] px-0.5 rounded-sm">
                       {highlightParts.match}
                     </mark>
                     {highlightParts.after}
@@ -457,13 +487,13 @@ export function ClientReplyModal({
         </div>
 
         {/* Footer Actions */}
-        <footer className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 border-t border-white/10 bg-[#121212]/90">
+        <footer className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-7 py-4 border-t border-[#F5F2EB]/[0.13] bg-[#141417]">
           <div className="flex items-center gap-2">
             {result ? (
               <button
                 type="button"
                 onClick={handleReset}
-                className="px-3.5 py-2 rounded-md border border-white/15 bg-white/[0.04] font-label text-[13px] text-on-surface-variant hover:text-on-surface transition-colors"
+                className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.16] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors"
               >
                 Edit reply
               </button>
@@ -471,7 +501,7 @@ export function ClientReplyModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-md border border-white/15 bg-white/[0.04] font-label text-[13px] text-on-surface-variant hover:text-on-surface transition-colors"
+                className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.16] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors"
               >
                 Cancel
               </button>
@@ -486,7 +516,7 @@ export function ClientReplyModal({
                 type="button"
                 disabled={scanning || isReplyEmpty}
                 onClick={() => handleScan()}
-                className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 disabled:opacity-50 transition-opacity"
+                className="px-5 py-2 min-h-[42px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[14px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors"
               >
                 {scanning ? 'Scanning reply...' : isEditing ? 'Re-scan edited reply' : 'Scan reply'}
               </button>
@@ -496,7 +526,7 @@ export function ClientReplyModal({
                   type="button"
                   disabled={scanning || isReplyEmpty}
                   onClick={() => handleScan()}
-                  className="px-3.5 py-2 rounded-md border border-white/15 bg-white/[0.04] font-label text-[13px] text-on-surface hover:border-primary/70 disabled:opacity-45 transition-colors"
+                  className="px-4 py-2 min-h-[42px] rounded border border-[#F5F2EB]/[0.16] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.32] disabled:opacity-45 transition-colors"
                 >
                   Re-scan
                 </button>
@@ -509,11 +539,11 @@ export function ClientReplyModal({
                     (!isEditing && result.promotions.length === 0 && result.partial.length === 0)
                   }
                   onClick={handleApply}
-                  className="px-4 py-2 rounded-md bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 disabled:opacity-45 transition-opacity"
+                  className="px-5 py-2 min-h-[42px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[14px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors"
                 >
                   {isEditing
                     ? `Save reply #${effectiveTurn}`
-                    : `Apply ${result.promotions.length > 0 ? `${result.promotions.length} promoted` : 'updates'} to brief`}
+                    : `Apply ${result.promotions.length > 0 ? `${result.promotions.length} confirmed` : 'updates'} to brief`}
                 </button>
               </>
             )}

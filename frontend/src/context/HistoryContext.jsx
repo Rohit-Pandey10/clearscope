@@ -111,11 +111,22 @@ export function HistoryProvider({ children }) {
    * Deduplicates if the exact same promptText was just analysed without answers.
    */
   const recordIdeaFromExplode = useCallback(
-    async ({ promptText, rawApiData = null, wordAnswers = {}, baselineAnswers = {}, existingId = null }) => {
+    async ({
+      promptText,
+      rawApiData = null,
+      wordAnswers = {},
+      baselineAnswers = {},
+      selectedTypes = null,
+      detectedTypes = [],
+      replies = [],
+      citations = {},
+      clarityDiff = null,
+      existingId = null,
+    }) => {
       const cleanPrompt = String(promptText || '').trim();
       if (!cleanPrompt) return null;
 
-      // Reuse an existing matching idea if the caller is re-analysing the active idea
+      // Reuse an existing matching idea if the caller is re-analysing or updating the active idea
       const existing = existingId
         ? ideasRef.current.find((i) => i.id === existingId)
         : ideasRef.current.find(
@@ -123,8 +134,96 @@ export function HistoryProvider({ children }) {
           );
 
       if (existing) {
+        const nextWordAnswers =
+          Object.keys(wordAnswers || {}).length > 0 ? { ...wordAnswers } : (existing.wordAnswers || {});
+        const nextBaselineAnswers =
+          Object.keys(baselineAnswers || {}).length > 0 ? { ...baselineAnswers } : (existing.baselineAnswers || {});
+        const nextSelectedTypes =
+          Array.isArray(selectedTypes)
+            ? selectedTypes
+            : Array.isArray(existing.selectedTypes)
+              ? existing.selectedTypes
+              : null;
+        const nextDetectedTypes =
+          Array.isArray(detectedTypes) && detectedTypes.length > 0
+            ? detectedTypes
+            : Array.isArray(existing.detectedTypes)
+              ? existing.detectedTypes
+              : [];
+        const nextReplies =
+          Array.isArray(replies) && replies.length > 0 ? replies : (existing.replies || []);
+        const nextCitations =
+          citations && Object.keys(citations).length > 0 ? citations : (existing.citations || {});
+        const nextClarityDiff = clarityDiff || existing.clarityDiff || null;
+
+        const nextModel = buildExplodedModel({
+          rawText: existing.promptText,
+          rawApiData,
+          wordAnswers: nextWordAnswers,
+          baselineAnswers: nextBaselineAnswers,
+          selectedTypes: nextSelectedTypes,
+          citations: nextCitations,
+          replies: nextReplies,
+          clarityDiff: nextClarityDiff,
+        });
+
+        const updated = {
+          ...existing,
+          wordAnswers: nextWordAnswers,
+          baselineAnswers: nextBaselineAnswers,
+          selectedTypes: nextSelectedTypes,
+          detectedTypes: nextDetectedTypes,
+          replies: nextReplies,
+          citations: nextCitations,
+          clarityDiff: nextClarityDiff,
+          clarityScore: nextModel.clarityScore,
+          counts: {
+            objects: nextModel.counts.objects,
+            vague: nextModel.counts.vague,
+            clear: nextModel.counts.clear,
+            missing: nextModel.counts.missing,
+          },
+          updatedAt: new Date().toISOString(),
+        };
+
+        const changed =
+          JSON.stringify({
+            w: existing.wordAnswers || {},
+            b: existing.baselineAnswers || {},
+            st: existing.selectedTypes ?? null,
+            dt: existing.detectedTypes || [],
+            r: existing.replies || [],
+            c: existing.citations || {},
+            cd: existing.clarityDiff || null,
+            cs: existing.clarityScore,
+          }) !==
+          JSON.stringify({
+            w: updated.wordAnswers,
+            b: updated.baselineAnswers,
+            st: updated.selectedTypes ?? null,
+            dt: updated.detectedTypes,
+            r: updated.replies,
+            c: updated.citations,
+            cd: updated.clarityDiff,
+            cs: updated.clarityScore,
+          });
+
         setActiveIdeaId(existing.id);
-        return existing;
+        if (!changed) return existing;
+
+        upsertIdea(updated);
+        if (canWriteCloud) {
+          try {
+            const res = await updateIdeaHistory(updated.id, updated);
+            if (res?.item) {
+              upsertIdea(res.item);
+              return res.item;
+            }
+          } catch {
+            /* keep optimistic local update */
+          }
+        }
+        return updated;
       }
 
       const built = buildIdeaThread({
@@ -132,6 +231,11 @@ export function HistoryProvider({ children }) {
         rawApiData,
         wordAnswers,
         baselineAnswers,
+        selectedTypes,
+        detectedTypes,
+        replies,
+        citations,
+        clarityDiff,
       });
       if (!built) return null;
 
@@ -159,7 +263,19 @@ export function HistoryProvider({ children }) {
    * Syncs an answer recorded in the Explode Focus Panel into the active history thread.
    */
   const recordExplodeAnswer = useCallback(
-    async ({ ideaId, part, answerText, wordAnswers, baselineAnswers, rawApiData = null }) => {
+    async ({
+      ideaId,
+      part,
+      answerText,
+      wordAnswers,
+      baselineAnswers,
+      selectedTypes = undefined,
+      detectedTypes = undefined,
+      replies = undefined,
+      citations = undefined,
+      clarityDiff = undefined,
+      rawApiData = null,
+    }) => {
       const targetId = ideaId || activeIdeaId;
       if (!targetId) return null;
       const existing = ideasRef.current.find((i) => i.id === targetId);
@@ -170,6 +286,11 @@ export function HistoryProvider({ children }) {
         answerText,
         wordAnswers,
         baselineAnswers,
+        selectedTypes,
+        detectedTypes,
+        replies,
+        citations,
+        clarityDiff,
         rawApiData,
       });
       upsertIdea(updated);
@@ -234,6 +355,10 @@ export function HistoryProvider({ children }) {
         rawText: existing.promptText,
         wordAnswers: existing.wordAnswers || {},
         baselineAnswers: existing.baselineAnswers || {},
+        selectedTypes: Array.isArray(existing.selectedTypes) ? existing.selectedTypes : null,
+        citations: existing.citations || {},
+        replies: Array.isArray(existing.replies) ? existing.replies : [],
+        clarityDiff: existing.clarityDiff || null,
       });
       const nowIso = new Date().toISOString();
       const briefMsg = makeBriefMessage(model, nowIso);

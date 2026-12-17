@@ -30,7 +30,7 @@ describe('ClientReplyModal & ReplyProvenanceModal', () => {
       />
     );
 
-    const textarea = screen.getByLabelText(/VERBATIM CLIENT REPLY/i);
+    const textarea = screen.getByLabelText(/^CLIENT REPLY$/i);
     fireEvent.change(textarea, {
       target: {
         value:
@@ -45,8 +45,8 @@ describe('ClientReplyModal & ReplyProvenanceModal', () => {
     });
 
     expect(screen.getByTestId('rescan-clarity-delta').textContent).toMatch(/^\+\d+%$/);
-    expect(screen.getByText(/PROMOTED TO CONFIRMED/i)).toBeTruthy();
-    expect(screen.getByText(/PARTIALLY ANSWERED/i)).toBeTruthy();
+    expect(screen.getByText(/Confirmed from reply/i)).toBeTruthy();
+    expect(screen.getByText(/Partially answered/i)).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('client-reply-apply-btn'));
     expect(onApply).toHaveBeenCalledTimes(1);
@@ -173,12 +173,40 @@ describe('ClientReplyModal & ReplyProvenanceModal', () => {
       />
     );
 
-    const textarea = screen.getByLabelText(/VERBATIM CLIENT REPLY/i);
+    const textarea = screen.getByLabelText(/^CLIENT REPLY$/i);
     expect(textarea.value).toBe('Launch by Oct 15.');
 
     // Clearing the textarea to empty must block scanning and show inline alert
     fireEvent.change(textarea, { target: { value: '   ' } });
     expect(screen.getByTestId('client-reply-scan-btn').disabled).toBe(true);
     expect(screen.getByRole('alert').textContent).toMatch(/cannot be empty/i);
+  });
+
+  it('blocks duplicate reply paste when the same reply text was already applied', () => {
+    const model = buildExplodedModel({
+      rawText: 'Build a modern website quickly.',
+      selectedTypes: ['marketing'],
+    });
+    const existingReplies = [
+      { id: 'reply_1', turn: 1, sourceLabel: 'Client reply #1', text: 'Launch by Oct 15.' },
+    ];
+
+    render(
+      <ClientReplyModal
+        open
+        model={model}
+        turn={2}
+        existingReplies={existingReplies}
+        backendOnline={false}
+        onApply={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+
+    const textarea = screen.getByLabelText(/^CLIENT REPLY$/i);
+    fireEvent.change(textarea, { target: { value: '  Launch by Oct 15.  ' } });
+    fireEvent.click(screen.getByTestId('client-reply-scan-btn'));
+    expect(screen.getByRole('alert').textContent).toMatch(/already scanned/i);
+    expect(screen.queryByTestId('rescan-results')).toBeNull();
   });
 });

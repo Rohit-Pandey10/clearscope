@@ -195,7 +195,7 @@ describe('ClearScope Unified Main View & Auth', () => {
     await waitFor(() => {
       expect(screen.getByLabelText(/original client message/i, { selector: 'textarea' })).toBeTruthy();
     });
-    expect(screen.getByTestId('home-auth-btn').textContent).toBe('MAYA');
+    expect(screen.getByTestId('home-auth-btn').textContent).toBe('Maya');
   });
 
   it('displays profile, Back to Home, and Sign out when already authenticated on /auth', async () => {
@@ -489,7 +489,7 @@ describe('ClearScope Unified Main View & Auth', () => {
     await user.click(screen.getByRole('button', { name: /analyse/i }));
     expect(await screen.findByTestId('explode-counters')).toBeTruthy();
     await waitFor(() => {
-      expect(screen.getByTestId('project-type-detected-note').textContent).toContain('Detected: Marketing Site (AI-assisted)');
+      expect(screen.getByTestId('project-type-detected-note').textContent).toContain('Detected: Marketing Site');
     });
     expect(document.querySelector('[data-project-type-chip="marketing"]').getAttribute('aria-pressed')).toBe('true');
 

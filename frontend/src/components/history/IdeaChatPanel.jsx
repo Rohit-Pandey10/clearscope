@@ -17,9 +17,9 @@ function AssistantAvatar() {
   return (
     <div
       aria-hidden="true"
-      className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-white/15 bg-[#141414]/75"
+      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded border border-[#F5F2EB]/[0.13] bg-[#141417]"
     >
-      <span className="h-2.5 w-2.5 rounded-sm bg-primary shadow-[0_0_8px_#F07030]" />
+      <span className="h-2.5 w-2.5 rounded-none bg-[#FF4D2A]" />
     </div>
   );
 }
@@ -30,13 +30,13 @@ function BriefBubbleCard({ meta, onCopy, onDownload, copiedId, msgId }) {
   const openQs = Array.isArray(meta?.openQuestions) ? meta.openQuestions : [];
 
   return (
-    <div className="mt-3 rounded-lg border border-white/15 bg-[#0D0D0D]/75 p-4 space-y-3.5">
-      <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-2.5">
+    <div className="mt-3.5 rounded-md border border-[#F5F2EB]/[0.13] bg-[#0C0C0E] p-4 sm:p-5 space-y-4">
+      <div className="flex items-center justify-between gap-3 border-b border-[#F5F2EB]/[0.13] pb-3">
         <div>
-          <span className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-primary block">
+          <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#FF4D2A] block">
             Project Brief
           </span>
-          <span className="font-mono-stitch text-[11px] tabular-nums text-on-surface-variant">
+          <span className="font-mono-stitch text-[13px] tabular-nums text-[#C9C4BA]">
             {meta?.clarityScore ?? 0}% clarity
           </span>
         </div>
@@ -44,16 +44,16 @@ function BriefBubbleCard({ meta, onCopy, onDownload, copiedId, msgId }) {
           <button
             type="button"
             onClick={() => onCopy(meta?.markdown || '', msgId)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[12px] font-medium text-on-surface hover:border-primary/70 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] px-3 py-1.5 min-h-[36px] text-[13px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
           >
             {copiedId === msgId ? (
               <>
-                <Check className="h-3.5 w-3.5 text-on-success-container" aria-hidden="true" />
+                <Check className="h-3.5 w-3.5 text-[#FF4D2A]" aria-hidden="true" />
                 <span>Copied</span>
               </>
             ) : (
               <>
-                <Copy className="h-3.5 w-3.5 text-on-surface-variant" aria-hidden="true" />
+                <Copy className="h-3.5 w-3.5 text-[#C9C4BA]" aria-hidden="true" />
                 <span>Copy</span>
               </>
             )}
@@ -61,7 +61,7 @@ function BriefBubbleCard({ meta, onCopy, onDownload, copiedId, msgId }) {
           <button
             type="button"
             onClick={() => onDownload(meta?.markdown || '')}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1.5 text-[12px] font-semibold text-on-primary hover:opacity-90 transition-opacity whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 rounded bg-[#FF4D2A] px-3 py-1.5 min-h-[36px] text-[13px] font-semibold text-[#0C0C0E] hover:bg-[#FF6647] transition-colors whitespace-nowrap"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             <span>.md</span>
@@ -70,23 +70,23 @@ function BriefBubbleCard({ meta, onCopy, onDownload, copiedId, msgId }) {
       </div>
 
       {meta?.originalRequest && (
-        <p className="text-[15px] font-medium leading-[22px] text-on-surface">
+        <p className="text-[16px] font-medium leading-relaxed text-[#F5F2EB]">
           “{meta.originalRequest}”
         </p>
       )}
 
       {clarified.length > 0 && (
         <div>
-          <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-on-success-container mb-1.5">
+          <div className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[#F5F2EB] mb-2">
             Confirmed ({clarified.length})
           </div>
-          <ul className="space-y-1.5 text-[13px]">
+          <ul className="space-y-1.5 text-[14px]">
             {clarified.map((item) => (
               <li key={item.id} className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
-                <span className="text-[12px] font-medium text-on-surface-variant shrink-0">
+                <span className="text-[13px] font-medium text-[#C9C4BA] shrink-0">
                   {item.source}:
                 </span>
-                <span className="text-on-surface">{item.answer}</span>
+                <span className="text-[#F5F2EB]">{item.answer}</span>
               </li>
             ))}
           </ul>
@@ -94,20 +94,20 @@ function BriefBubbleCard({ meta, onCopy, onDownload, copiedId, msgId }) {
       )}
 
       {baseline.length > 0 && (
-        <ul className="divide-y divide-white/[0.07] text-[12.5px]">
+        <ul className="divide-y divide-[#F5F2EB]/[0.08] text-[14px]">
           {baseline.map((b) => (
-            <li key={b.id} className="flex items-baseline justify-between gap-3 py-1.5">
+            <li key={b.id} className="flex items-baseline justify-between gap-3 py-2">
               <div className="min-w-0">
-                <span className="font-medium text-on-surface">{b.label}</span>
-                <span className="text-on-surface-variant"> — {b.detail}</span>
+                <span className="font-medium text-[#F5F2EB]">{b.label}</span>
+                <span className="text-[#C9C4BA]"> — {b.detail}</span>
               </div>
               <span
-                className={`font-mono-stitch text-[10px] uppercase shrink-0 ${
+                className={`font-sans text-[12px] font-semibold uppercase tracking-wide shrink-0 ${
                   b.status === 'CLEAR'
-                    ? 'text-on-success-container'
+                    ? 'text-[#F5F2EB]'
                     : b.status === 'VAGUE'
-                      ? 'text-primary'
-                      : 'text-on-surface-variant'
+                      ? 'text-[#FF4D2A]'
+                      : 'text-[#969188]'
                 }`}
               >
                 {b.status}
@@ -119,13 +119,13 @@ function BriefBubbleCard({ meta, onCopy, onDownload, copiedId, msgId }) {
 
       {openQs.length > 0 && (
         <div>
-          <div className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-on-surface-variant mb-1.5">
+          <div className="font-sans text-[12px] font-semibold uppercase tracking-[0.1em] text-[#969188] mb-2">
             Open ({openQs.length})
           </div>
-          <ul className="space-y-1 text-[12.5px] text-on-surface-variant">
+          <ul className="space-y-1.5 text-[14px] text-[#C9C4BA]">
             {openQs.map((q) => (
               <li key={q.id}>
-                <span className="text-on-surface font-medium">{q.topic}:</span> {q.question}
+                <span className="text-[#F5F2EB] font-medium">{q.topic}:</span> {q.question}
               </li>
             ))}
           </ul>
@@ -156,6 +156,10 @@ export function IdeaChatPanel({
       rawText: idea.promptText,
       wordAnswers: idea.wordAnswers || {},
       baselineAnswers: idea.baselineAnswers || {},
+      selectedTypes: Array.isArray(idea.selectedTypes) ? idea.selectedTypes : null,
+      citations: idea.citations || {},
+      replies: Array.isArray(idea.replies) ? idea.replies : [],
+      clarityDiff: idea.clarityDiff || null,
     });
   }, [idea]);
 
@@ -186,7 +190,7 @@ export function IdeaChatPanel({
     const el = composerRef.current;
     if (!el) return;
     el.style.height = 'auto';
-    el.style.height = `${Math.max(44, Math.min(el.scrollHeight, 132))}px`;
+    el.style.height = `${Math.max(48, Math.min(el.scrollHeight, 140))}px`;
   }, [draft]);
 
   if (!idea) return null;
@@ -242,61 +246,67 @@ export function IdeaChatPanel({
       data-testid="history-chat-panel"
       className="flex h-full min-w-0 flex-1 flex-col bg-transparent"
     >
-      {/* Clean Chat Header — unified Inter typography + mono numeric stats */}
-      <header className="shrink-0 border-b border-white/10 bg-[#121212]/72 backdrop-blur-[10px] px-4 py-3.5 sm:px-6">
+      {/* Chat Header — Schibsted Grotesk + IBM Plex Mono numeric stats */}
+      <header className="shrink-0 border-b border-[#F5F2EB]/[0.13] bg-[#141417]/85 backdrop-blur-[10px] px-4 py-4 sm:px-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={onBackToList}
               aria-label="Back to previous ideas"
-              className="md:hidden inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[12px] font-medium text-on-surface hover:border-primary/70 shrink-0"
+              className="md:hidden inline-flex items-center gap-1.5 rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] px-3 py-2 min-h-[38px] text-[13px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] shrink-0"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <ArrowLeft className="h-4 w-4 text-[#FF4D2A]" aria-hidden="true" />
               <span>Ideas</span>
             </button>
 
-            <h2
+            <h1
               data-testid="chat-idea-title"
-              className="text-[17px] sm:text-[18px] font-semibold leading-snug tracking-[-0.015em] text-on-surface truncate min-w-0"
+              className="text-[20px] sm:text-[25px] font-semibold leading-snug tracking-[-0.02em] text-[#F5F2EB] truncate min-w-0"
             >
               {idea.title}
-            </h2>
+            </h1>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onGenerateBrief(idea.id)}
-              className="explode-hud-chip inline-flex items-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 text-[12px] font-medium text-on-surface hover:border-primary/70 transition-colors whitespace-nowrap"
+              className="explode-hud-chip inline-flex items-center gap-1.5 rounded px-3.5 py-2 min-h-[38px] text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
             >
-              <FileText className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <FileText className="h-4 w-4 text-[#FF4D2A]" aria-hidden="true" />
               <span>Brief</span>
             </button>
             <Link
               to="/"
               state={{ openIdeaId: idea.id }}
-              className="explode-hud-chip hidden sm:inline-flex items-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 text-[12px] font-medium text-on-surface-variant hover:text-on-surface hover:border-primary/70 transition-colors whitespace-nowrap"
+              className="explode-hud-chip hidden sm:inline-flex items-center gap-1.5 rounded px-3.5 py-2 min-h-[38px] text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
             >
               <span>Explode view</span>
-              <ArrowUpRight className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              <ArrowUpRight className="h-4 w-4 text-[#FF4D2A]" aria-hidden="true" />
             </Link>
           </div>
         </div>
 
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono-stitch text-[11px] tabular-nums text-on-surface-variant">
+        <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] text-[#C9C4BA]">
           <span
             data-testid="chat-clarity-score"
-            className={idea.clarityScore >= 80 ? 'text-on-success-container' : 'text-primary'}
+            className={`font-medium ${idea.clarityScore >= 80 ? 'text-[#F5F2EB]' : 'text-[#FF4D2A]'}`}
           >
-            {idea.clarityScore}% clarity
+            <span className="font-mono-stitch tabular-nums">{idea.clarityScore}%</span> clarity
           </span>
-          <span aria-hidden="true">·</span>
-          <span>{idea.counts?.vague ?? 0} vague</span>
-          <span aria-hidden="true">·</span>
-          <span>{idea.counts?.clear ?? 0} clear</span>
-          <span aria-hidden="true">·</span>
-          <span>{idea.counts?.missing ?? 0} missing</span>
+          <span aria-hidden="true" className="text-[#969188]">·</span>
+          <span>
+            <span className="font-mono-stitch tabular-nums">{idea.counts?.vague ?? 0}</span> vague
+          </span>
+          <span aria-hidden="true" className="text-[#969188]">·</span>
+          <span>
+            <span className="font-mono-stitch tabular-nums">{idea.counts?.clear ?? 0}</span> clear
+          </span>
+          <span aria-hidden="true" className="text-[#969188]">·</span>
+          <span>
+            <span className="font-mono-stitch tabular-nums">{idea.counts?.missing ?? 0}</span> missing
+          </span>
         </div>
       </header>
 
@@ -304,7 +314,7 @@ export function IdeaChatPanel({
       <div
         ref={scrollContainerRef}
         data-testid="chat-message-list"
-        className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 sm:py-5 space-y-4"
+        className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6 space-y-5"
       >
         {messages.map((msg) => {
           const isUser = msg.role === 'user';
@@ -317,20 +327,20 @@ export function IdeaChatPanel({
                 data-message-role="user"
                 className="flex justify-end"
               >
-                <div className="max-w-[88%] sm:max-w-[74%]">
-                  <div className="rounded-2xl rounded-br-sm border border-primary/45 bg-[#24160F]/84 backdrop-blur-[10px] px-4 py-3 text-left shadow-[0_8px_24px_-12px_rgba(0,0,0,0.75)]">
+                <div className="max-w-[88%] sm:max-w-[76%]">
+                  <div className="rounded-md border border-[#FF4D2A]/45 bg-[#1F1714] px-4 py-3.5 text-left">
                     <p
                       className={
                         msg.kind === 'idea'
-                          ? 'text-[15px] font-medium leading-[23px] text-on-surface whitespace-pre-wrap break-words [overflow-wrap:anywhere]'
-                          : 'text-[14px] leading-[22px] text-on-surface whitespace-pre-wrap break-words [overflow-wrap:anywhere]'
+                          ? 'text-[16px] font-medium leading-relaxed text-[#F5F2EB] whitespace-pre-wrap break-words [overflow-wrap:anywhere]'
+                          : 'text-[15px] sm:text-[16px] leading-relaxed text-[#F5F2EB] whitespace-pre-wrap break-words [overflow-wrap:anywhere]'
                       }
                     >
                       {msg.text}
                     </p>
                   </div>
                   {timeLabel && (
-                    <div className="mt-1 text-right font-mono-stitch text-[10px] tabular-nums text-on-surface-variant/75">
+                    <div className="mt-1.5 text-right font-mono-stitch text-[12px] tabular-nums text-[#969188]">
                       {timeLabel}
                     </div>
                   )}
@@ -349,23 +359,23 @@ export function IdeaChatPanel({
             <div
               key={msg.id}
               data-message-role="assistant"
-              className="flex items-start gap-3 min-w-0"
+              className="flex items-start gap-3.5 min-w-0"
             >
               <AssistantAvatar />
-              <div className="min-w-0 max-w-[88%] sm:max-w-[80%]">
-                <div className="rounded-2xl rounded-bl-sm border border-white/[0.14] bg-[#141414]/82 backdrop-blur-[10px] px-4 py-3.5 text-left shadow-[0_8px_24px_-12px_rgba(0,0,0,0.75)]">
-                  <p className="text-[14px] leading-[22px] text-on-surface whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+              <div className="min-w-0 max-w-[88%] sm:max-w-[82%]">
+                <div className="rounded-md border border-[#F5F2EB]/[0.13] bg-[#141417] px-5 py-4 text-left">
+                  <p className="text-[15px] sm:text-[16px] leading-relaxed text-[#F5F2EB] whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                     {msg.text}
                   </p>
 
-                  {/* Clean Analysis Breakdown — unified Inter */}
+                  {/* Analysis Breakdown */}
                   {msg.kind === 'analysis' && msg.meta && (
-                    <div className="mt-3 space-y-2 border-t border-white/10 pt-3 text-[13px] leading-[20px]">
+                    <div className="mt-3.5 space-y-2 border-t border-[#F5F2EB]/[0.13] pt-3.5 text-[15px] leading-relaxed">
                       {Array.isArray(msg.meta.vagueWords) && msg.meta.vagueWords.length > 0 && (
-                        <ul className="space-y-1">
+                        <ul className="space-y-1.5">
                           {msg.meta.vagueWords.map((w) => (
-                            <li key={w.id} className="text-on-surface-variant">
-                              <span className="font-medium text-primary">
+                            <li key={w.id} className="text-[#C9C4BA]">
+                              <span className="font-medium text-[#FF4D2A]">
                                 “{w.label}”
                               </span>{' '}
                               — {w.reason}
@@ -375,8 +385,8 @@ export function IdeaChatPanel({
                       )}
 
                       {Array.isArray(msg.meta.missingAreas) && msg.meta.missingAreas.length > 0 && (
-                        <p className="text-[13px] text-on-surface-variant">
-                          <span className="font-medium text-on-surface/85">Missing:</span>{' '}
+                        <p className="text-[15px] text-[#C9C4BA]">
+                          <span className="font-medium text-[#F5F2EB]">Missing:</span>{' '}
                           {msg.meta.missingAreas.map((m) => m.label).join(' · ')}
                         </p>
                       )}
@@ -385,14 +395,14 @@ export function IdeaChatPanel({
 
                   {/* Quick Reply Suggestion Buttons on Active Question */}
                   {isLatestActiveQuestion && (
-                    <div className="mt-3.5 flex flex-wrap gap-2">
+                    <div className="mt-4 flex flex-wrap gap-2">
                       {msg.meta.chips.map((chip) => (
                         <button
                           key={chip}
                           type="button"
                           disabled={sending}
                           onClick={() => handleChipReply(chip, msg.meta.partId)}
-                          className="rounded-md border border-white/15 bg-white/[0.04] px-3 py-1.5 text-[12.5px] font-medium text-on-surface hover:border-primary hover:text-primary transition-colors disabled:opacity-50"
+                          className="rounded border border-[#F5F2EB]/[0.16] bg-[#1C1C21] px-4 py-2 min-h-[38px] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#FF4D2A] hover:text-[#FF4D2A] transition-colors disabled:opacity-50"
                         >
                           {chip}
                         </button>
@@ -413,7 +423,7 @@ export function IdeaChatPanel({
                 </div>
 
                 {timeLabel && (
-                  <div className="mt-1 font-mono-stitch text-[10px] tabular-nums text-on-surface-variant/75">
+                  <div className="mt-1.5 font-mono-stitch text-[12px] tabular-nums text-[#969188]">
                     {timeLabel}
                   </div>
                 )}
@@ -424,9 +434,9 @@ export function IdeaChatPanel({
         <div ref={transcriptEndRef} />
       </div>
 
-      {/* Minimal Chat Composer (no banner text above input) */}
-      <footer className="shrink-0 border-t border-white/10 px-4 py-3.5 sm:px-6 bg-[#121212]/74 backdrop-blur-[10px]">
-        <form onSubmit={handleSubmit} className="flex items-end gap-2.5">
+      {/* Chat Composer */}
+      <footer className="shrink-0 border-t border-[#F5F2EB]/[0.13] px-4 py-4 sm:px-6 bg-[#141417]/88 backdrop-blur-[10px]">
+        <form onSubmit={handleSubmit} className="flex items-end gap-3">
           <label htmlFor="history-chat-input" className="sr-only">
             Message ClearScope about this idea
           </label>
@@ -434,6 +444,7 @@ export function IdeaChatPanel({
             ref={composerRef}
             id="history-chat-input"
             rows={1}
+            maxLength={4000}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -447,16 +458,16 @@ export function IdeaChatPanel({
                 ? `Reply about ${nextOpenPart.label.toLowerCase()}...`
                 : 'Write a message...'
             }
-            className="flex-1 resize-none rounded-lg border border-white/15 bg-[#0A0A0A]/65 px-3.5 py-2.5 text-[14px] leading-[22px] text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none"
+            className="flex-1 min-h-[48px] resize-none rounded border border-[#F5F2EB]/[0.13] bg-[#0C0C0E]/90 px-4 py-3 text-[15px] leading-snug text-[#F5F2EB] placeholder:text-[#969188] focus:border-[#FF4D2A] focus:outline-none"
           />
           <button
             type="submit"
             disabled={!draft.trim() || sending}
             aria-label="Send message"
-            className="inline-flex h-[44px] items-center justify-center gap-1.5 rounded-lg bg-primary px-4 font-label text-[13px] font-semibold text-on-primary hover:opacity-90 disabled:opacity-45 transition-opacity shrink-0 shadow-[0_8px_24px_-6px_rgba(240,112,48,0.55)]"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded bg-[#FF4D2A] px-5 font-sans text-[15px] font-semibold text-[#0C0C0E] hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
           >
             <span>Send</span>
-            <Send className="h-3.5 w-3.5" aria-hidden="true" />
+            <Send className="h-4 w-4" aria-hidden="true" />
           </button>
         </form>
       </footer>

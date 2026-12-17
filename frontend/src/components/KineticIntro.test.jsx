@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { StrictMode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, act } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import gsap from 'gsap';
 import { AppRoutes } from '../App.jsx';
-import { INTRO_STORAGE_KEY, INTRO_WORDMARK } from './KineticIntro.jsx';
+import { INTRO_STORAGE_KEY, INTRO_WORDMARK, KineticIntro } from './KineticIntro.jsx';
 
 function mockMatchMedia(reducedMotion) {
   window.matchMedia = vi.fn().mockImplementation((query) => ({
@@ -50,7 +51,42 @@ afterEach(() => {
 });
 
 describe('KineticIntro', () => {
-  it('does not block normal visits to "/" so paste box and Analyse button appear immediately', () => {
+  it('plays on first visit to "/", locks scroll, renders 3D triangles behind CLEARSCOPE, and marks seen only on completion', () => {
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+
+    const overlay = screen.getByTestId('kinetic-intro-overlay');
+    expect(overlay).toBeTruthy();
+    expect(overlay.className).toContain('bg-[#FF4D2A]');
+    expect(overlay.className).toContain('z-[10100]');
+    expect(overlay.textContent).toBe('CLEARSCOPE');
+
+    const triangles = screen.getByTestId('kinetic-intro-triangles');
+    expect(triangles.querySelectorAll('.cs-triangle').length).toBe(6);
+    expect(triangles.querySelectorAll('.cs-dot').length).toBe(18);
+
+    const chars = overlay.querySelectorAll('.kinetic-intro-char');
+    expect(chars.length).toBe(INTRO_WORDMARK.length);
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBeNull();
+
+    act(() => {
+      gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => {
+        tween.progress(1);
+      });
+    });
+
+    expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBe('1');
+  });
+
+  it('skips the intro on repeat visits within the same session so paste box and Analyse button appear immediately', () => {
+    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+
     render(
       <MemoryRouter initialEntries={['/']}>
         <AppRoutes />
@@ -63,7 +99,9 @@ describe('KineticIntro', () => {
     expect(screen.getByRole('button', { name: /analyse/i })).toBeTruthy();
   });
 
-  it('plays when ?intro=1 is present, locks scroll, renders 3D triangles behind CLEARSCOPE, and unmounts on completion', () => {
+  it('force-replays when ?intro=1 is present even after sessionStorage is marked seen', () => {
+    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+
     render(
       <MemoryRouter initialEntries={['/?intro=1']}>
         <AppRoutes />
@@ -72,17 +110,8 @@ describe('KineticIntro', () => {
 
     const overlay = screen.getByTestId('kinetic-intro-overlay');
     expect(overlay).toBeTruthy();
-    expect(overlay.className).toContain('bg-[#FF4D2A]');
-    expect(overlay.textContent).toBe('CLEARSCOPE');
-
-    const triangles = screen.getByTestId('kinetic-intro-triangles');
-    expect(triangles.querySelectorAll('.cs-triangle').length).toBe(6);
-    expect(triangles.querySelectorAll('.cs-dot').length).toBe(18);
-
-    const chars = overlay.querySelectorAll('.kinetic-intro-char');
-    expect(chars.length).toBe(INTRO_WORDMARK.length);
+    expect(overlay.className).toContain('z-[10100]');
     expect(document.body.style.overflow).toBe('hidden');
-    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBe('1');
 
     act(() => {
       gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => {
@@ -94,9 +123,9 @@ describe('KineticIntro', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
-  it('never mounts on non-landing routes like /intake or /dashboard', () => {
+  it('never mounts on non-landing routes like /history or /auth', () => {
     render(
-      <MemoryRouter initialEntries={['/intake']}>
+      <MemoryRouter initialEntries={['/history']}>
         <AppRoutes />
       </MemoryRouter>
     );
@@ -104,7 +133,7 @@ describe('KineticIntro', () => {
     cleanup();
 
     render(
-      <MemoryRouter initialEntries={['/dashboard']}>
+      <MemoryRouter initialEntries={['/auth']}>
         <AppRoutes />
       </MemoryRouter>
     );
@@ -122,6 +151,37 @@ describe('KineticIntro', () => {
 
     expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
     expect(document.body.style.overflow).toBe('');
+  });
+
+  it('guards StrictMode double-mount against premature sessionStorage lock when unmounted before completion', () => {
+    const onComplete = vi.fn();
+    const { unmount } = render(
+      <StrictMode>
+        <KineticIntro onComplete={onComplete} />
+      </StrictMode>
+    );
+    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBeNull();
+    unmount();
+    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('skips cleanly on Escape, restores body scroll lock, and marks sessionStorage seen', () => {
+    render(
+      <MemoryRouter initialEntries={['/?intro=1']}>
+        <AppRoutes />
+      </MemoryRouter>
+    );
+    expect(screen.getByTestId('kinetic-intro-overlay')).toBeTruthy();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+
+    expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
+    expect(document.body.style.overflow).toBe('');
+    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBe('1');
   });
 });
 

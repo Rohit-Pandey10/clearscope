@@ -111,6 +111,11 @@ test('WorkspaceModel strips MongoDB $ operator keys and isolates workspaces per 
   const savedA = await models.workspaces.saveForUser('user-a', {
     requestTitle: 'Landing Page',
     brief: 'Build a landing page',
+    selectedTypes: ['marketing'],
+    detectedTypes: ['marketing', 'bogus'],
+    replies: [{ id: 'r1', turn: 1, sourceLabel: 'Client reply #1', text: 'Launch Oct 15' }],
+    citations: { 'baseline:timeline': { replyId: 'r1', turn: 1, quote: 'Oct 15', start: 7, end: 13 } },
+    clarityDiff: { beforeClarity: 20, afterClarity: 45, delta: 25, replyCount: 1 },
     briefValues: {
       scope: 'One landing page',
       $set: 'injected',
@@ -122,10 +127,37 @@ test('WorkspaceModel strips MongoDB $ operator keys and isolates workspaces per 
   assert.equal(savedA.briefValues.scope, 'One landing page');
   assert.equal(savedA.briefValues.$set, undefined);
   assert.equal(savedA.briefValues['a.b'], undefined);
+  assert.deepEqual(savedA.selectedTypes, ['marketing']);
+  assert.deepEqual(savedA.detectedTypes, ['marketing']);
+  assert.equal(savedA.replies.length, 1);
+  assert.equal(savedA.citations['baseline:timeline'].quote, 'Oct 15');
+  assert.equal(savedA.clarityDiff.delta, 25);
 
   assert.equal(await models.workspaces.getByUserId('user-b'), null);
   const fetchedA = await models.workspaces.getByUserId('user-a');
   assert.equal(fetchedA.requestTitle, 'Landing Page');
+  assert.deepEqual(fetchedA.selectedTypes, ['marketing']);
+  assert.deepEqual(fetchedA.detectedTypes, ['marketing']);
+  assert.equal(fetchedA.replies[0].text, 'Launch Oct 15');
+  assert.equal(fetchedA.citations['baseline:timeline'].quote, 'Oct 15');
+  assert.equal(fetchedA.clarityDiff.delta, 25);
+
+  // DraftModel sanitizes $ operator keys and preserves Imp 1 & 2 metadata
+  const draftId = await models.drafts.save({
+    brief: 'Build a landing page',
+    selectedTypes: ['ecommerce'],
+    detectedTypes: ['ecommerce'],
+    replies: [{ id: 'r1', turn: 1, text: 'Stripe checkout' }],
+    citations: { 'baseline:payment_gateway': { replyId: 'r1', quote: 'Stripe', start: 0, end: 6 } },
+    clarityDiff: { beforeClarity: 10, afterClarity: 30, delta: 20, replyCount: 1 },
+    $where: 'malicious',
+  });
+  const loadedDraft = await models.drafts.load(draftId);
+  assert.equal(loadedDraft.$where, undefined);
+  assert.deepEqual(loadedDraft.selectedTypes, ['ecommerce']);
+  assert.equal(loadedDraft.replies[0].text, 'Stripe checkout');
+  assert.equal(loadedDraft.citations['baseline:payment_gateway'].quote, 'Stripe');
+  assert.equal(loadedDraft.clarityDiff.delta, 20);
 });
 
 test('Google OAuth flow, session cookies, workspace sync, Origin CSRF, and RBAC admin endpoints work end-to-end', async () => {

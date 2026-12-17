@@ -20,7 +20,16 @@ const LOGO_RE = /\b(logo|logos|brand|branding|brand\s*kit|colou?rs?|fonts?|guide
 const ALL_ASSETS_RE = /\b(everything|all\s+assets|all\s+content|full\s+content|copy,?\s*images?,?\s*(and\s+)?logo)\b/i;
 
 const REVISIONS_RE = /\b(\d+\s*(revisions?|rounds?)|unlimited\s+revisions?|no\s+revisions?|revision\s+rounds?)\b/i;
+const NEGATED_SIGNOFF_RE =
+  /\b(?:not|never|no|without|before|won't|will\s+not|can't|cannot|don't|do\s+not|doesn't|does\s+not|isn't|is\s+not|aren't|are\s+not|refuse\s+to|hold(?:ing)?\s+off\s+on)\s+(?:be\s+|on\s+|any\s+|final\s+)?(?:sign(?:ing)?[- ]?off|approv\w*|accept\w*|review(?:ing)?)\b/gi;
 const SIGNOFF_RE = /\b(sign(?:ing)?[- ]?off|approv\w*|accept\w*|review|stakeholder|founder|owner|manager|client|i\s+will|we\s+will|my\s+team)\b/i;
+const STANDALONE_BUDGET_NUM_RE =
+  /\b\d[\d,.]*(?:\s?k\b)?(?!\s*(?:m|mo|mos|months?|min|mins|minutes?|w|wk|wks|weeks?|d|days?|y|yr|yrs|years?|h|hr|hrs|hours?|revisions?|rounds?|pages?|screens?)\b)/i;
+
+export function hasAffirmativeSignoff(text) {
+  const scrubbed = String(text ?? '').replace(NEGATED_SIGNOFF_RE, ' ');
+  return SIGNOFF_RE.test(scrubbed);
+}
 
 const GENERIC_SCOPE_RE = /^(a\s+)?(website|site|app|mobile\s+app|web\s+app|platform|page|landing\s+page)$/i;
 
@@ -97,7 +106,7 @@ export function verifyAnswer({ answerText, baselineKey = null } = {}) {
   }
 
   if (baselineKey === 'budget') {
-    if (BUDGET_RE.test(cleaned) || /\b\d[\d,.]*\b/.test(cleaned)) {
+    if (BUDGET_RE.test(cleaned) || STANDALONE_BUDGET_NUM_RE.test(cleaned)) {
       return { status: 'resolved', reason: null, confirmedParts: ['budget'], missingParts: [] };
     }
     return {
@@ -147,7 +156,7 @@ export function verifyAnswer({ answerText, baselineKey = null } = {}) {
 
   if (baselineKey === 'acceptance') {
     const hasRevisions = REVISIONS_RE.test(cleaned);
-    const hasSignoff = SIGNOFF_RE.test(cleaned);
+    const hasSignoff = hasAffirmativeSignoff(cleaned);
     if (hasRevisions && hasSignoff) {
       return {
         status: 'resolved',

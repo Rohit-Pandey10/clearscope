@@ -52,6 +52,7 @@ export function createApp({
   env = process.env,
   exchangeGoogleCodeFn = exchangeGoogleCode,
   analyzeRateLimiter = null,
+  rescanRateLimiter = null,
   corsOrigin = '',
   staticDir = '',
 }) {
@@ -366,13 +367,20 @@ export function createApp({
   );
 
   // --- Core Analyzer & Shareable Draft Routes ---
-  const analyzeLimiter = analyzeRateLimiter || createAnalyzeRateLimiter({ env });
+  const analyzeLimiter = analyzeRateLimiter || createAnalyzeRateLimiter({ env, bucket: 'analyze' });
+  const rescanLimiter = rescanRateLimiter || createAnalyzeRateLimiter({ env, bucket: 'rescan' });
   const draftsLimiter = rateLimit({
     windowMs: 60_000,
     limit: 20,
     standardHeaders: true,
     legacyHeaders: false,
-    message: { error: { code: 'rate_limited', message: 'Too many requests. Please wait a minute and try again.' } },
+    message: {
+      error: {
+        code: 'rate_limited',
+        message: 'Too many requests. Please wait a minute and try again.',
+      },
+      retryAfter: 60,
+    },
   });
 
   app.post('/api/analyze', analyzeLimiter, async (req, res, next) => {
@@ -382,7 +390,7 @@ export function createApp({
     } catch (e) { next(e); }
   });
 
-  app.post('/api/rescan', analyzeLimiter, async (req, res, next) => {
+  app.post('/api/rescan', rescanLimiter, async (req, res, next) => {
     try {
       const body = req.body && typeof req.body === 'object' ? req.body : {};
       res.json(

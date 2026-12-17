@@ -32,8 +32,8 @@ export default function HistoryPage() {
 
   const authLabel =
     authenticated && user
-      ? (user.name || user.email || 'ACCOUNT').split(' ')[0].toUpperCase()
-      : 'SIGN IN';
+      ? (user.name || user.email || 'Account').split(' ')[0]
+      : 'Sign in';
 
   useEffect(() => {
     document.title = 'History — ClearScope';
@@ -102,40 +102,40 @@ export default function HistoryPage() {
 
       {/* Desktop viewfinder corner brackets matching Home & Auth */}
       <div aria-hidden="true" className="hidden md:block fixed inset-4 pointer-events-none z-20">
-        <span className="absolute top-0 left-0 w-5 h-5 border-t border-l border-white/30" />
-        <span className="absolute top-0 right-0 w-5 h-5 border-t border-r border-white/30" />
-        <span className="absolute bottom-0 left-0 w-5 h-5 border-b border-l border-white/30" />
-        <span className="absolute bottom-0 right-0 w-5 h-5 border-b border-r border-white/30" />
+        <span className="absolute top-0 left-0 w-5 h-5 border-t border-l border-[#F5F2EB]/25" />
+        <span className="absolute top-0 right-0 w-5 h-5 border-t border-r border-[#F5F2EB]/25" />
+        <span className="absolute bottom-0 left-0 w-5 h-5 border-b border-l border-[#F5F2EB]/25" />
+        <span className="absolute bottom-0 right-0 w-5 h-5 border-b border-r border-[#F5F2EB]/25" />
       </div>
 
       {/* Minimal HUD Header matching Home & Auth */}
       <header className="relative z-30 shrink-0 flex items-center justify-between gap-3 px-4 sm:px-8 pt-5 sm:pt-7 pb-4">
         <Link
           to="/"
-          className="inline-flex items-center gap-2.5 rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2.5 rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D2A] whitespace-nowrap shrink-0"
         >
           <span
-            className="w-2.5 h-2.5 rounded-sm bg-primary inline-block shadow-[0_0_10px_#F07030]"
+            className="w-2.5 h-2.5 rounded-none bg-[#FF4D2A] inline-block"
             aria-hidden="true"
           />
-          <span className="font-headline text-[15px] font-semibold tracking-tight text-on-surface">
+          <span className="font-sans text-[18px] sm:text-[19px] font-semibold tracking-tight text-[#F5F2EB]">
             ClearScope
           </span>
         </Link>
 
-        <nav aria-label="Primary actions" className="flex items-center gap-2 shrink-0">
+        <nav aria-label="Primary actions" className="flex items-center gap-2.5 shrink-0">
           <Link
             to="/"
             state={{ startFresh: true }}
-            className="explode-hud-chip inline-flex items-center gap-1.5 rounded-md px-2.5 sm:px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors whitespace-nowrap"
+            className="explode-hud-chip inline-flex items-center justify-center gap-1.5 rounded px-3.5 py-2 min-h-[38px] sm:px-4 sm:min-h-[40px] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
           >
-            <Plus className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            <span>NEW IDEA</span>
+            <Plus className="h-4 w-4 text-[#FF4D2A]" aria-hidden="true" />
+            <span>New Idea</span>
           </Link>
           <Link
             to="/auth"
             data-testid="history-auth-btn"
-            className="explode-hud-chip rounded-md px-2.5 sm:px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/50 hover:border-primary transition-colors whitespace-nowrap"
+            className="explode-hud-chip inline-flex items-center justify-center rounded px-3.5 py-2 min-h-[38px] sm:px-4 sm:min-h-[40px] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
           >
             {authLabel}
           </Link>
@@ -147,7 +147,7 @@ export default function HistoryPage() {
         {error && (
           <div
             role="alert"
-            className="mx-auto mb-3 w-full max-w-[1160px] shrink-0 rounded-lg border border-primary/45 bg-[#141414]/80 px-4 py-2 text-[12.5px] text-on-surface backdrop-blur-md"
+            className="mx-auto mb-3 w-full max-w-[1280px] shrink-0 rounded-md border border-[#FF4D2A]/45 bg-[#141417] px-4 py-2.5 text-[14px] text-[#F5F2EB]"
           >
             {error}
           </div>
@@ -158,38 +158,42 @@ export default function HistoryPage() {
             aria-label="Empty idea history"
             className="flex flex-1 items-center justify-center"
           >
-            <article className="relative w-[740px] max-w-[88vw] explode-glass border border-white/15 rounded-xl p-6 sm:p-7 text-left">
+            <article className="relative w-full max-w-[900px] explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-7 sm:p-9 text-left">
               <header className="flex items-center justify-between mb-3">
-                <h1 className="font-mono-stitch text-[11px] uppercase tracking-[0.16em] text-on-surface-variant">
+                <p className="font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-[#969188]">
                   PREVIOUS IDEAS
-                </h1>
+                </p>
               </header>
 
-              <p className="mb-5 text-[22px] sm:text-[26px] font-medium leading-[30px] sm:leading-[34px] tracking-[-0.02em] text-on-surface">
+              <h1 className="mb-6 text-[24px] sm:text-[28px] font-semibold leading-snug tracking-[-0.02em] text-[#F5F2EB]">
                 No ideas saved yet. Pick a sample or analyse a new message.
-              </p>
+              </h1>
 
-              <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-white/10">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[12px] text-on-surface-variant mr-1">
-                    Samples:
-                  </span>
-                  {EXPLODE_SAMPLES.map((s) => (
-                    <button
-                      key={s.label}
-                      type="button"
-                      onClick={() => handleStartSampleIdea(s.sample)}
-                      className="px-2.5 py-1 rounded border border-white/15 bg-white/[0.03] text-[12px] font-medium text-on-surface-variant hover:border-primary/70 hover:text-on-surface transition-colors"
-                    >
-                      {s.label}
-                    </button>
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-4 border-t border-[#F5F2EB]/[0.13]">
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[14px] text-[#C9C4BA]">
+                  <span>Samples:</span>
+                  {EXPLODE_SAMPLES.map((s, idx) => (
+                    <span key={s.label} className="inline-flex items-center gap-2.5">
+                      {idx > 0 && (
+                        <span aria-hidden="true" className="text-[#969188]">
+                          /
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleStartSampleIdea(s.sample)}
+                        className="text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] underline-offset-4 hover:underline decoration-[#F5F2EB]/30 transition-colors"
+                      >
+                        {s.label}
+                      </button>
+                    </span>
                   ))}
                 </div>
 
                 <Link
                   to="/"
                   state={{ startFresh: true }}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md bg-primary text-on-primary font-label text-[14px] font-semibold hover:opacity-90 transition-opacity shrink-0 shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3 min-h-[46px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] sm:text-[16px] font-semibold hover:bg-[#FF6647] transition-colors shrink-0"
                 >
                   <span>Analyse</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -198,12 +202,12 @@ export default function HistoryPage() {
             </article>
           </section>
         ) : (
-          <div className="mx-auto flex h-full w-full max-w-[1160px] min-h-0 flex-1 gap-4">
-            {/* Left Column: Floating Glass Ideas List */}
+          <div className="mx-auto flex h-full w-full max-w-[1280px] min-h-0 flex-1 gap-4">
+            {/* Left Column: Warm Dark Ideas List */}
             <div
               className={`${
                 mobileShowChat && selectedIdea ? 'hidden md:flex' : 'flex'
-              } h-full w-full md:w-auto overflow-hidden rounded-xl border border-white/15 bg-[#121212]/62 backdrop-blur-[8px] shadow-[0_20px_54px_-20px_rgba(0,0,0,0.85)]`}
+              } h-full w-full md:w-auto overflow-hidden rounded-md border border-[#F5F2EB]/[0.13] bg-[#141417]/95 backdrop-blur-[8px]`}
             >
               <IdeaListSidebar
                 ideas={filteredIdeas}
@@ -219,11 +223,11 @@ export default function HistoryPage() {
               />
             </div>
 
-            {/* Right Column: Open Translucent Chat Canvas (unblurred so the live particle mesh shines through) */}
+            {/* Right Column: Chat Thread Canvas */}
             <div
               className={`${
                 mobileShowChat && selectedIdea ? 'flex' : 'hidden md:flex'
-              } h-full min-w-0 flex-1 overflow-hidden rounded-xl border border-white/15 bg-[#0A0A0A]/22 shadow-[0_20px_54px_-20px_rgba(0,0,0,0.85)]`}
+              } h-full min-w-0 flex-1 overflow-hidden rounded-md border border-[#F5F2EB]/[0.13] bg-[#0C0C0E]/80`}
             >
               {selectedIdea ? (
                 <IdeaChatPanel
@@ -237,7 +241,7 @@ export default function HistoryPage() {
                   aria-label="No matching idea selected"
                   className="flex h-full w-full flex-1 items-center justify-center px-6"
                 >
-                  <p className="text-[15px] text-on-surface-variant">
+                  <p className="text-[16px] text-[#C9C4BA]">
                     Select an idea to open its thread.
                   </p>
                 </section>

@@ -33,8 +33,8 @@ export function computeTooltipPlacement({
 }) {
   if (!anchorRect || vw <= 0 || vh <= 0) return null;
 
-  const cardW = isMobile ? Math.min(296, Math.max(200, vw - VIEWPORT_MARGIN * 2)) : 252;
-  const cardH = isMobile ? 96 : 86;
+  const cardW = isMobile ? Math.min(310, Math.max(200, vw - VIEWPORT_MARGIN * 2)) : 284;
+  const cardH = isMobile ? 104 : 96;
   const gap = isMobile ? 10 : 22;
 
   const minX = VIEWPORT_MARGIN;
@@ -224,7 +224,7 @@ export function ExplodeTooltipPortal({
     }
 
     const measure = () => {
-      if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
+      if (anchorEl && anchorEl.isConnected !== false && typeof anchorEl.getBoundingClientRect === 'function') {
         const r = anchorEl.getBoundingClientRect();
         if (r && (r.width > 0 || r.height > 0)) {
           setRect({
@@ -260,6 +260,7 @@ export function ExplodeTooltipPortal({
     return () => {
       window.removeEventListener('scroll', measure, { capture: true });
       window.removeEventListener('resize', measure);
+      setRect(null);
     };
   }, [part?.id, anchorEl, fallbackPos, vw, vh]);
 
@@ -276,10 +277,10 @@ export function ExplodeTooltipPortal({
 
   const accent =
     part.status === 'VAGUE'
-      ? '#F07030'
+      ? '#FF4D2A'
       : part.status === 'CLEAR'
-        ? '#86EFAC'
-        : '#A1A1AA';
+        ? '#F5F2EB'
+        : '#C9C4BA';
 
   return createPortal(
     <>
@@ -324,24 +325,24 @@ export function ExplodeTooltipPortal({
           pointerEvents: 'none',
           borderColor: `${accent}88`,
         }}
-        className="bg-[#121212]/95 backdrop-blur-md rounded-md px-3 py-2.5 border text-left shadow-[0_14px_36px_rgba(0,0,0,0.85)]"
+        className="bg-[#141417]/95 backdrop-blur-md rounded px-3.5 py-3 border text-left"
       >
-        <div className="flex items-center justify-between gap-2 mb-1">
-          <span className="font-mono-stitch text-[10px] tracking-wider text-on-surface uppercase truncate">
+        <div className="flex items-center justify-between gap-2 mb-1.5">
+          <span className="font-sans text-[13px] font-semibold text-[#F5F2EB] truncate">
             {part.kind === 'word' ? `“${part.label}”` : part.fullLabel || part.label}
           </span>
           <span
-            className="font-mono-stitch text-[10px] tracking-wider shrink-0"
+            className="font-sans text-[11px] font-semibold uppercase tracking-wider shrink-0"
             style={{ color: accent }}
           >
             {part.answered ? 'RESOLVED' : part.status}
           </span>
         </div>
-        <p className="text-[11px] leading-[15px] text-on-surface-variant line-clamp-2">
+        <p className="text-[13px] leading-[18px] text-[#C9C4BA] line-clamp-2">
           {part.reason}
         </p>
         {isMobile && (
-          <div className="mt-1 font-mono-stitch text-[9px] tracking-wider uppercase text-primary/90">
+          <div className="mt-1.5 font-sans text-[11px] font-medium uppercase tracking-wider text-[#FF4D2A]">
             Tap card again to clarify · Tap outside to close
           </div>
         )}

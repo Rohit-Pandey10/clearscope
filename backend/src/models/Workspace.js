@@ -22,6 +22,21 @@ function sanitizePlainObject(value, depth = 0) {
   return null;
 }
 
+const ALLOWED_TYPES = new Set(['marketing', 'webapp', 'ecommerce', 'mobile']);
+
+function sanitizeTypeList(raw) {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.map((t) => String(t || '').trim().toLowerCase()).filter((t) => ALLOWED_TYPES.has(t)))].slice(0, 4);
+}
+
+function sanitizeRepliesList(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 50)
+    .map((r) => sanitizePlainObject(r))
+    .filter((r) => r && typeof r === 'object' && typeof r.id === 'string' && typeof r.text === 'string');
+}
+
 export function sanitizeWorkspacePayload(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return null;
@@ -50,6 +65,36 @@ export function sanitizeWorkspacePayload(raw) {
       ? sanitizePlainObject(raw.briefValues)
       : {};
 
+  const rawSelectedTypes = Array.isArray(raw.selectedTypes)
+    ? raw.selectedTypes
+    : Array.isArray(briefValues?._explodeSelectedTypesOverride)
+      ? briefValues._explodeSelectedTypesOverride
+      : null;
+  const selectedTypes = Array.isArray(rawSelectedTypes) ? sanitizeTypeList(rawSelectedTypes) : null;
+  const detectedTypes = sanitizeTypeList(
+    Array.isArray(raw.detectedTypes) ? raw.detectedTypes : raw.analysisResult?.detectedTypes
+  );
+  const rawReplies = Array.isArray(raw.replies)
+    ? raw.replies
+    : Array.isArray(briefValues?._explodeReplies)
+      ? briefValues._explodeReplies
+      : [];
+  const replies = sanitizeRepliesList(rawReplies);
+  const rawCitations =
+    raw.citations && typeof raw.citations === 'object' && !Array.isArray(raw.citations)
+      ? raw.citations
+      : briefValues?._explodeCitations && typeof briefValues._explodeCitations === 'object'
+        ? briefValues._explodeCitations
+        : {};
+  const citations = sanitizePlainObject(rawCitations) || {};
+  const rawClarityDiff =
+    raw.clarityDiff && typeof raw.clarityDiff === 'object' && !Array.isArray(raw.clarityDiff)
+      ? raw.clarityDiff
+      : briefValues?._explodeClarityDiff && typeof briefValues._explodeClarityDiff === 'object'
+        ? briefValues._explodeClarityDiff
+        : null;
+  const clarityDiff = rawClarityDiff ? sanitizePlainObject(rawClarityDiff) : null;
+
   return {
     requestTitle: requestTitle || 'New request',
     brief,
@@ -59,6 +104,11 @@ export function sanitizeWorkspacePayload(raw) {
     recommendations,
     checklist,
     briefValues,
+    selectedTypes,
+    detectedTypes,
+    replies,
+    citations,
+    clarityDiff,
   };
 }
 
@@ -81,6 +131,26 @@ export class WorkspaceModel {
       recommendations: Array.isArray(doc.recommendations) ? doc.recommendations : [],
       checklist: Array.isArray(doc.checklist) ? doc.checklist : [],
       briefValues: doc.briefValues || {},
+      selectedTypes: Array.isArray(doc.selectedTypes)
+        ? doc.selectedTypes
+        : Array.isArray(doc.briefValues?._explodeSelectedTypesOverride)
+          ? doc.briefValues._explodeSelectedTypesOverride
+          : null,
+      detectedTypes: Array.isArray(doc.detectedTypes)
+        ? doc.detectedTypes
+        : Array.isArray(doc.analysisResult?.detectedTypes)
+          ? doc.analysisResult.detectedTypes
+          : [],
+      replies: Array.isArray(doc.replies)
+        ? doc.replies
+        : Array.isArray(doc.briefValues?._explodeReplies)
+          ? doc.briefValues._explodeReplies
+          : [],
+      citations:
+        doc.citations && typeof doc.citations === 'object'
+          ? doc.citations
+          : doc.briefValues?._explodeCitations || {},
+      clarityDiff: doc.clarityDiff || doc.briefValues?._explodeClarityDiff || null,
       updatedAt: doc.updatedAt instanceof Date ? doc.updatedAt.toISOString() : doc.updatedAt || null,
     };
   }

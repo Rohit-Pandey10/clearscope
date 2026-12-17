@@ -81,6 +81,11 @@ export const WORKSPACE_JSON_SCHEMA = {
     recommendations: { bsonType: 'array', maxItems: 50 },
     checklist: { bsonType: 'array', maxItems: 100 },
     briefValues: { bsonType: 'object' },
+    selectedTypes: { bsonType: ['array', 'null'], maxItems: 10 },
+    detectedTypes: { bsonType: 'array', maxItems: 10 },
+    replies: { bsonType: 'array', maxItems: 50 },
+    citations: { bsonType: 'object' },
+    clarityDiff: { bsonType: ['object', 'null'] },
     createdAt: { bsonType: 'date' },
     updatedAt: { bsonType: 'date' },
   },
@@ -109,6 +114,11 @@ export const IDEA_HISTORY_JSON_SCHEMA = {
     promptText: { bsonType: 'string', minLength: 1, maxLength: 10000 },
     wordAnswers: { bsonType: 'object' },
     baselineAnswers: { bsonType: 'object' },
+    selectedTypes: { bsonType: ['array', 'null'], maxItems: 10 },
+    detectedTypes: { bsonType: 'array', maxItems: 10 },
+    replies: { bsonType: 'array', maxItems: 50 },
+    citations: { bsonType: 'object' },
+    clarityDiff: { bsonType: ['object', 'null'] },
     clarityScore: { bsonType: ['int', 'double', 'long'] },
     counts: { bsonType: 'object' },
     messages: { bsonType: 'array', maxItems: 120 },
@@ -142,8 +152,9 @@ async function ensureCollectionValidator(db, name, schema) {
         validationLevel: 'moderate',
         validationAction: 'error',
       });
-    } catch {
+    } catch (err) {
       // Ignore collMod permission restrictions on managed tiers while still keeping indexes active.
+      console.warn(`[ClearScope][db] Skipping collMod validator update for "${name}":`, err?.message || err);
     }
   }
 }

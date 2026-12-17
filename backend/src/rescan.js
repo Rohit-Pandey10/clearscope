@@ -18,6 +18,8 @@ const NO_DEADLINE_RE =
   /\b(no\s+(hard\s+)?deadline|flexible\s+(timeline|date)|no\s+rush|whenever\s+ready|open\s+timeline)\b/i;
 const DEFERRAL_RE =
   /\b(later|soon|asap|tbd|idk|not\s+sure|unsure|pending|baad\s+mein|dekh\s+lenge|pata\s+nahi)\b/i;
+const NEGATED_SIGNOFF_RE =
+  /\b(?:not|never|no|without|before|won't|will\s+not|can't|cannot|don't|do\s+not|doesn't|does\s+not|isn't|is\s+not|aren't|are\s+not|refuse\s+to|hold(?:ing)?\s+off\s+on)\s+(?:be\s+|on\s+|any\s+|final\s+)?(?:sign(?:ing)?[- ]?off|approv\w*|accept\w*|review(?:ing)?)\b/i;
 const ACCEPTANCE_SIGNAL_RE =
   /\b(revisions?|rounds?|sign(?:ing)?[- ]?off|approv\w*|accept\w*)\b/i;
 const PAGE_LIST_RE =
@@ -58,6 +60,7 @@ export function sanitizeReply(raw) {
 
 /**
  * Splits reply text into clause/sentence spans with exact character offsets in `source`.
+ * Preserves URLs/domains (linear.app), currency commas (₹45,000), and abbreviations (Rs. 25,000).
  */
 export function splitReplyClauses(source) {
   const clauses = [];
@@ -71,21 +74,48 @@ export function splitReplyClauses(source) {
     }
   };
 
-  // Sentence-level spans first (preserves multi-part phrases like "copy, images, and logo")
-  const sentenceRe = /[^.!?\n;]+/g;
-  for (const m of source.matchAll(sentenceRe)) {
-    const sStart = m.index;
-    const sEnd = sStart + m[0].length;
-    pushSpan(sStart, sEnd);
+  const isAbbrevBeforeDot = (idx) => {
+    const slice = source.slice(Math.max(0, idx - 6), idx);
+    return /\b(?:rs|mr|ms|mrs|dr|st|vs|no|etc)$/i.test(slice);
+  };
 
-    // Also add sub-clauses split on ", " or " and " when a single sentence packs multiple slots
-    const subRe = /[^,]+/g;
-    for (const sub of m[0].matchAll(subRe)) {
-      const cStart = sStart + sub.index;
-      const cEnd = cStart + sub[0].length;
-      if (cStart !== sStart || cEnd !== sEnd) {
-        pushSpan(cStart, cEnd);
+  // Sentence-level spans first (preserves multi-part phrases like "copy, images, and logo")
+  const sentenceBounds = [];
+  let sStart = 0;
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    const isLineOrSemi = ch === '\n' || ch === ';';
+    const isPunctEnd =
+      (ch === '.' || ch === '!' || ch === '?') &&
+      (i + 1 >= source.length || /\s/.test(source[i + 1])) &&
+      !(ch === '.' && isAbbrevBeforeDot(i));
+
+    if (isLineOrSemi || isPunctEnd) {
+      if (i > sStart) sentenceBounds.push([sStart, i]);
+      sStart = i + 1;
+    }
+  }
+  if (sStart < source.length) sentenceBounds.push([sStart, source.length]);
+
+  for (const [startIdx, endIdx] of sentenceBounds) {
+    pushSpan(startIdx, endIdx);
+
+    // Sub-clauses split on non-numeric commas when a single sentence packs multiple slots
+    let cStart = startIdx;
+    for (let i = startIdx; i < endIdx; i += 1) {
+      if (source[i] === ',') {
+        const prevDigit = i > 0 && /\d/.test(source[i - 1]);
+        const nextDigit = i + 1 < endIdx && /\d/.test(source[i + 1]);
+        if (!prevDigit || !nextDigit) {
+          if (cStart !== startIdx || i !== endIdx) {
+            pushSpan(cStart, i);
+          }
+          cStart = i + 1;
+        }
       }
+    }
+    if (cStart > startIdx && cStart < endIdx) {
+      pushSpan(cStart, endIdx);
     }
   }
 
@@ -511,12 +541,16 @@ export async function rescanReply({
       });
     }
 
-    // Also detect clauses that explicitly name this slot with a vague term or non-answer (e.g. "copy soon", "budget idk")
+    // Also detect clauses that explicitly name this slot with a vague term, non-answer, or negated signoff
     for (const c of clauses) {
-      if (!slotMentionsInClause(slot, c.text)) continue;
+      const mentionsSlot =
+        slotMentionsInClause(slot, c.text) ||
+        (slot.key === 'acceptance' && NEGATED_SIGNOFF_RE.test(c.text));
+      if (!mentionsSlot) continue;
       const vague = vagueTermIn(c.text);
       const nonAns = isNonAnswer(c.text) || /\b(idk|tbd|later|not sure|unsure|pata nahi|dekh lenge)\b/i.test(c.text);
-      if (vague || nonAns) {
+      const negatedAcc = slot.key === 'acceptance' && NEGATED_SIGNOFF_RE.test(c.text);
+      if (vague || nonAns || negatedAcc) {
         const evalRes = evaluateSlotCandidate(slot.key, c.text);
         if (evalRes.status === 'unresolved') {
           recordRejected({

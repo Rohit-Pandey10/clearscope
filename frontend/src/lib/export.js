@@ -19,9 +19,13 @@ export function buildExportText({ source, result, briefValues, checklist, questi
     unclear.forEach((i) => lines.push(`- "${i.quote}": ${i.reason ?? 'needs a concrete value'}`));
   }
   lines.push('', 'Deliverables checklist');
-  checklist
-    .map((c) => ({ ...c, text: String(c?.text ?? c?.title ?? '').trim() }))
-    .filter((c) => c.text.length > 0)
+  (Array.isArray(checklist) ? checklist : [])
+    .map((c) => {
+      const raw = c?.text ?? c?.title;
+      const text = raw === undefined || raw === null ? '' : String(raw).trim();
+      return { ...c, text };
+    })
+    .filter((c) => c.text.length > 0 && c.text !== 'undefined' && c.text !== 'null')
     .forEach((c) => lines.push(`${c.done ? '[x]' : '[ ]'} ${c.text}`));
   lines.push('', 'Questions for the client');
   questions.forEach((q, i) => lines.push(`${i + 1}. ${q.text}`));

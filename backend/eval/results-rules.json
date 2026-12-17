@@ -4,12 +4,12 @@
     "fields": 100,
     "falseConfirmedFields": 0,
     "messagesWithFalseConfirmed": 0,
-    "hardMisses": 1,
+    "hardMisses": 0,
     "softMisses": 0,
     "gapRecall": 1,
     "unsupportedQuotes": 0,
-    "confirmedItems": 48,
-    "questions": 71,
+    "confirmedItems": 49,
+    "questions": 126,
     "orphanQuestions": 0
   },
   "detail": [
@@ -26,7 +26,7 @@
       "gapsTotal": 4,
       "unsupportedQuotes": 0,
       "confirmedItems": 1,
-      "questions": 5,
+      "questions": 10,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -43,7 +43,7 @@
       "gapsTotal": 4,
       "unsupportedQuotes": 0,
       "confirmedItems": 1,
-      "questions": 6,
+      "questions": 10,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -77,7 +77,7 @@
       "gapsTotal": 3,
       "unsupportedQuotes": 0,
       "confirmedItems": 3,
-      "questions": 4,
+      "questions": 8,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -111,7 +111,7 @@
       "gapsTotal": 4,
       "unsupportedQuotes": 0,
       "confirmedItems": 1,
-      "questions": 4,
+      "questions": 8,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -128,7 +128,7 @@
       "gapsTotal": 3,
       "unsupportedQuotes": 0,
       "confirmedItems": 3,
-      "questions": 3,
+      "questions": 6,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -145,7 +145,7 @@
       "gapsTotal": 4,
       "unsupportedQuotes": 0,
       "confirmedItems": 1,
-      "questions": 4,
+      "questions": 7,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -162,7 +162,7 @@
       "gapsTotal": 5,
       "unsupportedQuotes": 0,
       "confirmedItems": 0,
-      "questions": 5,
+      "questions": 9,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -196,7 +196,7 @@
       "gapsTotal": 4,
       "unsupportedQuotes": 0,
       "confirmedItems": 1,
-      "questions": 6,
+      "questions": 12,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -213,7 +213,7 @@
       "gapsTotal": 2,
       "unsupportedQuotes": 0,
       "confirmedItems": 3,
-      "questions": 2,
+      "questions": 3,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -230,7 +230,7 @@
       "gapsTotal": 3,
       "unsupportedQuotes": 0,
       "confirmedItems": 4,
-      "questions": 3,
+      "questions": 6,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -246,8 +246,8 @@
       "gapsFlagged": 3,
       "gapsTotal": 3,
       "unsupportedQuotes": 0,
-      "confirmedItems": 3,
-      "questions": 4,
+      "confirmedItems": 4,
+      "questions": 7,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -258,9 +258,7 @@
       "provider": "rules",
       "fields": 5,
       "falseConfirmed": [],
-      "hardMiss": [
-        "content"
-      ],
+      "hardMiss": [],
       "softMiss": [],
       "gapsFlagged": 2,
       "gapsTotal": 2,
@@ -283,7 +281,7 @@
       "gapsTotal": 4,
       "unsupportedQuotes": 0,
       "confirmedItems": 1,
-      "questions": 5,
+      "questions": 10,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -300,7 +298,7 @@
       "gapsTotal": 2,
       "unsupportedQuotes": 0,
       "confirmedItems": 3,
-      "questions": 2,
+      "questions": 3,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -317,7 +315,7 @@
       "gapsTotal": 4,
       "unsupportedQuotes": 0,
       "confirmedItems": 1,
-      "questions": 4,
+      "questions": 7,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -334,7 +332,7 @@
       "gapsTotal": 4,
       "unsupportedQuotes": 0,
       "confirmedItems": 1,
-      "questions": 4,
+      "questions": 7,
       "orphanQuestions": 0,
       "rejected": 0
     },
@@ -351,7 +349,7 @@
       "gapsTotal": 4,
       "unsupportedQuotes": 0,
       "confirmedItems": 2,
-      "questions": 4,
+      "questions": 7,
       "orphanQuestions": 0,
       "rejected": 0
     }

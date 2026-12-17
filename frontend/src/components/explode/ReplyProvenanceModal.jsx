@@ -109,7 +109,7 @@ export function ReplyProvenanceModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -119,30 +119,30 @@ export function ReplyProvenanceModal({
         aria-modal="true"
         aria-label={`Source citation from ${headerLabel}`}
         data-testid="reply-provenance-modal"
-        className="relative w-[640px] max-w-[94vw] max-h-[82dvh] explode-glass border border-white/15 rounded-xl flex flex-col text-left overflow-hidden shadow-2xl"
+        className="relative w-full max-w-2xl max-h-[84dvh] explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col text-left overflow-hidden"
       >
-        <header className="shrink-0 flex items-start justify-between gap-4 px-5 pt-4 pb-3.5 border-b border-white/10">
+        <header className="shrink-0 flex items-start justify-between gap-4 px-7 pt-6 pb-4 border-b border-[#F5F2EB]/[0.13]">
           <div>
-            <span className="font-mono-stitch text-[10px] tracking-[0.14em] uppercase text-primary block mb-0.5">
-              VERBATIM PROVENANCE // {headerLabel.toUpperCase()}
+            <span className="font-sans text-[12px] font-medium tracking-[0.12em] uppercase text-[#FF4D2A] block mb-1">
+              From {headerLabel}
             </span>
-            <h3 className="font-headline text-[19px] font-bold text-on-surface">
-              Verified quote citation
+            <h3 className="font-sans text-[22px] font-semibold text-[#F5F2EB] tracking-[-0.015em]">
+              Quoted from reply
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close citation viewer"
-            className="px-2.5 py-1 rounded-md border border-white/15 bg-white/[0.04] font-mono-stitch text-[11px] text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+            className="px-3 py-1.5 min-h-[36px] rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] font-sans text-[13px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors"
           >
-            ESC
+            Esc
           </button>
         </header>
 
-        <div className="overflow-y-auto px-5 py-4 space-y-3.5">
+        <div className="overflow-y-auto px-7 py-5 space-y-4">
           {replies.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               {replies.map((r) => {
                 const active = r.id === matchedReply?.id;
                 return (
@@ -151,10 +151,10 @@ export function ReplyProvenanceModal({
                     type="button"
                     data-testid={`provenance-reply-tab-${r.turn}`}
                     onClick={() => handleSelectReplyTab(r)}
-                    className={`px-2.5 py-1 rounded font-mono-stitch text-[10px] border transition-colors ${
+                    className={`px-3.5 py-1.5 min-h-[36px] rounded font-sans text-[13px] font-medium border transition-colors ${
                       active
-                        ? 'border-primary text-primary bg-primary/15'
-                        : 'border-white/12 text-on-surface-variant hover:text-on-surface'
+                        ? 'border-[#FF4D2A] text-[#F5F2EB] bg-[#FF4D2A]/15'
+                        : 'border-[#F5F2EB]/[0.13] text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26]'
                     }`}
                   >
                     {r.sourceLabel}
@@ -164,24 +164,24 @@ export function ReplyProvenanceModal({
             </div>
           )}
 
-          <div className="rounded-lg bg-[#0D0D0D] border border-white/10 p-4">
-            <div className="flex items-center justify-between gap-2 mb-2 font-mono-stitch text-[10px] text-on-surface-variant">
-              <span>{headerLabel}</span>
+          <div className="rounded-md bg-[#0C0C0E] border border-[#F5F2EB]/[0.13] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2 mb-2 text-[12px] text-[#969188]">
+              <span className="font-sans font-medium">{headerLabel}</span>
               {parts.match && displayCite && (
-                <span>
+                <span className="font-mono-stitch tabular-nums">
                   exact match · chars {displayCite.start}–{displayCite.end}
                 </span>
               )}
             </div>
             <p
               data-testid="provenance-reply-text"
-              className="text-[14px] leading-[22px] text-on-surface/90 whitespace-pre-wrap break-words"
+              className="text-[15px] sm:text-[16px] leading-relaxed text-[#F5F2EB] whitespace-pre-wrap break-words"
             >
               {parts.before}
               {parts.match && (
                 <mark
                   data-testid="provenance-highlighted-quote"
-                  className="bg-primary/25 text-on-surface border-b border-primary px-0.5 rounded-sm"
+                  className="bg-[#FF4D2A]/25 text-[#F5F2EB] border-b border-[#FF4D2A] px-0.5 rounded-sm"
                 >
                   {parts.match}
                 </mark>
@@ -192,10 +192,10 @@ export function ReplyProvenanceModal({
 
           {replyCitations.length > 1 && (
             <div>
-              <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-surface-variant block mb-1.5">
-                QUOTES VERIFIED IN THIS REPLY ({replyCitations.length})
+              <span className="font-sans text-[12px] font-semibold uppercase tracking-wider text-[#969188] block mb-2">
+                QUOTES VERIFIED IN THIS REPLY (<span className="font-mono-stitch tabular-nums">{replyCitations.length}</span>)
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {replyCitations.map((entry) => {
                   const c = entry.citation;
                   const isCurrent =
@@ -205,10 +205,10 @@ export function ReplyProvenanceModal({
                       key={`${c.start}:${c.end}`}
                       type="button"
                       onClick={() => setActiveCite(c)}
-                      className={`px-2.5 py-1 rounded font-mono-stitch text-[10px] border transition-colors max-w-full truncate ${
+                      className={`px-3 py-1.5 min-h-[34px] rounded font-sans text-[13px] font-medium border transition-colors max-w-full truncate ${
                         isCurrent
-                          ? 'border-primary text-primary bg-primary/15'
-                          : 'border-white/12 text-on-surface-variant hover:text-on-surface hover:border-primary/50'
+                          ? 'border-[#FF4D2A] text-[#F5F2EB] bg-[#FF4D2A]/15'
+                          : 'border-[#F5F2EB]/[0.13] text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26]'
                       }`}
                     >
                       {entry.label ? `${entry.label}: ` : ''}“{c.quote}”
@@ -222,23 +222,24 @@ export function ReplyProvenanceModal({
           {hasHighlight && displayCite?.quote && (
             <div
               data-testid="provenance-verified-quote-box"
-              className="rounded-md border border-success/35 bg-success-container/30 px-3.5 py-2.5 text-[12.5px] text-on-surface"
+              className="rounded-md border border-[#F5F2EB]/[0.13] bg-[#1C1C21] px-4 py-3 text-[15px] text-[#F5F2EB]"
             >
-              <span className="font-mono-stitch text-[10px] uppercase tracking-wider text-on-success-container block mb-0.5">
-                VERIFIED QUOTE
+              <span className="inline-flex items-center gap-1.5 font-sans text-[12px] font-semibold uppercase tracking-wider text-[#C9C4BA] mb-1">
+                <span className="w-1.5 h-1.5 bg-[#F5F2EB] inline-block" aria-hidden="true" />
+                Quoted text
               </span>
-              “{displayCite.quote}”
+              <div className="text-[#F5F2EB]">“{displayCite.quote}”</div>
             </div>
           )}
         </div>
 
-        <footer className="shrink-0 flex items-center justify-between gap-2 px-5 py-3 border-t border-white/10 bg-[#121212]/90">
+        <footer className="shrink-0 flex items-center justify-between gap-2 px-7 py-4 border-t border-[#F5F2EB]/[0.13] bg-[#141417]">
           {matchedReply && onEditReply ? (
             <button
               type="button"
               data-testid="provenance-edit-reply-btn"
               onClick={() => onEditReply(matchedReply)}
-              className="px-3.5 py-1.5 rounded-md border border-primary/50 bg-primary/10 font-label text-[13px] font-medium text-primary hover:bg-primary/20 transition-colors"
+              className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.18] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors"
             >
               Edit reply
             </button>
@@ -248,7 +249,7 @@ export function ReplyProvenanceModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-md bg-surface-container-high border border-outline font-label text-[13px] font-semibold text-on-surface hover:border-primary transition-colors"
+            className="px-5 py-2 min-h-[40px] rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.18] font-sans text-[14px] font-semibold text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors"
           >
             Done
           </button>

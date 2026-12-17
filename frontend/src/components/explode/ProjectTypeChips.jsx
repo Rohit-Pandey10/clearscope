@@ -26,29 +26,28 @@ export function ProjectTypeChips({
       className={compact ? 'flex flex-col items-end gap-1.5' : 'space-y-2'}
     >
       <div
-        className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${
+        className={`flex flex-wrap items-center gap-x-2.5 gap-y-1.5 ${
           compact ? 'justify-end' : 'justify-between'
         }`}
       >
         <span
           data-testid="project-type-detected-note"
-          className="font-mono-stitch text-[10px] tracking-[0.08em] text-on-surface-variant"
+          className={compact ? 'text-[13px] text-[#C9C4BA]' : 'text-[14px] sm:text-[15px] text-[#C9C4BA]'}
         >
           {hasDetected ? (
             <>
               Detected:{' '}
-              <span className="text-primary">{detectedLabel}</span>{' '}
-              <span className="text-on-surface-variant/80">(AI-assisted)</span>
+              <span className="font-medium text-[#F5F2EB]">{detectedLabel}</span>
               {isOverridden && (
-                <span className="text-on-surface-variant/80"> · Custom</span>
+                <span className="text-[#969188]"> · Custom</span>
               )}
             </>
           ) : hasSelected ? (
             <>
-              Selected: <span className="text-primary">{selectedLabel}</span>
+              Selected: <span className="font-medium text-[#F5F2EB]">{selectedLabel}</span>
             </>
           ) : (
-            <span className="text-primary">What kind of project is this?</span>
+            <span>What kind of project is this?</span>
           )}
         </span>
 
@@ -57,7 +56,7 @@ export function ProjectTypeChips({
             type="button"
             disabled={disabled}
             onClick={onResetToDetected}
-            className="font-mono-stitch text-[10px] tracking-wider text-on-surface-variant hover:text-primary underline underline-offset-2 disabled:opacity-45 transition-colors"
+            className="font-sans text-[13px] font-medium text-[#C9C4BA] hover:text-[#FF4D2A] underline underline-offset-4 disabled:opacity-45 transition-colors"
           >
             Auto
           </button>
@@ -67,7 +66,7 @@ export function ProjectTypeChips({
       <div
         role="group"
         aria-label="Project type checklist selector"
-        className={`flex flex-wrap items-center gap-1.5 ${compact ? 'justify-end' : ''}`}
+        className={`flex flex-wrap items-center gap-2 ${compact ? 'justify-end' : ''}`}
       >
         {PROJECT_TYPES.map((pt) => {
           const active = selectedTypes.includes(pt.id);
@@ -79,12 +78,14 @@ export function ProjectTypeChips({
               aria-pressed={active}
               data-project-type-chip={pt.id}
               onClick={() => onToggleType(pt.id)}
-              className={`rounded border font-mono-stitch transition-colors disabled:opacity-45 ${
-                compact ? 'px-2 py-1 text-[10px] tracking-wider' : 'px-2.5 py-1 text-[11px] tracking-wide'
+              className={`rounded border font-sans font-medium transition-colors disabled:opacity-45 ${
+                compact
+                  ? 'px-3 py-1.5 min-h-[34px] text-[13px]'
+                  : 'px-4 py-2 min-h-[38px] text-[14px]'
               } ${
                 active
-                  ? 'border-primary bg-primary/15 text-primary shadow-[0_0_12px_-4px_rgba(240,112,48,0.55)]'
-                  : 'border-white/15 bg-white/[0.03] text-on-surface-variant hover:border-primary/60 hover:text-on-surface'
+                  ? 'border-[#FF4D2A] bg-[#FF4D2A]/15 text-[#F5F2EB]'
+                  : 'border-[#F5F2EB]/[0.13] bg-[#1C1C21]/75 text-[#C9C4BA] hover:border-[#F5F2EB]/[0.26] hover:text-[#F5F2EB]'
               }`}
             >
               {pt.label}

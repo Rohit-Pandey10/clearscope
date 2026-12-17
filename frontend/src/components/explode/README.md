@@ -1,6 +1,6 @@
-# ClearScope — "The Exploded Prompt" (`/explode`)
+# ClearScope — "The Exploded Prompt" (`/`)
 
-Experimental desktop-only (`>= 1280px`) technical HUD prompt explorer on branch `feat/explode-prompt`, completely isolated from `/` and `/ride`. Reuses `frontend/src/lib/landingAnalyzer.js` directly for dynamic word extraction, `VAGUE`/`CLEAR` + category classification, question generation, 5-area baseline status tracking, and Hinglish support.
+Unified responsive prompt explorer (`/` with mobile `<1280px` fallback and desktop `>= 1280px` spatial canvas). Reuses `frontend/src/lib/landingAnalyzer.js`, `frontend/src/lib/slots.js`, and `frontend/src/lib/rescanLocal.js` for dynamic word extraction, `VAGUE`/`CLEAR` + category classification, adaptive universal + project-type checklist tracking, multi-turn client-reply re-scanning, Hinglish support, printable PDF briefs, and one-click follow-up drafts.
 
 ## 1. State Machine
 
@@ -51,7 +51,7 @@ All animation timings live at the top of `frontend/src/components/explode/explod
 
 ## 3. Exploded Layout Computation (`explodeLayout.js`)
 
-1. **Dynamic Part Cap (`MAX_TOTAL_PARTS = 12`):** Extracts word parts from the live prompt (prioritizing `VAGUE` terms first, restored to original reading order) plus all 5 baseline areas (`Scope`, `Timeline`, `Content & assets`, `Definition of done`, `Budget`).
+1. **Dynamic Layout & Word Cap (`MAX_WORD_PARTS = 6` + active baseline/domain slots):** Extracts up to 6 word parts from the live prompt (prioritizing `VAGUE` terms first, restored to original reading order) plus active universal and selected project-type baseline slots (`Scope`, `Timeline`, `Content & assets`, `Definition of done`, `Budget`, and domain slots).
 2. **Initial Technical Scatter:**
    - Word parts seed along a left-to-right alternating central arc so reading-order dashed arcs flow cleanly without tangled crossings.
    - Baseline parts seed along a balanced 5-point outer elliptical ring positioned clear of the 4 HUD corners.

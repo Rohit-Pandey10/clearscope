@@ -45,64 +45,70 @@ export function ExplodeHudOverlay({
   const isFocused = phase === EXPLODE_STATES.FOCUSED || phase === EXPLODE_STATES.ZOOMING;
   const activeTelemetryPart = hoveredPart || focusedPart || null;
   const authLabel = authenticated && user
-    ? (user.name || user.email || 'ACCOUNT').split(' ')[0].toUpperCase()
-    : 'SIGN IN';
+    ? (user.name || user.email || 'Account').split(' ')[0]
+    : 'Sign in';
 
   return (
     <>
       {/* Full-screen camera viewfinder corner brackets */}
       <div aria-hidden="true" className="fixed inset-4 pointer-events-none z-20">
-        <span className="absolute top-0 left-0 w-5 h-5 border-t border-l border-white/30" />
-        <span className="absolute top-0 right-0 w-5 h-5 border-t border-r border-white/30" />
-        <span className="absolute bottom-0 left-0 w-5 h-5 border-b border-l border-white/30" />
-        <span className="absolute bottom-0 right-0 w-5 h-5 border-b border-r border-white/30" />
+        <span className="absolute top-0 left-0 w-5 h-5 border-t border-l border-[#F5F2EB]/25" />
+        <span className="absolute top-0 right-0 w-5 h-5 border-t border-r border-[#F5F2EB]/25" />
+        <span className="absolute bottom-0 left-0 w-5 h-5 border-b border-l border-[#F5F2EB]/25" />
+        <span className="absolute bottom-0 right-0 w-5 h-5 border-b border-r border-[#F5F2EB]/25" />
       </div>
 
       {/* Top-Left: ClearScope Logo + Live Terminal Telemetry */}
-      <div className="fixed top-7 left-8 z-30 flex flex-col items-start gap-3 pointer-events-none">
+      <div className="fixed top-6 left-8 z-30 flex flex-col items-start gap-3 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-3">
           <button
             type="button"
             onClick={onResetToStart}
-            className="inline-flex items-center gap-2.5 text-left rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="inline-flex items-center gap-2.5 text-left rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D2A]"
           >
             <span
-              className="w-2.5 h-2.5 rounded-sm bg-primary inline-block shadow-[0_0_10px_#F07030]"
+              className="w-2.5 h-2.5 rounded-none bg-[#FF4D2A] inline-block"
               aria-hidden="true"
             />
-            <span className="font-headline text-[15px] font-semibold tracking-tight text-on-surface">
+            <span className="font-sans text-[18px] sm:text-[19px] font-semibold tracking-tight text-[#F5F2EB]">
               ClearScope
             </span>
           </button>
         </div>
 
-        {/* Live Mono Terminal Readout */}
+        {/* Live Telemetry Readout */}
         {showExplodedHud && (
           <div
             data-testid="explode-terminal"
-            className="explode-hud-chip rounded-md px-3.5 py-2.5 w-[272px] font-mono-stitch text-[11px] leading-[17px] text-on-surface-variant"
+            className="explode-hud-chip rounded-md px-4 py-3 w-[284px] font-sans text-[13px] leading-[19px] text-[#C9C4BA]"
             style={{
               opacity: isFocused ? 0.55 : 1,
               transition: 'opacity 250ms ease-out',
             }}
           >
-            <div className="text-primary/90">
-              &gt; {phase === EXPLODE_STATES.EXPLODING ? 'breaking down brief' : 'analysis ready'}
-              <span className="explode-terminal-cursor ml-1 inline-block w-1.5 h-3 bg-primary align-middle" />
-            </div>
-            <div>&gt; {model.counts.tokens} words analysed</div>
-            <div>
-              &gt; <span className="text-primary">{model.counts.vague} vague</span> ·{' '}
-              <span className="text-on-success-container">{model.counts.clear} clear</span>
+            <div className="font-medium text-[#FF4D2A]">
+              {phase === EXPLODE_STATES.EXPLODING ? 'Breaking down message' : 'Analysis ready'}
             </div>
             <div>
-              &gt; {model.counts.missing} requirements missing
+              <span className="font-mono-stitch tabular-nums text-[#F5F2EB]">{model.counts.tokens}</span> words
+            </div>
+            <div>
+              <span className="text-[#FF4D2A]">
+                <span className="font-mono-stitch tabular-nums">{model.counts.vague}</span> unclear
+              </span>{' '}
+              ·{' '}
+              <span className="text-[#F5F2EB]">
+                <span className="font-mono-stitch tabular-nums">{model.counts.clear}</span> confirmed
+              </span>
+            </div>
+            <div>
+              <span className="font-mono-stitch tabular-nums text-[#F5F2EB]">{model.counts.missing}</span> missing details
             </div>
             {Array.isArray(model.groupedBaseline) && model.groupedBaseline.length > 0 && (
-              <div className="mt-1 pt-1 border-t border-white/10 text-[10px] text-on-surface-variant/85">
+              <div className="mt-1.5 pt-1.5 border-t border-[#F5F2EB]/[0.13] text-[12px] text-[#C9C4BA]">
                 {model.groupedBaseline.map((grp) => (
                   <div key={grp.group} className="truncate">
-                    &gt; {grp.heading} ({grp.slots.length})
+                    {grp.heading} (<span className="font-mono-stitch tabular-nums">{grp.slots.length}</span>)
                   </div>
                 ))}
               </div>
@@ -113,18 +119,18 @@ export function ExplodeHudOverlay({
 
       {/* Top-Right: History + Sign-In chips in IDLE state */}
       {phase === EXPLODE_STATES.IDLE && (
-        <div className="fixed top-7 right-8 z-30 flex items-center gap-2">
+        <div className="fixed top-6 right-8 z-30 flex items-center gap-2.5">
           <Link
             to="/history"
             data-testid="home-history-btn"
-            className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+            className="explode-hud-chip inline-flex items-center justify-center rounded px-4 py-2 min-h-[40px] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
           >
-            HISTORY
+            History
           </Link>
           <Link
             to="/auth"
             data-testid="home-auth-btn"
-            className="explode-hud-chip rounded-md px-3 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors"
+            className="explode-hud-chip inline-flex items-center justify-center rounded px-4 py-2 min-h-[40px] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
           >
             {authLabel}
           </Link>
@@ -133,26 +139,26 @@ export function ExplodeHudOverlay({
 
       {/* Top-Right: Live Telemetry Counters + Sound Toggle + Project-Type Chip Row */}
       {showExplodedHud && !isFocused && (
-        <div className="fixed top-7 right-8 z-30 flex flex-col items-end gap-2">
+        <div className="fixed top-6 right-8 z-30 flex flex-col items-end gap-2">
           <div
             data-testid="explode-counters"
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 flex-wrap justify-end"
           >
-            <div className="explode-hud-chip rounded-md px-3 py-1.5 flex items-center gap-3 font-mono-stitch text-[11px] tracking-wider">
-              <span className="text-on-surface">
-                ITEMS <strong className="font-semibold">{model.counts.objects}</strong>
+            <div className="explode-hud-chip rounded px-3.5 py-2 min-h-[38px] flex items-center gap-3 font-sans text-[13px] tracking-wide">
+              <span className="text-[#F5F2EB]">
+                Total <strong className="font-mono-stitch font-semibold tabular-nums">{model.counts.objects}</strong>
               </span>
-              <span className="text-white/20">|</span>
-              <span className="text-primary">
-                VAGUE <strong className="font-semibold">{model.counts.vague}</strong>
+              <span className="text-[#F5F2EB]/20">|</span>
+              <span className="text-[#FF4D2A]">
+                Unclear <strong className="font-mono-stitch font-semibold tabular-nums">{model.counts.vague}</strong>
               </span>
-              <span className="text-white/20">|</span>
-              <span className="text-on-success-container">
-                CLEAR <strong className="font-semibold">{model.counts.clear}</strong>
+              <span className="text-[#F5F2EB]/20">|</span>
+              <span className="text-[#F5F2EB]">
+                Confirmed <strong className="font-mono-stitch font-semibold tabular-nums">{model.counts.clear}</strong>
               </span>
-              <span className="text-white/20">|</span>
-              <span className="text-on-surface-variant">
-                MISSING <strong className="font-semibold">{model.counts.missing}</strong>
+              <span className="text-[#F5F2EB]/20">|</span>
+              <span className="text-[#C9C4BA]">
+                Missing <strong className="font-mono-stitch font-semibold tabular-nums">{model.counts.missing}</strong>
               </span>
             </div>
 
@@ -161,34 +167,34 @@ export function ExplodeHudOverlay({
               type="button"
               aria-pressed={soundOn}
               onClick={onToggleSound}
-              className={`explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider transition-colors ${
+              className={`explode-hud-chip rounded px-3.5 py-2 min-h-[38px] font-sans text-[13px] font-medium transition-colors whitespace-nowrap ${
                 soundOn
-                  ? 'border-primary/70 text-primary'
-                  : 'text-on-surface-variant hover:text-on-surface'
+                  ? 'border-[#FF4D2A]/75 text-[#FF4D2A]'
+                  : 'text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26]'
               }`}
-              title="Toggle telemetry sound"
+              title="Toggle sound"
             >
-              {soundOn ? 'SFX ON' : 'SFX OFF'}
+              {soundOn ? 'SFX On' : 'SFX Off'}
             </button>
 
             <Link
               to="/history"
               data-testid="home-history-btn"
-              className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface-variant hover:text-on-surface hover:border-primary/60 transition-colors"
+              className="explode-hud-chip inline-flex items-center justify-center rounded px-3.5 py-2 min-h-[38px] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
             >
-              HISTORY
+              History
             </Link>
 
             <Link
               to="/auth"
-              className="explode-hud-chip rounded-md px-2.5 py-1.5 font-mono-stitch text-[11px] tracking-wider text-on-surface border-primary/45 hover:border-primary transition-colors"
+              className="explode-hud-chip inline-flex items-center justify-center rounded px-3.5 py-2 min-h-[38px] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
             >
               {authLabel}
             </Link>
           </div>
 
           {onToggleProjectType && (
-            <div className="explode-hud-chip rounded-md px-3 py-2">
+            <div className="explode-hud-chip rounded-md px-3.5 py-2.5">
               <ProjectTypeChips
                 compact
                 disabled={disabled}
@@ -206,7 +212,7 @@ export function ExplodeHudOverlay({
             <div
               role="alert"
               data-testid="analyze-status-alert"
-              className="explode-hud-chip rounded-md border-primary/70 bg-[#1B120C]/95 px-3 py-2 font-mono-stitch text-[11px] text-primary max-w-[380px] text-right"
+              className="explode-hud-chip rounded-md border-[#FF4D2A]/70 bg-[#1B120C]/95 px-3.5 py-2.5 text-[13px] text-[#FF4D2A] max-w-[400px] text-right"
             >
               {alertMessage}
             </div>
@@ -221,15 +227,15 @@ export function ExplodeHudOverlay({
           data-testid="explode-clarity-gauge"
           className="fixed right-7 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2 select-none"
         >
-          <span className="font-mono-stitch text-[10px] tracking-[0.14em] text-primary">
+          <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FF4D2A]">
             CLARITY
           </span>
-          <div className="relative w-3 h-[240px] rounded-full bg-white/10 p-[2px] border border-white/15">
-            <div className="w-full h-full rounded-full explode-clarity-gauge-track opacity-90" />
+          <div className="relative w-3.5 h-[240px] rounded-sm bg-[#1C1C21] p-[2px] border border-[#F5F2EB]/[0.16]">
+            <div className="w-full h-full rounded-sm explode-clarity-gauge-track opacity-90" />
             {/* Tick marks */}
             <div className="absolute inset-y-2 -left-2 flex flex-col justify-between pointer-events-none">
               {[100, 75, 50, 25, 0].map((tick) => (
-                <span key={tick} className="block w-1.5 h-px bg-white/30" />
+                <span key={tick} className="block w-1.5 h-px bg-[#F5F2EB]/30" />
               ))}
             </div>
             {/* Live clarity score marker */}
@@ -241,11 +247,11 @@ export function ExplodeHudOverlay({
               }}
               className="absolute -left-2.5 -right-2.5 h-2.5 flex items-center justify-between pointer-events-none"
             >
-              <span className="w-2 h-2 rotate-45 bg-on-surface border border-primary shadow-[0_0_8px_#F07030]" />
-              <span className="flex-1 h-[2px] bg-on-surface/90 mx-0.5" />
+              <span className="w-2 h-2 rotate-45 bg-[#F5F2EB] border border-[#FF4D2A]" />
+              <span className="flex-1 h-[2px] bg-[#F5F2EB]/90 mx-0.5" />
             </div>
           </div>
-          <span className="font-mono-stitch text-[11px] font-semibold tabular-nums text-on-surface">
+          <span className="font-mono-stitch text-[13px] font-semibold tabular-nums text-[#F5F2EB]">
             {model.clarityScore}%
           </span>
         </aside>
@@ -253,39 +259,39 @@ export function ExplodeHudOverlay({
 
       {/* Unified Bottom Flex Bar: Readout (left) + Original Message Dock (center) + Generate Brief (right) */}
       {((showExplodedHud && !isFocused) || showBottomDock) && (
-        <div className="fixed bottom-7 inset-x-8 z-30 flex items-end justify-between gap-4 pointer-events-none">
+        <div className="fixed bottom-6 inset-x-8 z-30 flex items-end justify-between gap-4 pointer-events-none">
           {/* Bottom-Left: Hovered / Focused Part Readout */}
           {showExplodedHud && !isFocused ? (
             <div
               data-testid="explode-bottom-readout"
-              className="pointer-events-auto shrink-0 explode-hud-chip rounded-md px-3.5 py-2.5 w-[260px] xl:w-[310px] font-mono-stitch text-[11px]"
+              className="pointer-events-auto shrink-0 explode-hud-chip rounded-md px-4 py-3 w-[276px] xl:w-[320px] font-sans text-[13px]"
             >
               {activeTelemetryPart ? (
                 <>
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="text-primary tracking-wider">
+                    <span className="font-mono-stitch text-[11px] text-[#FF4D2A] tracking-wider">
                       {activeTelemetryPart.category}
                     </span>
-                    <span className="text-on-surface-variant text-[10px]">
+                    <span className="text-[#C9C4BA] text-[11px] font-medium uppercase">
                       {activeTelemetryPart.answered ? 'RESOLVED' : activeTelemetryPart.status}
                     </span>
                   </div>
-                  <div className="text-on-surface truncate mb-0.5">
+                  <div className="text-[14px] font-medium text-[#F5F2EB] truncate mb-0.5">
                     {activeTelemetryPart.kind === 'word'
                       ? `“${activeTelemetryPart.label}”`
                       : activeTelemetryPart.label}
                   </div>
-                  <div className="text-[10px] text-on-surface-variant truncate">
+                  <div className="text-[13px] text-[#C9C4BA] truncate">
                     {activeTelemetryPart.reason}
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="text-on-surface-variant tracking-wider mb-0.5">
-                    INSPECTOR
+                  <div className="text-[12px] font-semibold uppercase tracking-wider text-[#969188] mb-0.5">
+                    DETAILS
                   </div>
-                  <div className="text-[10px] text-on-surface-variant/75">
-                    Hover an item to inspect · Click or press Enter to edit
+                  <div className="text-[13px] text-[#C9C4BA]">
+                    Hover to inspect · Click to edit
                   </div>
                 </>
               )}
@@ -302,17 +308,17 @@ export function ExplodeHudOverlay({
                 type="button"
                 disabled={disabled}
                 onClick={onResetToStart}
-                className="pointer-events-auto explode-hud-chip group inline-flex items-center gap-3 px-4 py-2 rounded-md border border-white/15 hover:border-primary/70 disabled:opacity-50 transition-colors max-w-full xl:max-w-[380px] min-w-0"
-                title="Click to re-assemble parts back into the prompt bar"
+                className="pointer-events-auto explode-hud-chip group inline-flex items-center gap-3 px-4 py-2.5 min-h-[42px] rounded border border-[#F5F2EB]/[0.13] hover:border-[#F5F2EB]/[0.26] disabled:opacity-50 transition-colors max-w-full xl:max-w-[400px] min-w-0"
+                title="Click to edit original message"
               >
-                <span className="font-mono-stitch text-[10px] uppercase tracking-[0.14em] text-primary shrink-0">
+                <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FF4D2A] shrink-0">
                   ORIGINAL MESSAGE
                 </span>
-                <span className="w-px h-3.5 bg-white/15 shrink-0" aria-hidden="true" />
-                <span className="text-[13px] font-medium text-on-surface/90 truncate min-w-0">
+                <span className="w-px h-3.5 bg-[#F5F2EB]/15 shrink-0" aria-hidden="true" />
+                <span className="text-[14px] font-medium text-[#F5F2EB] truncate min-w-0">
                   “{model.text}”
                 </span>
-                <span className="font-mono-stitch text-[10px] text-on-surface-variant group-hover:text-primary shrink-0">
+                <span className="font-sans text-[13px] text-[#C9C4BA] group-hover:text-[#FF4D2A] shrink-0">
                   ↺
                 </span>
               </button>
@@ -329,11 +335,11 @@ export function ExplodeHudOverlay({
                   type="button"
                   disabled={disabled}
                   onClick={onViewReplies}
-                  className="explode-hud-chip inline-flex items-center gap-1.5 px-3 py-2.5 rounded-md border border-primary/45 hover:border-primary font-label text-[13px] font-medium text-on-surface disabled:opacity-55 transition-colors"
-                  title="Inspect previous client replies and verified quote citations"
+                  className="explode-hud-chip inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[42px] rounded border border-[#F5F2EB]/[0.20] hover:border-[#F5F2EB]/[0.35] font-sans text-[14px] font-medium text-[#F5F2EB] disabled:opacity-55 transition-colors whitespace-nowrap"
+                  title="Inspect client replies and quoted text"
                 >
                   <span>Replies</span>
-                  <span className="font-mono-stitch text-[10px] px-1.5 py-0.5 rounded bg-primary/20 text-primary tabular-nums">
+                  <span className="font-mono-stitch text-[12px] px-1.5 py-0.5 rounded bg-[#1C1C21] text-[#F5F2EB] tabular-nums">
                     {replyCount}
                   </span>
                 </button>
@@ -345,8 +351,8 @@ export function ExplodeHudOverlay({
                   type="button"
                   disabled={disabled}
                   onClick={onOpenReplyModal}
-                  className="explode-hud-chip inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-md border border-white/20 hover:border-primary/80 font-label text-[13px] font-medium text-on-surface disabled:opacity-55 transition-colors"
-                  title="Paste a client follow-up reply to verify and promote answers automatically"
+                  className="explode-hud-chip inline-flex items-center gap-1.5 px-4 py-2 min-h-[42px] rounded border border-[#F5F2EB]/[0.20] hover:border-[#F5F2EB]/[0.35] font-sans text-[14px] font-medium text-[#F5F2EB] disabled:opacity-55 transition-colors whitespace-nowrap"
+                  title="Paste a client follow-up reply to update confirmed details"
                 >
                   <span>Paste reply</span>
                 </button>
@@ -356,7 +362,7 @@ export function ExplodeHudOverlay({
                 type="button"
                 disabled={disabled}
                 onClick={onGenerateBrief}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-primary text-on-primary font-label text-[13px] font-semibold hover:opacity-90 disabled:opacity-55 transition-opacity shadow-[0_8px_24px_-6px_rgba(240,112,48,0.65)]"
+                className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[14px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors whitespace-nowrap"
               >
                 <span>Generate brief</span>
                 <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
