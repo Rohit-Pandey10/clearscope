@@ -26,13 +26,13 @@ export function ExplodeBriefCard({
   };
 
   const statusDotClass = (status) => {
-    if (status === 'CLEAR') return 'bg-[#F5F2EB]';
+    if (status === 'CLEAR') return 'bg-[#22C55E]';
     if (status === 'VAGUE') return 'bg-[#FF4D2A]';
     return 'bg-[#969188]';
   };
 
   const statusTextClass = (status) => {
-    if (status === 'CLEAR') return 'text-[#F5F2EB]';
+    if (status === 'CLEAR') return 'text-[#4ADE80]';
     if (status === 'VAGUE') return 'text-[#FF4D2A]';
     return 'text-[#C9C4BA]';
   };
@@ -100,13 +100,13 @@ export function ExplodeBriefCard({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               {/* 2. Clarified Answers */}
               <section className="rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.13] p-4 sm:p-5">
-                <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#F5F2EB] block mb-3">
+                <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#4ADE80] block mb-3">
                   2. Confirmed answers (<span className="font-mono-stitch tabular-nums">{brief.clarifiedAnswers.length}</span>)
                 </span>
                 {brief.clarifiedAnswers.length > 0 ? (
                   <ul className="space-y-2.5 text-[15px] leading-snug">
                     {brief.clarifiedAnswers.map((item) => (
-                      <li key={item.id} className="border-l-2 border-[#F5F2EB]/30 pl-3">
+                      <li key={item.id} className="border-l-2 border-[#22C55E]/60 pl-3">
                         <span className="text-[#969188] block text-[12px] font-medium uppercase tracking-wide">
                           {item.source}
                         </span>

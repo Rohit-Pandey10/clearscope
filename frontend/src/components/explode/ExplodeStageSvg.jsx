@@ -117,10 +117,14 @@ export function ExplodeStageSvg({
           const strokeColor = isHovered
             ? line.status === 'VAGUE'
               ? '#FF4D2A'
-              : '#F5F2EB'
+              : line.status === 'CLEAR'
+                ? '#22C55E'
+                : '#F5F2EB'
             : line.status === 'VAGUE'
               ? 'rgba(255, 77, 42, 0.26)'
-              : 'rgba(245, 242, 235, 0.14)';
+              : line.status === 'CLEAR'
+                ? 'rgba(34, 197, 94, 0.30)'
+                : 'rgba(245, 242, 235, 0.14)';
           return (
             <path
               key={line.id}

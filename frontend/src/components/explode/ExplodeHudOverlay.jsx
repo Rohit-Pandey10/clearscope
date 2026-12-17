@@ -97,7 +97,7 @@ export function ExplodeHudOverlay({
                 <span className="font-mono-stitch tabular-nums">{model.counts.vague}</span> unclear
               </span>{' '}
               ·{' '}
-              <span className="text-[#F5F2EB]">
+              <span className="text-[#4ADE80]">
                 <span className="font-mono-stitch tabular-nums">{model.counts.clear}</span> confirmed
               </span>
             </div>
@@ -153,7 +153,7 @@ export function ExplodeHudOverlay({
                 Unclear <strong className="font-mono-stitch font-semibold tabular-nums">{model.counts.vague}</strong>
               </span>
               <span className="text-[#F5F2EB]/20">|</span>
-              <span className="text-[#F5F2EB]">
+              <span className="text-[#4ADE80]">
                 Confirmed <strong className="font-mono-stitch font-semibold tabular-nums">{model.counts.clear}</strong>
               </span>
               <span className="text-[#F5F2EB]/20">|</span>
@@ -272,7 +272,15 @@ export function ExplodeHudOverlay({
                     <span className="font-mono-stitch text-[11px] text-[#FF4D2A] tracking-wider">
                       {activeTelemetryPart.category}
                     </span>
-                    <span className="text-[#C9C4BA] text-[11px] font-medium uppercase">
+                    <span
+                      className={`text-[11px] font-medium uppercase ${
+                        activeTelemetryPart.status === 'CLEAR'
+                          ? 'text-[#4ADE80]'
+                          : activeTelemetryPart.status === 'VAGUE'
+                            ? 'text-[#FF4D2A]'
+                            : 'text-[#C9C4BA]'
+                      }`}
+                    >
                       {activeTelemetryPart.answered ? 'RESOLVED' : activeTelemetryPart.status}
                     </span>
                   </div>
@@ -308,8 +316,8 @@ export function ExplodeHudOverlay({
                 type="button"
                 disabled={disabled}
                 onClick={onResetToStart}
-                className="pointer-events-auto explode-hud-chip group inline-flex items-center gap-3 px-4 py-2.5 min-h-[42px] rounded border border-[#F5F2EB]/[0.13] hover:border-[#F5F2EB]/[0.26] disabled:opacity-50 transition-colors max-w-full xl:max-w-[400px] min-w-0"
-                title="Click to edit original message"
+                className="pointer-events-auto cursor-pointer disabled:cursor-not-allowed explode-hud-chip group inline-flex items-center gap-3 px-4 py-2.5 min-h-[42px] rounded border border-[#F5F2EB]/[0.13] hover:border-[#FF4D2A]/60 hover:bg-[#1C1C21]/95 disabled:opacity-50 transition-colors max-w-full xl:max-w-[400px] min-w-0"
+                title="Click to return to landing page and edit original message"
               >
                 <span className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#FF4D2A] shrink-0">
                   ORIGINAL MESSAGE

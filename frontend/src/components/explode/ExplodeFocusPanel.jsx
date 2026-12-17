@@ -33,13 +33,13 @@ export function ExplodeFocusPanel({
   const isClear = part.status === 'CLEAR';
 
   const statusDotClass = isClear
-    ? 'bg-[#F5F2EB]'
+    ? 'bg-[#22C55E]'
     : isVague
       ? 'bg-[#FF4D2A]'
       : 'bg-[#969188]';
 
   const statusTextClass = isClear
-    ? 'text-[#F5F2EB]'
+    ? 'text-[#4ADE80]'
     : isVague
       ? 'text-[#FF4D2A]'
       : 'text-[#C9C4BA]';
@@ -192,7 +192,9 @@ export function ExplodeFocusPanel({
                     }}
                     className={`px-4 py-2 min-h-[38px] rounded border font-sans text-[14px] font-medium transition-colors ${
                       selected
-                        ? 'bg-[#FF4D2A]/15 border-[#FF4D2A] text-[#F5F2EB]'
+                        ? part.answered
+                          ? 'bg-[#22C55E]/15 border-[#22C55E] text-[#4ADE80]'
+                          : 'bg-[#FF4D2A]/15 border-[#FF4D2A] text-[#F5F2EB]'
                         : 'bg-[#1C1C21] border-[#F5F2EB]/[0.13] text-[#C9C4BA] hover:border-[#F5F2EB]/[0.26] hover:text-[#F5F2EB]'
                     }`}
                   >
@@ -224,7 +226,7 @@ export function ExplodeFocusPanel({
             </form>
 
             {part.answered ? (
-              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#F5F2EB]">
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#4ADE80]">
                 <div className="flex flex-wrap items-center gap-3">
                   <span>✓ Confirmed in brief</span>
                   {part.citation && onInspectCitation && (

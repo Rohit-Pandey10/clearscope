@@ -279,7 +279,13 @@ export function ExplodeTooltipPortal({
     part.status === 'VAGUE'
       ? '#FF4D2A'
       : part.status === 'CLEAR'
-        ? '#F5F2EB'
+        ? '#22C55E'
+        : '#C9C4BA';
+  const labelAccent =
+    part.status === 'VAGUE'
+      ? '#FF4D2A'
+      : part.status === 'CLEAR'
+        ? '#4ADE80'
         : '#C9C4BA';
 
   return createPortal(
@@ -333,7 +339,7 @@ export function ExplodeTooltipPortal({
           </span>
           <span
             className="font-sans text-[11px] font-semibold uppercase tracking-wider shrink-0"
-            style={{ color: accent }}
+            style={{ color: labelAccent }}
           >
             {part.answered ? 'RESOLVED' : part.status}
           </span>

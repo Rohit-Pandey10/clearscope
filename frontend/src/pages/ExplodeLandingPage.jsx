@@ -221,9 +221,11 @@ export default function ExplodeLandingPage() {
   const analyseRunIdRef = useRef(0);
   const analysePendingRef = useRef(false);
   const curtainCoveredResolverRef = useRef(null);
+  const transitionCurtainActiveRef = useRef(transitionCurtain.active);
 
   phaseRef.current = phase;
   hoveredIdRef.current = hoveredPartId;
+  transitionCurtainActiveRef.current = transitionCurtain.active;
 
   const isDesktopWide = viewport.w >= MIN_DESKTOP_WIDTH;
   const isTransitioning = isExplodeTransitioning(phase);
@@ -944,7 +946,7 @@ export default function ExplodeLandingPage() {
 
   // Transition: BRIEF -> EXPLODING -> EXPLODED (returns inline without full-screen orange curtain)
   const handleReturnFromBrief = useCallback(() => {
-    if (isExplodeTransitioning(phaseRef.current) || transitionCurtain.active) return;
+    if (isExplodeTransitioning(phaseRef.current) || transitionCurtainActiveRef.current) return;
 
     setHoveredPartId(null);
     setFocusedPartId(null);
@@ -1022,7 +1024,7 @@ export default function ExplodeLandingPage() {
 
   // Transition: EXPLODED -> REASSEMBLING -> IDLE (clicking bottom-center ORIGINAL MESSAGE dock)
   const handleReassemble = useCallback(() => {
-    if (isExplodeTransitioning(phaseRef.current) || transitionCurtain.active) return;
+    if (isExplodeTransitioning(phaseRef.current) || transitionCurtainActiveRef.current) return;
     if (phaseRef.current === EXPLODE_STATES.IDLE) return;
 
     setHoveredPartId(null);
@@ -1687,7 +1689,7 @@ export default function ExplodeLandingPage() {
                       <span className="font-mono-stitch tabular-nums">{model.counts.vague}</span> unclear
                     </span>{' '}
                     ·{' '}
-                    <span className="text-[#F5F2EB]">
+                    <span className="text-[#4ADE80]">
                       <span className="font-mono-stitch tabular-nums">{model.counts.clear}</span> confirmed
                     </span>{' '}
                     ·{' '}
@@ -1741,7 +1743,7 @@ export default function ExplodeLandingPage() {
                       const borderStyle = isVague
                         ? 'border-[#FF4D2A]/75'
                         : isClear
-                          ? 'border-[#F5F2EB]/[0.26]'
+                          ? 'border-[#22C55E]/70'
                           : 'border-[#F5F2EB]/[0.18] border-dashed';
                       return (
                         <button
@@ -1770,13 +1772,21 @@ export default function ExplodeLandingPage() {
                               className={`font-mono-stitch text-[11px] tracking-wider ${isVague
                                   ? 'text-[#FF4D2A]'
                                   : isClear
-                                    ? 'text-[#F5F2EB]'
+                                    ? 'text-[#4ADE80]'
                                     : 'text-[#C9C4BA]'
                                 }`}
                             >
                               {part.category}
                             </span>
-                            <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-[#C9C4BA]">
+                            <span
+                              className={`font-sans text-[11px] font-medium uppercase tracking-wider ${
+                                isClear
+                                  ? 'text-[#4ADE80]'
+                                  : isVague
+                                    ? 'text-[#FF4D2A]'
+                                    : 'text-[#C9C4BA]'
+                              }`}
+                            >
                               {part.answered ? 'RESOLVED' : part.status}
                             </span>
                           </div>
@@ -1816,7 +1826,7 @@ export default function ExplodeLandingPage() {
                       const borderStyle = isVague
                         ? 'border-[#FF4D2A]/75'
                         : isClear
-                          ? 'border-[#F5F2EB]/[0.26]'
+                          ? 'border-[#22C55E]/70'
                           : 'border-[#F5F2EB]/[0.18] border-dashed';
                       return (
                         <button
@@ -1845,13 +1855,21 @@ export default function ExplodeLandingPage() {
                               className={`font-mono-stitch text-[11px] tracking-wider ${isVague
                                   ? 'text-[#FF4D2A]'
                                   : isClear
-                                    ? 'text-[#F5F2EB]'
+                                    ? 'text-[#4ADE80]'
                                     : 'text-[#C9C4BA]'
                                 }`}
                             >
                               {part.tag}
                             </span>
-                            <span className="font-sans text-[11px] font-medium uppercase tracking-wider text-[#C9C4BA]">
+                            <span
+                              className={`font-sans text-[11px] font-medium uppercase tracking-wider ${
+                                isClear
+                                  ? 'text-[#4ADE80]'
+                                  : isVague
+                                    ? 'text-[#FF4D2A]'
+                                    : 'text-[#C9C4BA]'
+                              }`}
+                            >
                               {part.answered ? 'RESOLVED' : part.status}
                             </span>
                           </div>
@@ -2219,8 +2237,8 @@ export default function ExplodeLandingPage() {
                 : 'border-[#FF4D2A]/75'
               : isClear
                 ? isHovered
-                  ? 'border-[#F5F2EB]/75'
-                  : 'border-[#F5F2EB]/[0.26]'
+                  ? 'border-[#22C55E]'
+                  : 'border-[#22C55E]/70'
                 : isHovered
                   ? 'border-[#F5F2EB]/65 border-dashed'
                   : 'border-[#F5F2EB]/[0.20] border-dashed';
@@ -2228,7 +2246,7 @@ export default function ExplodeLandingPage() {
             const bracketColor = isVague
               ? 'border-[#FF4D2A]'
               : isClear
-                ? 'border-[#F5F2EB]/65'
+                ? 'border-[#22C55E]'
                 : 'border-[#C9C4BA]/60';
 
             const bracketOffset = isHovered ? '-8px' : '-13px';
@@ -2334,7 +2352,7 @@ export default function ExplodeLandingPage() {
                           className={`font-mono-stitch text-[10.5px] tracking-wider ${isVague
                               ? 'text-[#FF4D2A]'
                               : isClear
-                                ? 'text-[#F5F2EB]'
+                                ? 'text-[#4ADE80]'
                                 : 'text-[#C9C4BA]'
                             }`}
                         >
@@ -2345,7 +2363,7 @@ export default function ExplodeLandingPage() {
                           className={`w-1.5 h-1.5 rounded-none ${isVague
                               ? 'bg-[#FF4D2A]'
                               : isClear
-                                ? 'bg-[#F5F2EB]'
+                                ? 'bg-[#22C55E]'
                                 : 'bg-[#C9C4BA]/60'
                             }`}
                         />
@@ -2366,7 +2384,17 @@ export default function ExplodeLandingPage() {
                         <span className="truncate">
                           {part.kind === 'word' ? 'From brief' : part.groupHeading || 'Universal'}
                         </span>
-                        <span className={isMissing ? 'text-[#969188]' : ''}>
+                        <span
+                          className={
+                            isClear
+                              ? 'text-[#4ADE80]'
+                              : isVague
+                                ? 'text-[#FF4D2A]'
+                                : isMissing
+                                  ? 'text-[#969188]'
+                                  : ''
+                          }
+                        >
                           {part.answered ? 'RESOLVED' : part.status}
                         </span>
                       </div>

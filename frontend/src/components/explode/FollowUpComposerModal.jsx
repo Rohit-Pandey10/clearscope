@@ -38,13 +38,6 @@ export function FollowUpComposerModal({ open, model, onClose, onCopied }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
-
-  const fullCopyPayload =
-    channel === 'email' && composed.subject
-      ? `Subject: ${composed.subject}\n\n${draftText}`
-      : draftText;
-
   const mailto = useMemo(
     () =>
       channel === 'email'
@@ -52,6 +45,13 @@ export function FollowUpComposerModal({ open, model, onClose, onCopied }) {
         : null,
     [channel, composed.subject, draftText]
   );
+
+  if (!open) return null;
+
+  const fullCopyPayload =
+    channel === 'email' && composed.subject
+      ? `Subject: ${composed.subject}\n\n${draftText}`
+      : draftText;
 
   const handleCopy = async () => {
     const ok = await copyText(fullCopyPayload);

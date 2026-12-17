@@ -653,4 +653,120 @@ describe('ClearScope Unified Main View & Auth', () => {
       Object.defineProperty(window, 'innerHeight', { value: originalH, writable: true, configurable: true });
     }
   });
+
+  it('returns to landing page via ORIGINAL MESSAGE dock and ClearScope logo after animated curtain, marks completed parts green, and keeps all HUD/brief buttons working', async () => {
+    const gsap = (await import('gsap')).default;
+    sessionStorage.setItem('clearscope_intro_seen', '1');
+    window.matchMedia = vi.fn().mockImplementation((query) => ({
+      matches: query === '(prefers-reduced-motion: no-preference)',
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    window.print = vi.fn();
+
+    const user = userEvent.setup();
+    try {
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      );
+
+      await user.click(screen.getByRole('button', { name: /online store/i }));
+      await user.click(screen.getByRole('button', { name: /analyse/i }));
+
+      // Advance the Analyse transition curtain enter + exit timelines just like real desktop playback
+      expect(await screen.findByTestId('kinetic-intro-overlay')).toBeTruthy();
+      await act(async () => {
+        gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => tween.progress(1));
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
+      });
+
+      const dockBtn = document.getElementById('explode-dock-btn');
+      expect(dockBtn).toBeTruthy();
+      expect(dockBtn.disabled).toBe(false);
+
+      // Completed / CLEAR parts & confirmed counters render in green
+      const clearTile = document.querySelector('[data-part-status="CLEAR"]');
+      expect(clearTile).toBeTruthy();
+      expect(clearTile.querySelector('.explode-part-card').className).toContain('border-[#22C55E]');
+      expect(screen.getByTestId('explode-counters').innerHTML).toContain('text-[#4ADE80]');
+
+      // Clicking ORIGINAL MESSAGE dock takes the user back to the landing page (even after animated curtain)
+      await user.click(dockBtn);
+      await act(async () => {
+        gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => tween.progress(1));
+      });
+      expect(
+        await screen.findByLabelText(/original client message/i, { selector: 'textarea' })
+      ).toBeTruthy();
+
+      // Re-analyse and verify all HUD, Focus, and Brief buttons work
+      await user.click(screen.getByRole('button', { name: /analyse/i }));
+      await waitFor(() => {
+        expect(screen.getByTestId('kinetic-intro-overlay')).toBeTruthy();
+      });
+      await act(async () => {
+        gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => tween.progress(1));
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
+      });
+
+      // SFX toggle button
+      const sfxBtn = document.getElementById('explode-sound-toggle');
+      expect(sfxBtn.textContent).toBe('SFX Off');
+      await user.click(sfxBtn);
+      expect(sfxBtn.textContent).toBe('SFX On');
+
+      // Click a missing/vague part, answer it, confirm RESOLVED status turns green, then Zoom out
+      const missingPart = document.querySelector('[data-part-status="MISSING"]');
+      await user.click(missingPart);
+      await act(async () => {
+        gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => tween.progress(1));
+      });
+      const focusPanel = await screen.findByTestId('explode-focus-panel');
+      const chipBtn = focusPanel.querySelector('button[type="button"]');
+      await user.click(chipBtn);
+      expect(screen.getByTestId('explode-focus-status').className).toContain('text-[#4ADE80]');
+      await user.click(document.getElementById('explode-zoom-out-btn'));
+      await act(async () => {
+        gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => tween.progress(1));
+      });
+
+      // Generate brief -> Back to canvas -> Generate brief -> Edit message returns to landing page
+      await user.click(document.getElementById('explode-generate-brief-btn'));
+      await act(async () => {
+        gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => tween.progress(1));
+      });
+      expect(await screen.findByTestId('explode-brief-card')).toBeTruthy();
+
+      await user.click(document.getElementById('explode-back-exploded-btn'));
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 30));
+        gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => tween.progress(1));
+      });
+      await waitFor(() => {
+        expect(document.querySelector('[data-explode-phase="exploded"]')).toBeTruthy();
+      });
+
+      await user.click(document.getElementById('explode-generate-brief-btn'));
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 30));
+        gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => tween.progress(1));
+      });
+      expect(await screen.findByTestId('explode-brief-card')).toBeTruthy();
+
+      await user.click(document.getElementById('explode-new-prompt-btn'));
+      expect(
+        await screen.findByLabelText(/original client message/i, { selector: 'textarea' })
+      ).toBeTruthy();
+    } finally {
+      gsap.globalTimeline.clear();
+      sessionStorage.clear();
+    }
+  });
 });
