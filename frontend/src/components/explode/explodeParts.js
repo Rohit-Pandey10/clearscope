@@ -229,12 +229,10 @@ export function buildExplodedModel({
       (originalOrderMap.get(b.spanId || b.id) ?? 0)
   );
 
-  // Build word parts
-  const wordParts = prioritizedWords.map((item, idx) => {
+  const wordMeta = prioritizedWords.map((item, idx) => {
     const category = parseCategoryFromBadge(item.badge);
     const linkedQ = questionBySpan.get(item.spanId) || null;
     const answerKey = item.vagueId || item.id;
-    const answerText = (wordAnswers[answerKey] || '').trim();
     const effectiveBaselineKey =
       linkedQ?.baseline && linkedQ.baseline !== 'none'
         ? linkedQ.baseline
@@ -249,6 +247,29 @@ export function buildExplodedModel({
                 : category === 'SCOPE' || category === 'DELIVERABLE'
                   ? 'scope'
                   : null;
+    return { item, idx, category, linkedQ, answerKey, effectiveBaselineKey };
+  });
+
+  const baselineWordCount = new Map();
+  for (const meta of wordMeta) {
+    if (!meta.effectiveBaselineKey) continue;
+    baselineWordCount.set(
+      meta.effectiveBaselineKey,
+      (baselineWordCount.get(meta.effectiveBaselineKey) || 0) + 1
+    );
+  }
+
+  // Build word parts
+  const wordParts = wordMeta.map(({ item, idx, category, linkedQ, answerKey, effectiveBaselineKey }) => {
+    const directAnswer = (wordAnswers[answerKey] || '').trim();
+    const inheritedBaselineAnswer =
+      !directAnswer &&
+      effectiveBaselineKey &&
+      baselineWordCount.get(effectiveBaselineKey) === 1
+        ? (baselineAnswers[effectiveBaselineKey] || '').trim()
+        : '';
+    const answerText = directAnswer || inheritedBaselineAnswer;
+    const inheritedFromBaseline = Boolean(!directAnswer && inheritedBaselineAnswer);
     const verification = answerText
       ? verifyAnswer({ answerText, baselineKey: effectiveBaselineKey })
       : null;
@@ -273,8 +294,14 @@ export function buildExplodedModel({
       status, // 'VAGUE' | 'CLEAR'
       originallyVague,
       answered: isAnswered,
+      inheritedFromBaseline,
       answer: answerText,
-      citation: citations[`word:${answerKey}`] || null,
+      citation:
+        citations[`word:${answerKey}`] ||
+        (inheritedFromBaseline && effectiveBaselineKey
+          ? citations[`baseline:${effectiveBaselineKey}`]
+          : null) ||
+        null,
       verification,
       vagueness,
       baselineKey: effectiveBaselineKey,
@@ -311,10 +338,20 @@ export function buildExplodedModel({
       : null;
     const isAnswered = Boolean(answerText) && verification?.status === 'resolved';
 
-    // Also check if a vague word mapped to this baseline was verified as answered
-    const linkedWordAnswered = wordParts.some(
-      (w) => w.baselineKey === b.key && w.answered
+    // Also check if a word mapped to this baseline was verified as answered
+    const linkedWords = wordParts.filter(
+      (w) => w.baselineKey === b.key && w.answered && !w.inheritedFromBaseline
     );
+    const linkedWordAnswered = linkedWords.length > 0;
+    const linkedWordAnswer = linkedWords
+      .map((w) => w.answer)
+      .filter(Boolean)
+      .join('; ');
+    const effectiveAnswer = isAnswered
+      ? answerText
+      : linkedWordAnswered
+        ? linkedWordAnswer
+        : '';
 
     const statusUpper =
       isAnswered || linkedWordAnswered || b.status === 'Clear'
@@ -350,6 +387,7 @@ export function buildExplodedModel({
       originallyVague: b.status !== 'Clear',
       answered: isAnswered || linkedWordAnswered,
       answer: answerText,
+      effectiveAnswer,
       citation:
         citations[`baseline:${b.key}`] ||
         wordParts.find((w) => w.baselineKey === b.key && w.citation)?.citation ||
@@ -358,8 +396,8 @@ export function buildExplodedModel({
       verification,
       vagueness,
       baselineKey: b.key,
-      reason: isAnswered
-        ? `Confirmed: ${answerText}`
+      reason: effectiveAnswer
+        ? `Confirmed: ${effectiveAnswer}`
         : statusUpper === 'CLEAR'
           ? b.confirmedQuote
             ? `Stated: “${b.confirmedQuote}”`
@@ -426,7 +464,7 @@ export function buildExplodedModel({
   // Build dynamic Project Brief (Original Request, Clarified Answers, Baseline Statuses, Open Questions)
   const clarifiedAnswers = [
     ...wordParts
-      .filter((w) => w.answered)
+      .filter((w) => w.answered && !w.inheritedFromBaseline)
       .map((w) => ({
         id: w.id,
         source: `“${w.label}” (${w.category})`,
@@ -475,7 +513,7 @@ export function buildExplodedModel({
     risk: b.risk,
     question: b.question,
     status: b.status,
-    detail: b.answer || (b.status === 'CLEAR' ? (b.confirmedQuote || b.reason) : 'To be confirmed'),
+    detail: b.effectiveAnswer || (b.status === 'CLEAR' ? (b.confirmedQuote || b.reason) : 'To be confirmed'),
     ...(b.citation ? { citation: b.citation } : {}),
   }));
 
@@ -566,6 +604,47 @@ export function buildExplodedModel({
       clarityDiff,
       markdown: markdownLines.join('\n'),
     },
+  };
+}
+
+/**
+ * Resolves live display strings for any exploded card (word or baseline),
+ * preferring the user's updated/confirmed answer over the initial prompt quote or slot title.
+ */
+export function getPartDisplay(part) {
+  if (!part) {
+    return {
+      title: '',
+      fullTitle: '',
+      subtitle: '',
+      footerLabel: '',
+      hasUpdatedValue: false,
+      valueText: '',
+    };
+  }
+  if (part.kind === 'word') {
+    const hasAnswer = Boolean(part.answered && part.answer);
+    const title = hasAnswer ? part.answer : `“${part.label}”`;
+    return {
+      title,
+      fullTitle: title,
+      subtitle: hasAnswer ? `Updated from “${part.label}” in brief` : part.reason,
+      footerLabel: hasAnswer ? `From “${part.label}”` : 'From brief',
+      hasUpdatedValue: hasAnswer,
+      valueText: hasAnswer ? part.answer : part.label,
+    };
+  }
+  const valueText =
+    (part.answered && (part.effectiveAnswer || part.answer)) ||
+    (part.status === 'CLEAR' ? part.confirmedQuote || '' : '');
+  const hasValue = Boolean(valueText);
+  return {
+    title: hasValue ? valueText : part.label,
+    fullTitle: part.fullLabel || part.label,
+    subtitle: part.reason,
+    footerLabel: hasValue ? part.label : part.groupHeading || 'Universal',
+    hasUpdatedValue: Boolean(part.answered && (part.effectiveAnswer || part.answer)),
+    valueText,
   };
 }
 

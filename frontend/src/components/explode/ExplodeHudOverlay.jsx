@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { BrandGlyph } from '../ui/BrandLogo.jsx';
 import { EXPLODE_STATES } from './explodeConfig.js';
+import { getPartDisplay } from './explodeParts.js';
 import { ProjectTypeChips } from './ProjectTypeChips.jsx';
 
 /**
@@ -50,6 +51,7 @@ export function ExplodeHudOverlay({
   const { authenticated, user } = useAuth();
   const isFocused = phase === EXPLODE_STATES.FOCUSED || phase === EXPLODE_STATES.ZOOMING;
   const activeTelemetryPart = hoveredPart || focusedPart || null;
+  const activeTelemetryDisplay = activeTelemetryPart ? getPartDisplay(activeTelemetryPart) : null;
   const authLabel = authenticated && user
     ? (user.name || user.email || 'Account').split(' ')[0]
     : 'Sign in';
@@ -316,11 +318,11 @@ export function ExplodeHudOverlay({
                   </div>
                   <div className="text-[14px] font-medium text-[#F5F2EB] truncate mb-0.5">
                     {activeTelemetryPart.kind === 'word'
-                      ? `“${activeTelemetryPart.label}”`
+                      ? activeTelemetryDisplay.title
                       : activeTelemetryPart.label}
                   </div>
                   <div className="text-[13px] text-[#C9C4BA] truncate">
-                    {activeTelemetryPart.reason}
+                    {activeTelemetryDisplay.subtitle}
                   </div>
                 </>
               ) : (

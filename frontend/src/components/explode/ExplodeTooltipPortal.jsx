@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getHudExclusionZones } from './explodeLayout.js';
+import { getPartDisplay } from './explodeParts.js';
 
 const VIEWPORT_MARGIN = 12;
 
@@ -275,6 +276,7 @@ export function ExplodeTooltipPortal({
   });
   if (!placement) return null;
 
+  const display = getPartDisplay(part);
   const accent =
     part.status === 'VAGUE'
       ? '#FF4D2A'
@@ -335,7 +337,7 @@ export function ExplodeTooltipPortal({
       >
         <div className="flex items-center justify-between gap-2 mb-1.5">
           <span className="font-sans text-[13px] font-semibold text-[#F5F2EB] truncate">
-            {part.kind === 'word' ? `“${part.label}”` : part.fullLabel || part.label}
+            {part.kind === 'word' ? display.title : display.fullTitle}
           </span>
           <span
             className="font-sans text-[11px] font-semibold uppercase tracking-wider shrink-0"
@@ -345,7 +347,7 @@ export function ExplodeTooltipPortal({
           </span>
         </div>
         <p className="text-[13px] leading-[18px] text-[#C9C4BA] line-clamp-2">
-          {part.reason}
+          {display.subtitle}
         </p>
         {isMobile && (
           <div className="mt-1.5 font-sans text-[11px] font-medium uppercase tracking-wider text-[#FF4D2A]">

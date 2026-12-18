@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { validateLogicalConstraints } from '../../lib/answerCheck.js';
+import { getPartDisplay } from './explodeParts.js';
 
 /**
  * Zoomed-in detail inspector shown when a floating part is clicked (FOCUSED state).
@@ -17,19 +18,21 @@ export function ExplodeFocusPanel({
   onNextPart,
   disabled,
 }) {
-  const [draft, setDraft] = useState(part?.answer || '');
+  const existingAnswer = part?.answer || part?.effectiveAnswer || '';
+  const [draft, setDraft] = useState(existingAnswer);
   const inputRef = useRef(null);
 
   useEffect(() => {
-    setDraft(part?.answer || '');
+    setDraft(part?.answer || part?.effectiveAnswer || '');
     const t = setTimeout(() => {
       inputRef.current?.focus({ preventScroll: true });
     }, 120);
     return () => clearTimeout(t);
-  }, [part?.id, part?.answer]);
+  }, [part?.id, part?.answer, part?.effectiveAnswer]);
 
   if (!part) return null;
 
+  const display = getPartDisplay(part);
   const isVague = part.status === 'VAGUE';
   const isClear = part.status === 'CLEAR';
 
@@ -131,7 +134,7 @@ export function ExplodeFocusPanel({
       <div className="fixed inset-0 z-30 flex items-center justify-center pointer-events-none px-4 sm:px-8 pt-20 pb-6">
         <article
           role="dialog"
-          aria-label={`Inspecting ${part.label}`}
+          aria-label={`Inspecting ${part.kind === 'word' ? display.title : display.fullTitle}`}
           data-testid="explode-focus-panel"
           className="pointer-events-auto relative w-full max-w-[580px] max-h-[76dvh] overflow-y-auto explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-5 sm:p-6 text-left"
         >
@@ -155,11 +158,13 @@ export function ExplodeFocusPanel({
           <div className="mb-5">
             <span className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-[#969188] block mb-1.5">
               {part.kind === 'word'
-                ? 'Phrase from message'
+                ? display.hasUpdatedValue
+                  ? `Updated from “${part.label}” in message`
+                  : 'Phrase from message'
                 : `${part.groupHeading || 'Universal'} requirement`}
             </span>
             <h2 className="text-[26px] sm:text-[28px] leading-tight font-semibold tracking-[-0.02em] text-[#F5F2EB]">
-              {part.kind === 'word' ? `“${part.label}”` : part.fullLabel || part.label}
+              {part.kind === 'word' ? display.title : display.fullTitle}
             </h2>
           </div>
 
@@ -188,7 +193,7 @@ export function ExplodeFocusPanel({
             {/* Quick Suggestion Chips */}
             <div className="flex flex-wrap gap-2 mb-5">
               {part.chips.map((chip) => {
-                const selected = part.answer === chip;
+                const selected = existingAnswer === chip;
                 return (
                   <button
                     key={chip}

@@ -23,7 +23,7 @@ import {
   ZOOM_OUT_TIME,
   ZOOM_TIME,
 } from '../components/explode/explodeConfig.js';
-import { buildExplodedModel } from '../components/explode/explodeParts.js';
+import { buildExplodedModel, getPartDisplay } from '../components/explode/explodeParts.js';
 import { computeExplodedLayout } from '../components/explode/explodeLayout.js';
 import { ExplodeTelemetryAudio } from '../components/explode/explodeAudio.js';
 import { ExplodeStageSvg } from '../components/explode/ExplodeStageSvg.jsx';
@@ -1344,41 +1344,63 @@ export default function ExplodeLandingPage() {
     (part, answerValue) => {
       hasEditedRef.current = true;
       const clean = (answerValue || '').trim();
-      const nextWordAnswers =
-        part.kind === 'word'
-          ? (() => {
-            const next = { ...wordAnswers };
-            if (clean) next[part.answerKey] = clean;
-            else delete next[part.answerKey];
-            return next;
-          })()
-          : wordAnswers;
-      const nextBaselineAnswers =
-        part.kind === 'word'
-          ? baselineAnswers
-          : (() => {
-            const next = { ...baselineAnswers };
-            if (clean) next[part.answerKey] = clean;
-            else delete next[part.answerKey];
-            return next;
-          })();
+      const nextWordAnswers = { ...wordAnswers };
+      const nextBaselineAnswers = { ...baselineAnswers };
+      const linkedWordParts =
+        part.kind === 'baseline'
+          ? model.wordParts.filter((w) => w.baselineKey === part.answerKey)
+          : [];
+
+      if (part.kind === 'word') {
+        if (clean) nextWordAnswers[part.answerKey] = clean;
+        else delete nextWordAnswers[part.answerKey];
+        if (part.baselineKey && part.baselineKey !== 'none') {
+          delete nextBaselineAnswers[part.baselineKey];
+        }
+      } else {
+        if (clean) nextBaselineAnswers[part.answerKey] = clean;
+        else delete nextBaselineAnswers[part.answerKey];
+        for (const w of linkedWordParts) {
+          delete nextWordAnswers[w.answerKey];
+        }
+      }
+
+      const nextCitations = { ...citations };
+      let citationsChanged = false;
+      const primaryCiteKey =
+        part.kind === 'word' ? `word:${part.answerKey}` : `baseline:${part.answerKey}`;
+      if (nextCitations[primaryCiteKey]) {
+        delete nextCitations[primaryCiteKey];
+        citationsChanged = true;
+      }
+      if (part.kind === 'word' && part.baselineKey && part.baselineKey !== 'none') {
+        const pairedCiteKey = `baseline:${part.baselineKey}`;
+        if (nextCitations[pairedCiteKey]) {
+          delete nextCitations[pairedCiteKey];
+          citationsChanged = true;
+        }
+      } else if (part.kind === 'baseline') {
+        for (const w of linkedWordParts) {
+          const pairedCiteKey = `word:${w.answerKey}`;
+          if (nextCitations[pairedCiteKey]) {
+            delete nextCitations[pairedCiteKey];
+            citationsChanged = true;
+          }
+        }
+      }
 
       setWordAnswers(nextWordAnswers);
       setBaselineAnswers(nextBaselineAnswers);
-      setCitations((prev) => {
-        const citeKey = part.kind === 'word' ? `word:${part.answerKey}` : `baseline:${part.answerKey}`;
-        if (!prev[citeKey]) return prev;
-        const next = { ...prev };
-        delete next[citeKey];
+      if (citationsChanged) {
+        setCitations(nextCitations);
         if (activeHistoryIdRef.current) {
           saveIdeaReplyBundle(activeHistoryIdRef.current, {
             replies,
-            citations: next,
+            citations: nextCitations,
             clarityDiff,
           });
         }
-        return next;
-      });
+      }
 
       if (activeHistoryIdRef.current) {
         recordExplodeAnswer({
@@ -1391,7 +1413,7 @@ export default function ExplodeLandingPage() {
           detectedTypes,
           customProjectType,
           replies,
-          citations,
+          citations: nextCitations,
           clarityDiff,
           rawApiData,
         });
@@ -1400,7 +1422,7 @@ export default function ExplodeLandingPage() {
         audioRef.current?.playConfirm();
       }
     },
-    [wordAnswers, baselineAnswers, effectiveSelectedTypes, detectedTypes, replies, citations, clarityDiff, rawApiData, recordExplodeAnswer]
+    [wordAnswers, baselineAnswers, model.wordParts, effectiveSelectedTypes, detectedTypes, customProjectType, replies, citations, clarityDiff, rawApiData, recordExplodeAnswer]
   );
 
   const handleApplyRescan = useCallback(
@@ -1851,6 +1873,7 @@ export default function ExplodeLandingPage() {
                       const isVague = part.status === 'VAGUE';
                       const isClear = part.status === 'CLEAR';
                       const isTooltipActive = mobileTooltipPartId === part.id;
+                      const display = getPartDisplay(part);
                       const borderStyle = isVague
                         ? 'border-[#FF4D2A]/75'
                         : isClear
@@ -1901,11 +1924,11 @@ export default function ExplodeLandingPage() {
                               {part.answered ? 'RESOLVED' : part.status}
                             </span>
                           </div>
-                          <div className="text-[18px] font-semibold leading-snug tracking-[-0.01em] text-[#F5F2EB]">
-                            “{part.label}”
+                          <div className="text-[18px] font-semibold leading-snug tracking-[-0.01em] text-[#F5F2EB] truncate">
+                            {display.title}
                           </div>
                           <p className="mt-1 text-[13.5px] text-[#C9C4BA] line-clamp-1">
-                            {part.reason}
+                            {display.subtitle}
                           </p>
                         </button>
                       );
@@ -1989,8 +2012,10 @@ export default function ExplodeLandingPage() {
                           </div>
                           <p className="mt-1 text-[13.5px] text-[#C9C4BA] line-clamp-1">
                             {part.status === 'CLEAR'
-                              ? part.answer || part.reason
-                              : 'To be confirmed'}
+                              ? part.effectiveAnswer || part.answer || part.confirmedQuote || part.reason
+                              : part.verification?.status === 'partial'
+                                ? part.reason
+                                : 'To be confirmed'}
                           </p>
                         </button>
                       );
@@ -2340,6 +2365,7 @@ export default function ExplodeLandingPage() {
             const pos = layoutMap.get(part.id);
             if (!pos) return null;
 
+            const display = getPartDisplay(part);
             const isHovered = phase === EXPLODE_STATES.EXPLODED && hoveredPartId === part.id;
             const isDimmed =
               phase === EXPLODE_STATES.EXPLODED &&
@@ -2405,7 +2431,7 @@ export default function ExplodeLandingPage() {
                     data-part-status={part.status}
                     tabIndex={phase === EXPLODE_STATES.EXPLODED ? 0 : -1}
                     disabled={phase !== EXPLODE_STATES.EXPLODED}
-                    aria-label={`${part.category}, ${part.label}, ${part.status}. ${part.reason}. Press Enter to inspect.`}
+                    aria-label={`${part.category}, ${display.title}, ${part.answered ? 'RESOLVED' : part.status}. ${display.subtitle}. Press Enter to inspect.`}
                     onMouseEnter={() => handleHoverPartEnter(part.id)}
                     onMouseLeave={() => handleHoverPartLeave(part.id)}
                     onFocus={() => handleHoverPartEnter(part.id)}
@@ -2501,13 +2527,13 @@ export default function ExplodeLandingPage() {
                               : 'text-[14.5px] leading-[20px] font-semibold text-[#F5F2EB]'
                           }`}
                       >
-                        {part.kind === 'word' ? `“${part.label}”` : part.label}
+                        {display.title}
                       </div>
 
                       {/* Category / Status Footer */}
                       <div className="flex items-center justify-between gap-1 font-sans text-[10.5px] leading-none font-medium tracking-[0.06em] uppercase text-[#C9C4BA]">
                         <span className="truncate">
-                          {part.kind === 'word' ? 'From brief' : part.groupHeading || 'Universal'}
+                          {display.footerLabel}
                         </span>
                         <span
                           className={

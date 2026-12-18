@@ -263,5 +263,105 @@ describe('Custom Project Type & Logical Value Constraints', () => {
     expect(screen.queryByTestId('explode-stage')).toBeNull();
     expect(screen.queryByTestId('explode-counters')).toBeNull();
   });
+
+  it('updates thumbnail cards, tooltip, HUD readout, and brief when editing an already-mentioned budget or any baseline card in exploded view', async () => {
+    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+    const originalW = window.innerWidth;
+    const originalH = window.innerHeight;
+    Object.defineProperty(window, 'innerWidth', { value: 1440, writable: true, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 900, writable: true, configurable: true });
+
+    globalThis.fetch = vi.fn(async (url) => {
+      const s = String(url);
+      if (s.endsWith('/api/health')) {
+        return { ok: true, json: async () => ({ ok: true, drafts: false }) };
+      }
+      if (s.endsWith('/api/auth/me')) {
+        return { ok: true, json: async () => ({ authenticated: false, user: null, storageMode: 'local' }) };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+
+    try {
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      );
+
+      const textarea = screen.getByLabelText(/original client message/i, { selector: 'textarea' });
+      fireEvent.change(textarea, {
+        target: { value: 'Build a modern cafe website, budget 15000, launch quickly.' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /analyse/i }));
+
+      const stage = await screen.findByTestId('explode-stage');
+      const budgetTile = Array.from(stage.querySelectorAll('[data-explode-part]')).find((btn) =>
+        btn.textContent.includes('budget 15000')
+      );
+      expect(budgetTile).toBeTruthy();
+
+      // Open budget word card in exploded focus panel and update answer to Rs 25,000
+      fireEvent.click(budgetTile);
+      await screen.findByTestId('explode-focus-panel');
+      const input = document.getElementById('explode-part-answer-input');
+      fireEvent.change(input, { target: { value: 'Rs 25,000' } });
+      fireEvent.submit(input.closest('form'));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('explode-focus-panel')).toBeNull();
+      });
+
+      const updatedBudgetTile = Array.from(
+        screen.getByTestId('explode-stage').querySelectorAll('[data-explode-part]')
+      ).find((btn) => btn.getAttribute('data-explode-part') === budgetTile.getAttribute('data-explode-part'));
+      expect(updatedBudgetTile.textContent).toContain('Rs 25,000');
+      expect(updatedBudgetTile.textContent).toContain('RESOLVED');
+
+      // Hovering updated budget tile updates portal tooltip & bottom-left HUD readout
+      fireEvent.mouseEnter(updatedBudgetTile);
+      expect(screen.getByTestId('explode-portal-tooltip').textContent).toContain('Rs 25,000');
+      expect(screen.getByTestId('explode-bottom-readout').textContent).toContain('Rs 25,000');
+
+      // Also test updating a baseline card (Content & assets) twice -> thumbnail reflects latest value
+      const contentTile = document.querySelector('[data-explode-part="part-base-content"]');
+      expect(contentTile).toBeTruthy();
+      fireEvent.click(contentTile);
+      await screen.findByTestId('explode-focus-panel');
+      fireEvent.change(document.getElementById('explode-part-answer-input'), {
+        target: { value: 'Client provides all' },
+      });
+      fireEvent.submit(document.getElementById('explode-part-answer-input').closest('form'));
+      await waitFor(() => {
+        expect(screen.queryByTestId('explode-focus-panel')).toBeNull();
+      });
+      expect(document.querySelector('[data-explode-part="part-base-content"]').textContent).toContain(
+        'Client provides all'
+      );
+
+      // Update Content & assets again -> thumbnail reflects new answer
+      fireEvent.click(document.querySelector('[data-explode-part="part-base-content"]'));
+      await screen.findByTestId('explode-focus-panel');
+      fireEvent.change(document.getElementById('explode-part-answer-input'), {
+        target: { value: 'Need copy, stock photos & logo' },
+      });
+      fireEvent.submit(document.getElementById('explode-part-answer-input').closest('form'));
+      await waitFor(() => {
+        expect(screen.queryByTestId('explode-focus-panel')).toBeNull();
+      });
+      expect(document.querySelector('[data-explode-part="part-base-content"]').textContent).toContain(
+        'Need copy, stock photos & logo'
+      );
+
+      // Open Brief and verify Section 3 (Project requirements) shows updated budget Rs 25,000
+      fireEvent.click(document.getElementById('explode-generate-brief-btn'));
+      const reqs = await screen.findByTestId('brief-grouped-requirements');
+      expect(reqs.textContent).toContain('Rs 25,000');
+      expect(reqs.textContent).not.toContain('budget 15000');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: originalW, writable: true, configurable: true });
+      Object.defineProperty(window, 'innerHeight', { value: originalH, writable: true, configurable: true });
+    }
+  });
 });
 

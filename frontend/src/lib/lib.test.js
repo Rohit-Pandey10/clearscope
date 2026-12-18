@@ -5,7 +5,7 @@ import { buildExportText } from './export.js';
 import { analyzeLandingLocally } from './landingAnalyzer.js';
 import { isNonAnswer, verifyAnswer } from './answerCheck.js';
 import { buildMarkdownSpec, computeReadiness, mapAnalysisToWorkspace } from '../data/defaultScope.js';
-import { buildExplodedModel } from '../components/explode/explodeParts.js';
+import { buildExplodedModel, getPartDisplay } from '../components/explode/explodeParts.js';
 import { computeExplodedLayout, getHudExclusionZones } from '../components/explode/explodeLayout.js';
 
 test('segments reassemble to the original text and mark exact spans', () => {
@@ -244,5 +244,45 @@ test('computeExplodedLayout keeps all tiles clear of HUD zones and each other at
       }
     }
   }
+});
+
+test('getPartDisplay and buildExplodedModel propagate updated answers across word cards, baseline cards, and brief', () => {
+  const initial = buildExplodedModel({
+    rawText: 'Build a modern cafe website, budget 15000, launch quickly.',
+  });
+  const budgetWord = initial.wordParts.find((w) => w.baselineKey === 'budget');
+  assert.ok(budgetWord, 'budget word part should be extracted');
+  assert.equal(getPartDisplay(budgetWord).title, `“${budgetWord.label}”`);
+
+  const updated = buildExplodedModel({
+    rawText: 'Build a modern cafe website, budget 15000, launch quickly.',
+    wordAnswers: { [budgetWord.answerKey]: 'Rs 25,000' },
+    baselineAnswers: { content: 'Client provides all' },
+  });
+
+  const updatedBudgetWord = updated.wordParts.find((w) => w.id === budgetWord.id);
+  const updatedBudgetBase = updated.baselineParts.find((b) => b.answerKey === 'budget');
+  const updatedContentBase = updated.baselineParts.find((b) => b.answerKey === 'content');
+
+  assert.equal(getPartDisplay(updatedBudgetWord).title, 'Rs 25,000');
+  assert.equal(getPartDisplay(updatedBudgetWord).footerLabel, `From “${budgetWord.label}”`);
+  assert.equal(updatedBudgetBase.effectiveAnswer, 'Rs 25,000');
+  assert.equal(updated.brief.baselineStatuses.find((s) => s.slotId === 'budget').detail, 'Rs 25,000');
+  assert.equal(
+    updated.brief.clarifiedAnswers.filter((a) => a.answer === 'Rs 25,000').length,
+    1,
+    'clarifiedAnswers should not duplicate linked word/baseline answer'
+  );
+  assert.equal(getPartDisplay(updatedContentBase).title, 'Client provides all');
+  assert.equal(getPartDisplay(updatedContentBase).footerLabel, 'Content & assets');
+
+  // Bidirectional sync: answering a 1-to-1 baseline slot updates its linked word display too
+  const syncedFromBaseline = buildExplodedModel({
+    rawText: 'Build a modern cafe website, budget 15000, launch quickly.',
+    baselineAnswers: { budget: '$3,500' },
+  });
+  const syncedBudgetWord = syncedFromBaseline.wordParts.find((w) => w.baselineKey === 'budget');
+  assert.equal(getPartDisplay(syncedBudgetWord).title, '$3,500');
+  assert.equal(syncedFromBaseline.brief.clarifiedAnswers.filter((a) => a.answer === '$3,500').length, 1);
 });
 

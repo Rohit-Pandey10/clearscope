@@ -142,7 +142,7 @@ const CLEAR_PATTERNS = [
   {
     baseline: 'budget',
     category: 'BUDGET',
-    re: /([$\u20B9\u20AC\u00A3]\s?\d[\d,.]*)|\b(?:rs\.?|inr|usd|eur)\s?\d[\d,.]*|\b\d[\d,.]*\s?(?:k|lakh|lakhs|rupees|dollars|usd|inr)\b/gi,
+    re: /([$\u20B9\u20AC\u00A3]\s?\d[\d,.]*(?:\s?[kKmM]\b)?)|\b(?:rs\.?|inr|usd|eur)\s?\d[\d,.]*(?:\s?[kKmM]\b)?|\b\d[\d,.]*\s?(?:k|lakh|lakhs|crore|crores|million|rupees|dollars|usd|inr)\b|\bbudget\s+(?:is\s+|of\s+|around\s+|approx\.?\s+|at\s+)?\d[\d,.]*(?:\s?[kKmM]\b)?(?!\s*(?:m|mo|mos|months?|min|mins|minutes?|w|wk|wks|weeks?|d|days?|y|yr|yrs|years?|h|hr|hrs|hours?|pages?|screens?|users?|products?|items?|skus?|revisions?|rounds?)\b)/gi,
   },
   {
     baseline: 'content',
