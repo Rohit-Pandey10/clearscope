@@ -6,7 +6,13 @@ import { MemoryRouter } from 'react-router-dom';
 import gsap from 'gsap';
 import fixture from '../test/real-estate.json';
 import { AppRoutes } from '../App.jsx';
-import { INTRO_STORAGE_KEY, INTRO_WORDMARK, KineticIntro } from './KineticIntro.jsx';
+import {
+  INTRO_WORDMARK,
+  KineticIntro,
+  markIntroSeen,
+  resetIntroSeen,
+  shouldPlayIntro,
+} from './KineticIntro.jsx';
 
 function mockMatchMedia(reducedMotion) {
   window.matchMedia = vi.fn().mockImplementation((query) => ({
@@ -27,6 +33,7 @@ function mockMatchMedia(reducedMotion) {
 }
 
 beforeEach(() => {
+  resetIntroSeen();
   sessionStorage.clear();
   localStorage.clear();
   document.body.style.overflow = '';
@@ -44,6 +51,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetIntroSeen();
   sessionStorage.clear();
   localStorage.clear();
   document.body.style.overflow = '';
@@ -72,7 +80,7 @@ describe('KineticIntro', () => {
     const chars = overlay.querySelectorAll('.kinetic-intro-char');
     expect(chars.length).toBe(INTRO_WORDMARK.length);
     expect(document.body.style.overflow).toBe('hidden');
-    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBeNull();
+    expect(shouldPlayIntro()).toBe(true);
 
     act(() => {
       gsap.globalTimeline.getChildren(true, true, true).forEach((tween) => {
@@ -82,11 +90,15 @@ describe('KineticIntro', () => {
 
     expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
     expect(document.body.style.overflow).toBe('');
-    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBe('1');
+    expect(shouldPlayIntro()).toBe(false);
+
+    // Simulating a full browser refresh resets the in-memory flag and replays the intro
+    resetIntroSeen();
+    expect(shouldPlayIntro()).toBe(true);
   });
 
-  it('skips the intro on repeat visits within the same session so paste box and Analyse button appear immediately', () => {
-    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+  it('skips the intro on repeat SPA mounts within the same page load so paste box and Analyse button appear immediately', () => {
+    markIntroSeen();
 
     render(
       <MemoryRouter initialEntries={['/']}>
@@ -100,8 +112,8 @@ describe('KineticIntro', () => {
     expect(screen.getByRole('button', { name: /analyse/i })).toBeTruthy();
   });
 
-  it('force-replays when ?intro=1 is present even after sessionStorage is marked seen', () => {
-    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+  it('force-replays when ?intro=1 is present even after intro already played in this page load', () => {
+    markIntroSeen();
 
     render(
       <MemoryRouter initialEntries={['/?intro=1']}>
@@ -154,20 +166,20 @@ describe('KineticIntro', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
-  it('guards StrictMode double-mount against premature sessionStorage lock when unmounted before completion', () => {
+  it('guards StrictMode double-mount against premature completion lock when unmounted before completion', () => {
     const onComplete = vi.fn();
     const { unmount } = render(
       <StrictMode>
         <KineticIntro onComplete={onComplete} />
       </StrictMode>
     );
-    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBeNull();
+    expect(shouldPlayIntro()).toBe(true);
     unmount();
-    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBeNull();
+    expect(shouldPlayIntro()).toBe(true);
     expect(document.body.style.overflow).toBe('');
   });
 
-  it('skips cleanly on Escape, restores body scroll lock, and marks sessionStorage seen', () => {
+  it('skips cleanly on Escape, restores body scroll lock, and marks intro seen for the current load', () => {
     render(
       <MemoryRouter initialEntries={['/?intro=1']}>
         <AppRoutes />
@@ -182,11 +194,11 @@ describe('KineticIntro', () => {
 
     expect(screen.queryByTestId('kinetic-intro-overlay')).toBeNull();
     expect(document.body.style.overflow).toBe('');
-    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBe('1');
+    expect(shouldPlayIntro()).toBe(false);
   });
 
   it('reuses Signal Orange curtain on Analyse: slides in from top while API runs, reveals finalized exploded view downward, and does not re-trigger on chip toggle', async () => {
-    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+    markIntroSeen();
     const analyzeCalls = [];
     let resolveFirstAnalyze;
     const firstAnalyzePromise = new Promise((resolve) => {
@@ -306,7 +318,7 @@ describe('KineticIntro', () => {
   }, 15000);
 
   it('recovers cleanly to landing page with alert when /api/analyze returns 429 during transition curtain', async () => {
-    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+    markIntroSeen();
     globalThis.fetch = vi.fn(async (url) => {
       const s = String(url);
       if (s.endsWith('/api/health')) {
@@ -357,7 +369,7 @@ describe('KineticIntro', () => {
     expect(screen.getByTestId('analyze-status-alert').textContent).toMatch(/too many requests/i);
   });
 
-  it('transition mode never writes clearscope_intro_seen to sessionStorage', () => {
+  it('transition mode never marks intro as seen for the page load', () => {
     const onCovered = vi.fn();
     const onComplete = vi.fn();
     render(
@@ -382,7 +394,7 @@ describe('KineticIntro', () => {
 
     expect(onCovered).toHaveBeenCalledTimes(1);
     expect(onComplete).toHaveBeenCalledTimes(1);
-    expect(sessionStorage.getItem(INTRO_STORAGE_KEY)).toBeNull();
+    expect(shouldPlayIntro()).toBe(true);
   });
 });
 

@@ -15,6 +15,7 @@ export function ExplodeStageSvg({
   layoutMap,
   vw,
   vh,
+  canvasW = vw,
   hoveredPartId,
   visible,
   drawTrigger,
@@ -100,10 +101,10 @@ export function ExplodeStageSvg({
     <svg
       ref={svgRef}
       aria-hidden="true"
-      width={vw}
+      width={canvasW}
       height={vh}
-      viewBox={`0 0 ${vw} ${vh}`}
-      className="absolute inset-0 w-full h-full pointer-events-none overflow-visible"
+      viewBox={`0 0 ${canvasW} ${vh}`}
+      className="absolute top-0 left-0 pointer-events-none overflow-visible"
       style={{
         opacity: visible ? 1 : 0,
         transition: 'opacity 260ms ease-out',

@@ -106,3 +106,79 @@ test('vercel express entrypoint serves /api/health and /api/analyze with proxy h
     srv.close();
   }
 });
+
+test('intro 3 sample prompts are cached in DB on /api/analyze while non-samples, custom types, and /api/rescan still hit LLM', async () => {
+  let extractCalls = 0;
+  let detectCalls = 0;
+  const llmExtract = async (t) => {
+    extractCalls += 1;
+    return { items: fallbackExtract(t), questions: [], mode: 'llm', provider: 'groq', model: 'gm', warnings: [] };
+  };
+  const llmDetect = async () => {
+    detectCalls += 1;
+    return { types: ['webapp'], confidence: 'high' };
+  };
+
+  const srv = createApp({ extract: llmExtract, detect: llmDetect }).listen(0);
+  const url = `http://127.0.0.1:${srv.address().port}`;
+  const send = (path, body, ip = '198.51.100.77') =>
+    fetch(url + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': ip },
+      body: JSON.stringify(body),
+    });
+
+  try {
+    const sample1 = 'Build a modern trading website quickly.';
+    const sample2 =
+      'Bhai mujhe ek simple sa website chahiye cafe ke liye, menu aur contact form ke saath. Budget Rs 15000 hai, jaldi chahiye.';
+    const sample3 = 'Need an online store that converts fast.';
+
+    // 1) First call for each of the 3 samples runs LLM once and stores in DB
+    for (const s of [sample1, sample2, sample3]) {
+      const res = await send('/api/analyze', { text: s }, '198.51.100.71');
+      assert.equal(res.status, 200);
+      const data = await res.json();
+      assert.equal(data.meta.mode, 'llm');
+      assert.equal(data.meta.cacheHit, undefined);
+    }
+    assert.equal(extractCalls, 3);
+    assert.equal(detectCalls, 3);
+
+    // 2) Repeat calls for all 3 samples serve from DB cache with 0 new LLM calls
+    for (const s of [sample1, sample2, sample3]) {
+      const res = await send('/api/analyze', { text: s }, '198.51.100.72');
+      assert.equal(res.status, 200);
+      const data = await res.json();
+      assert.equal(data.meta.cacheHit, true);
+      assert.equal(data.meta.cacheScope, 'intro-sample');
+    }
+    assert.equal(extractCalls, 3);
+    assert.equal(detectCalls, 3);
+
+    // 3) Pasting a client reply on a cached sample (/api/rescan) ALWAYS goes to the LLM
+    const rescanRes = await send(
+      '/api/rescan',
+      {
+        replyText: 'Launch by Oct 15 with $3,000 budget.',
+        turn: 1,
+        openSlots: [{ id: 'budget', key: 'budget', label: 'Budget', group: 'universal', status: 'MISSING' }],
+        openWords: [],
+      },
+      '198.51.100.73'
+    );
+    assert.equal(rescanRes.status, 200);
+    assert.equal(extractCalls, 4);
+
+    // 4) Non-sample custom prompt is NEVER cached in DB -> hits LLM every time
+    await send('/api/analyze', { text: 'Build a bespoke veterinary clinic portal.' }, '198.51.100.74');
+    await send('/api/analyze', { text: 'Build a bespoke veterinary clinic portal.' }, '198.51.100.74');
+    assert.equal(extractCalls, 6);
+
+    // 5) Adding a customProjectType on a sample prompt bypasses sample cache -> hits LLM
+    await send('/api/analyze', { text: sample1, customProjectType: 'Chrome Extension' }, '198.51.100.75');
+    assert.equal(extractCalls, 7);
+  } finally {
+    srv.close();
+  }
+});

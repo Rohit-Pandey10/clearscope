@@ -6,7 +6,7 @@ import { analyzeLandingLocally } from './landingAnalyzer.js';
 import { isNonAnswer, verifyAnswer } from './answerCheck.js';
 import { buildMarkdownSpec, computeReadiness, mapAnalysisToWorkspace } from '../data/defaultScope.js';
 import { buildExplodedModel, getPartDisplay } from '../components/explode/explodeParts.js';
-import { computeExplodedLayout, getHudExclusionZones } from '../components/explode/explodeLayout.js';
+import { computeExplodedCanvasLayout, computeExplodedLayout, getHudExclusionZones } from '../components/explode/explodeLayout.js';
 
 test('segments reassemble to the original text and mark exact spans', () => {
   const source = 'Build a modern website quickly.';
@@ -284,5 +284,26 @@ test('getPartDisplay and buildExplodedModel propagate updated answers across wor
   const syncedBudgetWord = syncedFromBaseline.wordParts.find((w) => w.baselineKey === 'budget');
   assert.equal(getPartDisplay(syncedBudgetWord).title, '$3,500');
   assert.equal(syncedFromBaseline.brief.clarifiedAnswers.filter((a) => a.answer === '$3,500').length, 1);
+});
+
+test('computeExplodedCanvasLayout keeps 2 project types on one screen and expands horizontally from 3+ types onwards', () => {
+  const twoTypesModel = buildExplodedModel({
+    rawText: 'Build a modern trading website quickly.',
+    selectedTypes: ['webapp', 'ecommerce'],
+  });
+  const twoTypesLayout = computeExplodedCanvasLayout(twoTypesModel.parts, 1440, 900);
+  assert.equal(twoTypesLayout.isScrollable, false);
+  assert.equal(twoTypesLayout.canvasWidth, 1440);
+
+  const threeTypesModel = buildExplodedModel({
+    rawText: 'Hey, I want a modern website like Amazon quickly for my clothing brand.',
+    selectedTypes: ['marketing', 'webapp', 'ecommerce'],
+  });
+  const threeTypesLayout = computeExplodedCanvasLayout(threeTypesModel.parts, 1440, 900);
+  assert.equal(threeTypesLayout.isScrollable, true);
+  assert.ok(threeTypesLayout.canvasWidth > 1440, 'canvasWidth should exceed viewport width');
+  for (const item of threeTypesLayout.items) {
+    assert.ok(item.w >= 160 && item.h >= 76, `Card ${item.id} stayed full legible size (${item.w}x${item.h})`);
+  }
 });
 

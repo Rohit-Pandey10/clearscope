@@ -24,13 +24,14 @@ import {
   ZOOM_TIME,
 } from '../components/explode/explodeConfig.js';
 import { buildExplodedModel, getPartDisplay } from '../components/explode/explodeParts.js';
-import { computeExplodedLayout } from '../components/explode/explodeLayout.js';
+import { computeExplodedCanvasLayout } from '../components/explode/explodeLayout.js';
 import { ExplodeTelemetryAudio } from '../components/explode/explodeAudio.js';
 import { ExplodeStageSvg } from '../components/explode/ExplodeStageSvg.jsx';
 import { ExplodeHudOverlay } from '../components/explode/ExplodeHudOverlay.jsx';
 import { ExplodeFocusPanel } from '../components/explode/ExplodeFocusPanel.jsx';
 import { ExplodeBriefCard } from '../components/explode/ExplodeBriefCard.jsx';
 import { ExplodeTooltipPortal } from '../components/explode/ExplodeTooltipPortal.jsx';
+import { ExplodeCanvasScrollbar } from '../components/explode/ExplodeCanvasScrollbar.jsx';
 import { ProjectTypeChips } from '../components/explode/ProjectTypeChips.jsx';
 import { PrintableBrief } from '../components/explode/PrintableBrief.jsx';
 import { BrandGlyph } from '../components/ui/BrandLogo.jsx';
@@ -224,6 +225,8 @@ export default function ExplodeLandingPage() {
   const [drawTrigger, setDrawTrigger] = useState(0);
   const [soundOn, setSoundOn] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [scrollX, setScrollX] = useState(0);
+  const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
 
   const handleDismissGuide = useCallback(() => {
     setGuideDismissed(true);
@@ -249,6 +252,8 @@ export default function ExplodeLandingPage() {
   const activeHistoryIdRef = useRef(null);
   const phaseRef = useRef(phase);
   const hoveredIdRef = useRef(hoveredPartId);
+  const scrollXRef = useRef(scrollX);
+  const suppressPartClickRef = useRef(false);
   const analyseRunIdRef = useRef(0);
   const analysePendingRef = useRef(false);
   const curtainCoveredResolverRef = useRef(null);
@@ -256,6 +261,7 @@ export default function ExplodeLandingPage() {
 
   phaseRef.current = phase;
   hoveredIdRef.current = hoveredPartId;
+  scrollXRef.current = scrollX;
   transitionCurtainActiveRef.current = transitionCurtain.active;
 
   const isDesktopWide = viewport.w >= MIN_DESKTOP_WIDTH;
@@ -315,11 +321,15 @@ export default function ExplodeLandingPage() {
     });
   }, [editingReply, model, wordAnswers, baselineAnswers, citations, text, rawApiData, effectiveSelectedTypes, customProjectType, replies]);
 
-  // Deterministic overlap-free layout recomputed cleanly on part count or viewport resize
-  const layoutItems = useMemo(
-    () => computeExplodedLayout(model.parts, viewport.w, viewport.h),
+  // Deterministic overlap-free layout (expands horizontally when card count grows so cards never shrink/overlap)
+  const layoutResult = useMemo(
+    () => computeExplodedCanvasLayout(model.parts, viewport.w, viewport.h),
     [model.parts, viewport.w, viewport.h]
   );
+  const layoutItems = layoutResult.items;
+  const canvasWidth = layoutResult.canvasWidth;
+  const maxScrollX = isDesktopWide ? Math.max(0, canvasWidth - viewport.w) : 0;
+  const isCanvasScrollable = isDesktopWide && maxScrollX > 0;
 
   const layoutMap = useMemo(() => {
     const map = new Map();
@@ -701,6 +711,108 @@ export default function ExplodeLandingPage() {
     });
   }, [phase, layoutItems]);
 
+  // Keep horizontal canvas scroll clamped within [0, maxScrollX] and reset when leaving to IDLE
+  useEffect(() => {
+    if (phase === EXPLODE_STATES.IDLE || maxScrollX <= 0) {
+      if (scrollX !== 0) setScrollX(0);
+      return;
+    }
+    if (scrollX > maxScrollX) {
+      setScrollX(maxScrollX);
+    }
+  }, [phase, maxScrollX, scrollX]);
+
+  // Apply horizontal pan transform to the exploded stage cleanly
+  useEffect(() => {
+    if (!stageRef.current) return;
+    if (
+      phase === EXPLODE_STATES.EXPLODED ||
+      phase === EXPLODE_STATES.EXPLODING
+    ) {
+      gsap.set(stageRef.current, { x: -scrollX, y: 0, scale: 1 });
+    }
+  }, [phase, scrollX]);
+
+  const startStageDrag = useCallback(
+    (e, isPointerTouch = false) => {
+      if (!isCanvasScrollable || phaseRef.current !== EXPLODE_STATES.EXPLODED) return;
+      if (typeof e.button === 'number' && e.button !== 0) return;
+      if (e.target instanceof Element) {
+        if (
+          e.target.closest('[data-explode-hud]') ||
+          e.target.closest('[role="dialog"]') ||
+          e.target.closest('a, input, textarea')
+        ) {
+          return;
+        }
+      }
+
+      const startX = e.clientX;
+      const startScroll = scrollXRef.current;
+      let moved = false;
+      const moveEvent = isPointerTouch ? 'pointermove' : 'mousemove';
+      const upEvent = isPointerTouch ? 'pointerup' : 'mouseup';
+
+      const onMove = (moveEvt) => {
+        const dx = moveEvt.clientX - startX;
+        if (!moved && Math.abs(dx) >= 5) {
+          moved = true;
+          setIsDraggingCanvas(true);
+          setHoveredPartId(null);
+        }
+        if (moved) {
+          const next = Math.max(0, Math.min(maxScrollX, Math.round(startScroll - dx)));
+          setScrollX(next);
+        }
+      };
+
+      const onUp = () => {
+        window.removeEventListener(moveEvent, onMove);
+        window.removeEventListener(upEvent, onUp);
+        if (isPointerTouch) window.removeEventListener('pointercancel', onUp);
+        if (moved) {
+          setIsDraggingCanvas(false);
+          suppressPartClickRef.current = true;
+          requestAnimationFrame(() => {
+            suppressPartClickRef.current = false;
+          });
+        }
+      };
+
+      window.addEventListener(moveEvent, onMove);
+      window.addEventListener(upEvent, onUp);
+      if (isPointerTouch) window.addEventListener('pointercancel', onUp);
+    },
+    [isCanvasScrollable, maxScrollX]
+  );
+
+  const handleStageMouseDown = useCallback(
+    (e) => {
+      startStageDrag(e, false);
+    },
+    [startStageDrag]
+  );
+
+  const handleStagePointerDown = useCallback(
+    (e) => {
+      if (e.pointerType === 'mouse') return;
+      startStageDrag(e, true);
+    },
+    [startStageDrag]
+  );
+
+  const handleStageWheel = useCallback(
+    (e) => {
+      if (!isCanvasScrollable || phaseRef.current !== EXPLODE_STATES.EXPLODED) return;
+      if (e.target instanceof Element && e.target.closest('[role="dialog"]')) return;
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (!delta) return;
+      setHoveredPartId(null);
+      setScrollX((prev) => Math.max(0, Math.min(maxScrollX, Math.round(prev + delta))));
+    },
+    [isCanvasScrollable, maxScrollX]
+  );
+
   // Live server-side analysis + AI project-type classification + custom LLM slot suggestion
   const runLiveBackendCheck = useCallback(
     async (rawText, projectTypesOverride, customTypeOverride = '') => {
@@ -965,6 +1077,7 @@ export default function ExplodeLandingPage() {
       });
 
       audioRef.current?.playExplode();
+      setScrollX(0);
       if (stageRef.current) {
         gsap.set(stageRef.current, { x: 0, y: 0, scale: 1 });
       }
@@ -1058,7 +1171,7 @@ export default function ExplodeLandingPage() {
     activeTlRef.current?.kill();
 
     if (stageRef.current) {
-      gsap.set(stageRef.current, { x: 0, y: 0, scale: 1 });
+      gsap.set(stageRef.current, { x: -scrollXRef.current, y: 0, scale: 1 });
     }
 
     if (reducedMotion) {
@@ -1086,7 +1199,7 @@ export default function ExplodeLandingPage() {
     setDrawTrigger((n) => n + 1);
 
     requestAnimationFrame(() => {
-      const cx = viewport.w / 2;
+      const cx = viewport.w / 2 + scrollXRef.current;
       const cy = viewport.h / 2;
 
       const tl = gsap.timeline({
@@ -1146,12 +1259,13 @@ export default function ExplodeLandingPage() {
     audioRef.current?.playZoom(false);
     setPhase(EXPLODE_STATES.REASSEMBLING);
 
-    const cx = viewport.w / 2;
+    const cx = viewport.w / 2 + scrollXRef.current;
     const cy = viewport.h / 2;
 
     const tl = gsap.timeline({
       onComplete: () => {
         activeTlRef.current = null;
+        setScrollX(0);
         if (stageRef.current) gsap.set(stageRef.current, { x: 0, y: 0, scale: 1 });
         setPhase(EXPLODE_STATES.IDLE);
         setTimeout(() => promptInputRef.current?.focus(), 60);
@@ -1257,6 +1371,7 @@ export default function ExplodeLandingPage() {
 
   const handleZoomIn = useCallback(
     (partId) => {
+      if (suppressPartClickRef.current) return;
       if (phaseRef.current !== EXPLODE_STATES.EXPLODED) return;
       focusPartCamera(partId, false);
     },
@@ -1270,8 +1385,22 @@ export default function ExplodeLandingPage() {
     audioRef.current?.playZoom(false);
     activeTlRef.current?.kill();
 
+    // Ensure the zoomed-out canvas keeps the focused part comfortably inside the viewport
+    let targetScrollX = scrollXRef.current;
+    const focusedPos = focusedPartId ? layoutMap.get(focusedPartId) : null;
+    if (focusedPos && maxScrollX > 0) {
+      const margin = 180;
+      if (
+        focusedPos.x - focusedPos.w / 2 < targetScrollX + margin ||
+        focusedPos.x + focusedPos.w / 2 > targetScrollX + viewport.w - margin
+      ) {
+        targetScrollX = Math.max(0, Math.min(maxScrollX, Math.round(focusedPos.x - viewport.w / 2)));
+        setScrollX(targetScrollX);
+      }
+    }
+
     if (reducedMotion) {
-      if (stageRef.current) gsap.set(stageRef.current, { x: 0, y: 0, scale: 1 });
+      if (stageRef.current) gsap.set(stageRef.current, { x: -targetScrollX, y: 0, scale: 1 });
       layoutItems.forEach((item) => {
         const el = partOuterRefs.current.get(item.id);
         if (el) gsap.set(el, { opacity: 1, x: 0, y: 0, scale: 1, rotation: item.rotation });
@@ -1299,7 +1428,7 @@ export default function ExplodeLandingPage() {
       tl.to(
         stageRef.current,
         {
-          x: 0,
+          x: -targetScrollX,
           y: 0,
           scale: 1,
           duration: ZOOM_OUT_TIME,
@@ -1326,7 +1455,7 @@ export default function ExplodeLandingPage() {
         0.08
       );
     });
-  }, [reducedMotion, layoutItems]);
+  }, [reducedMotion, layoutItems, focusedPartId, layoutMap, maxScrollX, viewport.w]);
 
   // Hop directly to neighboring part without zooming out
   const handleStepNeighbor = useCallback(
@@ -1534,7 +1663,7 @@ export default function ExplodeLandingPage() {
 
     setPhase(EXPLODE_STATES.COLLAPSING);
 
-    const cx = viewport.w / 2;
+    const cx = viewport.w / 2 + scrollXRef.current;
     const cy = viewport.h / 2;
 
     const tl = gsap.timeline({
@@ -2181,6 +2310,16 @@ export default function ExplodeLandingPage() {
   return (
     <div
       data-explode-phase={phase}
+      onMouseDown={handleStageMouseDown}
+      onPointerDown={handleStagePointerDown}
+      onWheel={handleStageWheel}
+      style={{
+        cursor: isDraggingCanvas
+          ? 'grabbing'
+          : isCanvasScrollable && phase === EXPLODE_STATES.EXPLODED
+            ? 'grab'
+            : undefined,
+      }}
       className="explode-root fixed inset-0 w-screen h-dvh overflow-hidden selection:bg-primary selection:text-on-primary"
     >
       {showIntro && (
@@ -2230,7 +2369,19 @@ export default function ExplodeLandingPage() {
         alertMessage={alertMessage}
         showFirstUseGuide={!guideDismissed}
         onDismissGuide={handleDismissGuide}
+        isCanvasScrollable={isCanvasScrollable}
       />
+
+      {phase === EXPLODE_STATES.EXPLODED && isCanvasScrollable && (
+        <ExplodeCanvasScrollbar
+          scrollX={scrollX}
+          maxScrollX={maxScrollX}
+          viewportWidth={viewport.w}
+          canvasWidth={canvasWidth}
+          onScrollChange={setScrollX}
+          disabled={isTransitioning || transitionCurtain.active}
+        />
+      )}
 
       {/* =====================================================================
           1. START STATE: Single Centered Prompt Bar
@@ -2342,11 +2493,14 @@ export default function ExplodeLandingPage() {
         <div
           ref={stageRef}
           data-testid="explode-stage"
+          data-canvas-width={canvasWidth}
           style={{
+            width: `${canvasWidth}px`,
+            height: `${viewport.h}px`,
             transformOrigin: '0 0',
             willChange: 'transform',
           }}
-          className="fixed inset-0 z-10"
+          className="fixed top-0 left-0 z-10"
         >
           {/* Dashed reading-order arcs, dock tethers & hover leader callout */}
           <ExplodeStageSvg
@@ -2354,6 +2508,7 @@ export default function ExplodeLandingPage() {
             layoutMap={layoutMap}
             vw={viewport.w}
             vh={viewport.h}
+            canvasW={canvasWidth}
             hoveredPartId={phase === EXPLODE_STATES.EXPLODED ? hoveredPartId : null}
             visible={showStageLines}
             drawTrigger={drawTrigger}
@@ -2565,6 +2720,7 @@ export default function ExplodeLandingPage() {
           anchorEl={partOuterRefs.current.get(hoveredPart.id) || null}
           fallbackPos={layoutMap.get(hoveredPart.id) || null}
           layoutMap={layoutMap}
+          scrollX={scrollX}
           vw={viewport.w}
           vh={viewport.h}
           isMobile={false}

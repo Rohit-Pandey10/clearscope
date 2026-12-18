@@ -5,6 +5,7 @@ import { SessionModel } from './Session.js';
 import { WorkspaceModel } from './Workspace.js';
 import { DraftModel } from './Draft.js';
 import { IdeaHistoryModel } from './IdeaHistory.js';
+import { SampleCacheModel } from './SampleCache.js';
 
 // Minimal in-memory MongoCollection adapter used only when MONGODB_URI is not configured (e.g. unit tests / local preview)
 class MemoryCollection {
@@ -106,6 +107,7 @@ export function createMemoryModels({ adminEmails = '' } = {}) {
   const workspaces = new WorkspaceModel(new MemoryCollection());
   const drafts = new DraftModel(new MemoryCollection());
   const history = new IdeaHistoryModel(new MemoryCollection());
+  const sampleCache = new SampleCacheModel(new MemoryCollection());
   return {
     connected: false,
     mode: 'memory',
@@ -114,6 +116,7 @@ export function createMemoryModels({ adminEmails = '' } = {}) {
     workspaces,
     drafts,
     history,
+    sampleCache,
     close: async () => {},
   };
 }
@@ -134,6 +137,7 @@ export async function connectDatabase({ uri, dbName = 'clearscope', adminEmails 
     workspaces: new WorkspaceModel(db.collection('workspaces')),
     drafts: new DraftModel(db.collection('drafts')),
     history: new IdeaHistoryModel(db.collection('idea_history')),
+    sampleCache: new SampleCacheModel(db.collection('sample_cache')),
     close: () => client.close(),
   };
 }

@@ -30,6 +30,7 @@ export function computeTooltipPlacement({
   vw,
   vh,
   layoutMap = null,
+  scrollX = 0,
   isMobile = false,
 }) {
   if (!anchorRect || vw <= 0 || vh <= 0) return null;
@@ -67,9 +68,10 @@ export function computeTooltipPlacement({
   const obstacles = [];
   if (layoutMap) {
     layoutMap.forEach((p) => {
+      const vx = p.x - scrollX;
       obstacles.push({
-        l: p.x - p.w / 2 - pad,
-        r: p.x + p.w / 2 + pad,
+        l: vx - p.w / 2 - pad,
+        r: vx + p.w / 2 + pad,
         t: p.y - p.h / 2 - pad,
         b: p.y + p.h / 2 + pad,
       });
@@ -212,6 +214,7 @@ export function ExplodeTooltipPortal({
   anchorEl,
   fallbackPos = null,
   layoutMap = null,
+  scrollX = 0,
   vw,
   vh,
   isMobile = false,
@@ -240,7 +243,7 @@ export function ExplodeTooltipPortal({
         }
       }
       if (fallbackPos) {
-        const left = fallbackPos.x - fallbackPos.w / 2;
+        const left = fallbackPos.x - scrollX - fallbackPos.w / 2;
         const top = fallbackPos.y - fallbackPos.h / 2;
         setRect({
           left,
@@ -263,7 +266,7 @@ export function ExplodeTooltipPortal({
       window.removeEventListener('resize', measure);
       setRect(null);
     };
-  }, [part?.id, anchorEl, fallbackPos, vw, vh]);
+  }, [part?.id, anchorEl, fallbackPos, scrollX, vw, vh]);
 
   if (!part || !rect || typeof document === 'undefined') return null;
 
@@ -272,6 +275,7 @@ export function ExplodeTooltipPortal({
     vw,
     vh,
     layoutMap,
+    scrollX,
     isMobile,
   });
   if (!placement) return null;

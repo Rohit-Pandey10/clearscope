@@ -6,7 +6,13 @@ export async function postJson(url, headers, body, timeoutMs) {
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: ctrl.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(`HTTP ${res.status}`);
+      err.status = res.status;
+      const ra = Number(res.headers?.get?.('retry-after'));
+      if (Number.isFinite(ra) && ra > 0) err.retryAfter = ra;
+      throw err;
+    }
     return await res.json();
   } finally { clearTimeout(timer); }
 }

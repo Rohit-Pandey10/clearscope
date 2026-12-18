@@ -2,11 +2,14 @@ import { createApp } from './app.js';
 import { makeExtractor } from './extractors/index.js';
 import { makeProjectTypeDetector, CLASSIFY_TIMEOUT_MS } from './lib/detectProjectType.js';
 import { makeCustomSlotSuggester, CUSTOM_SLOTS_TIMEOUT_MS } from './lib/suggestCustomSlots.js';
+import { resolveGroqKeys } from './lib/groqKeys.js';
 import { connectDatabase } from './db.js';
 
 export async function buildApp({ env = process.env, staticDir = '' } = {}) {
+  const groqKeys = resolveGroqKeys({}, env);
+
   const extract = makeExtractor({
-    groqKey: env.GROQ_API_KEY,
+    groqKeys,
     groqModel: env.GROQ_MODEL || 'llama-3.3-70b-versatile',
     geminiKey: env.GEMINI_API_KEY,
     geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',
@@ -14,7 +17,7 @@ export async function buildApp({ env = process.env, staticDir = '' } = {}) {
   });
 
   const detect = makeProjectTypeDetector({
-    groqKey: env.GROQ_API_KEY,
+    groqKeys,
     groqClassifierModel: env.GROQ_CLASSIFIER_MODEL || 'openai/gpt-oss-20b',
     groqModel: env.GROQ_MODEL || 'llama-3.3-70b-versatile',
     geminiKey: env.GEMINI_API_KEY,
@@ -24,7 +27,7 @@ export async function buildApp({ env = process.env, staticDir = '' } = {}) {
   });
 
   const suggestCustomSlots = makeCustomSlotSuggester({
-    groqKey: env.GROQ_API_KEY,
+    groqKeys,
     groqModel: env.GROQ_MODEL || 'llama-3.3-70b-versatile',
     geminiKey: env.GEMINI_API_KEY,
     geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',

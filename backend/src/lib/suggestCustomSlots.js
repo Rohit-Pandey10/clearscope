@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { postJson, parseJson } from '../extractors/llm.js';
 import { neutralize } from '../extractors/prompt.js';
 import { ALL_SLOTS } from './slots.js';
+import { createGroqKeyPool, resolveGroqKeys } from './groqKeys.js';
 
 export const CUSTOM_SLOTS_TIMEOUT_MS = 6500;
 export const MAX_CUSTOM_TYPE_LENGTH = 48;
@@ -354,7 +355,8 @@ async function suggestWithGemini(message, customType, { apiKey, model, timeoutMs
  */
 export function makeCustomSlotSuggester(cfg = {}) {
   const timeoutMs = Number(cfg.timeoutMs) || CUSTOM_SLOTS_TIMEOUT_MS;
-  const groqKey = cfg.groqKey || '';
+  const groqKeys = resolveGroqKeys(cfg);
+  const groqPool = createGroqKeyPool(groqKeys);
   const groqModel = cfg.groqModel || 'llama-3.3-70b-versatile';
   const geminiKey = cfg.geminiKey || '';
   const geminiModel = cfg.geminiModel || 'gemini-2.5-flash';
@@ -370,8 +372,12 @@ export function makeCustomSlotSuggester(cfg = {}) {
     }
 
     const attempts = [];
-    if (groqKey) {
-      attempts.push(() => suggestWithGroq(message, customType, { apiKey: groqKey, model: groqModel, timeoutMs }));
+    if (groqPool.size > 0) {
+      attempts.push(() =>
+        groqPool.run((apiKey) =>
+          suggestWithGroq(message, customType, { apiKey, model: groqModel, timeoutMs })
+        )
+      );
     }
     if (geminiKey) {
       attempts.push(() => suggestWithGemini(message, customType, { apiKey: geminiKey, model: geminiModel, timeoutMs }));

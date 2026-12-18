@@ -40,6 +40,7 @@ export function ExplodeHudOverlay({
   alertMessage = '',
   showFirstUseGuide = false,
   onDismissGuide,
+  isCanvasScrollable = false,
 }) {
   const showExplodedHud =
     phase === EXPLODE_STATES.EXPLODED ||
@@ -67,7 +68,7 @@ export function ExplodeHudOverlay({
       </div>
 
       {/* Top-Left: ClearScope Logo + Live Terminal Telemetry */}
-      <div className="fixed top-6 left-8 z-30 flex flex-col items-start gap-3 pointer-events-none">
+      <div data-explode-hud="top-left" className="fixed top-6 left-8 z-30 flex flex-col items-start gap-3 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-3">
           <button
             type="button"
@@ -168,7 +169,7 @@ export function ExplodeHudOverlay({
 
       {/* Top-Right: Live Telemetry Counters + Sound Toggle + Project-Type Chip Row */}
       {showExplodedHud && !isFocused && (
-        <div className="fixed top-6 right-8 z-30 flex flex-col items-end gap-2 max-w-[calc(100vw-360px)]">
+        <div data-explode-hud="top-right" className="fixed top-6 right-8 z-30 flex flex-col items-end gap-2 max-w-[calc(100vw-360px)]">
           <div
             data-testid="explode-counters"
             className="flex items-center gap-2 flex-wrap justify-end"
@@ -291,7 +292,10 @@ export function ExplodeHudOverlay({
 
       {/* Unified Bottom Flex Bar: Readout (left) + Original Message Dock (center) + Generate Brief (right) */}
       {((showExplodedHud && !isFocused) || showBottomDock) && (
-        <div className="fixed bottom-6 inset-x-8 z-30 flex items-end justify-between gap-4 pointer-events-none">
+        <div
+          data-explode-hud="bottom"
+          className={`fixed ${isCanvasScrollable && !isFocused ? 'bottom-7' : 'bottom-6'} inset-x-8 z-30 flex items-end justify-between gap-4 pointer-events-none transition-[bottom] duration-200`}
+        >
           {/* Bottom-Left: Hovered / Focused Part Readout */}
           {showExplodedHud && !isFocused ? (
             <div

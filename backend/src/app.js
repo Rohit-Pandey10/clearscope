@@ -7,6 +7,7 @@ import rateLimit from 'express-rate-limit';
 import { analyze } from './analyze.js';
 import { rescanReply } from './rescan.js';
 import { ApiError } from './lib/sanitize.js';
+import { buildSampleCacheKey } from './lib/samplePrompts.js';
 import {
   SESSION_COOKIE_NAME,
   STATE_COOKIE_NAME,
@@ -386,18 +387,43 @@ export function createApp({
 
   app.post('/api/analyze', analyzeLimiter, async (req, res, next) => {
     try {
+      const text = req.body?.text;
       const projectTypes = Array.isArray(req.body?.projectTypes) ? req.body.projectTypes : undefined;
       const customProjectType =
         typeof req.body?.customProjectType === 'string' ? req.body.customProjectType : '';
-      res.json(
-        await analyze(req.body?.text, {
-          extract,
-          detect,
-          suggestCustomSlots,
-          projectTypes,
-          customProjectType,
-        })
-      );
+      const sampleKey = buildSampleCacheKey({ text, projectTypes, customProjectType });
+
+      if (sampleKey && activeModels?.sampleCache) {
+        try {
+          const cached = await activeModels.sampleCache.get(sampleKey);
+          if (cached) {
+            return res.json({
+              ...cached,
+              meta: { ...(cached.meta || {}), cacheHit: true, cacheScope: 'intro-sample' },
+            });
+          }
+        } catch {
+          /* ignore transient cache read errors and fall through to live analyze */
+        }
+      }
+
+      const result = await analyze(text, {
+        extract,
+        detect,
+        suggestCustomSlots,
+        projectTypes,
+        customProjectType,
+      });
+
+      if (sampleKey && activeModels?.sampleCache && result?.meta?.mode === 'llm') {
+        try {
+          await activeModels.sampleCache.set(sampleKey, result.source, result);
+        } catch {
+          /* ignore transient cache write errors */
+        }
+      }
+
+      res.json(result);
     } catch (e) { next(e); }
   });
 

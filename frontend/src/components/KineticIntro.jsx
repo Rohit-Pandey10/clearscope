@@ -7,6 +7,10 @@ gsap.registerPlugin(useGSAP);
 export const INTRO_STORAGE_KEY = 'clearscope_intro_seen';
 export const INTRO_WORDMARK = 'CLEARSCOPE';
 
+// Track completion in memory for the current document load so SPA route switches
+// stay instant while every browser page load / refresh replays the intro consistently.
+let introPlayedThisLoad = false;
+
 const TRIANGLE_LAYERS = [
   'cs-triangle',
   'cs-triangle cs-triangle--big',
@@ -37,20 +41,15 @@ export function shouldPlayIntro(search = '') {
     return false;
   }
 
-  try {
-    return window.sessionStorage.getItem(INTRO_STORAGE_KEY) !== '1';
-  } catch {
-    return true;
-  }
+  return !introPlayedThisLoad;
 }
 
 export function markIntroSeen() {
-  if (typeof window === 'undefined') return;
-  try {
-    window.sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
-  } catch {
-    // Ignore storage errors in restricted browsing contexts
-  }
+  introPlayedThisLoad = true;
+}
+
+export function resetIntroSeen() {
+  introPlayedThisLoad = false;
 }
 
 export function KineticIntro({

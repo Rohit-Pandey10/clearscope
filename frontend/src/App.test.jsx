@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import fixture from './test/real-estate.json';
 import { AppRoutes } from './App.jsx';
 import { computeTooltipPlacement } from './components/explode/ExplodeTooltipPortal.jsx';
+import { markIntroSeen, resetIntroSeen } from './components/KineticIntro.jsx';
 
 afterEach(() => {
   cleanup();
@@ -656,7 +657,7 @@ describe('ClearScope Unified Main View & Auth', () => {
 
   it('returns to landing page via ORIGINAL MESSAGE dock and ClearScope logo after animated curtain, marks completed parts green, and keeps all HUD/brief buttons working', async () => {
     const gsap = (await import('gsap')).default;
-    sessionStorage.setItem('clearscope_intro_seen', '1');
+    markIntroSeen();
     window.matchMedia = vi.fn().mockImplementation((query) => ({
       matches: query === '(prefers-reduced-motion: no-preference)',
       media: query,
@@ -766,6 +767,7 @@ describe('ClearScope Unified Main View & Auth', () => {
       ).toBeTruthy();
     } finally {
       gsap.globalTimeline.clear();
+      resetIntroSeen();
       sessionStorage.clear();
     }
   });

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { postJson, parseJson } from '../extractors/llm.js';
 import { neutralize } from '../extractors/prompt.js';
 import { normalizeProjectTypes } from './slots.js';
+import { createGroqKeyPool, resolveGroqKeys } from './groqKeys.js';
 
 export const CLASSIFY_TIMEOUT_MS = 5000;
 export const MAX_DETECTED_TYPES = 2;
@@ -123,7 +124,8 @@ async function classifyWithGemini(message, { apiKey, model, timeoutMs }) {
  */
 export function makeProjectTypeDetector(cfg = {}) {
   const timeoutMs = Number(cfg.timeoutMs) || CLASSIFY_TIMEOUT_MS;
-  const groqKey = cfg.groqKey || '';
+  const groqKeys = resolveGroqKeys(cfg);
+  const groqPool = createGroqKeyPool(groqKeys);
   const groqFastModel = cfg.groqClassifierModel || 'openai/gpt-oss-20b';
   const groqFallbackModel = cfg.groqModel || 'llama-3.3-70b-versatile';
   const geminiKey = cfg.geminiKey || '';
@@ -145,15 +147,21 @@ export function makeProjectTypeDetector(cfg = {}) {
     }
 
     const attempts = [];
-    if (groqKey) {
+    if (groqPool.size > 0) {
       attempts.push({
         name: `groq:${groqFastModel}`,
-        run: () => classifyWithGroq(clean, { apiKey: groqKey, model: groqFastModel, timeoutMs }),
+        run: () =>
+          groqPool.run((apiKey) =>
+            classifyWithGroq(clean, { apiKey, model: groqFastModel, timeoutMs })
+          ),
       });
       if (groqFallbackModel && groqFallbackModel !== groqFastModel) {
         attempts.push({
           name: `groq:${groqFallbackModel}`,
-          run: () => classifyWithGroq(clean, { apiKey: groqKey, model: groqFallbackModel, timeoutMs }),
+          run: () =>
+            groqPool.run((apiKey) =>
+              classifyWithGroq(clean, { apiKey, model: groqFallbackModel, timeoutMs })
+            ),
         });
       }
     }
@@ -198,8 +206,9 @@ export function makeProjectTypeDetector(cfg = {}) {
  */
 export async function detectProjectType(message, options = {}) {
   const env = options.env || process.env;
+  const groqKeys = resolveGroqKeys(options, env);
   const detector = makeProjectTypeDetector({
-    groqKey: options.groqKey ?? env.GROQ_API_KEY,
+    groqKeys,
     groqClassifierModel: options.groqClassifierModel ?? env.GROQ_CLASSIFIER_MODEL,
     groqModel: options.groqModel ?? env.GROQ_MODEL,
     geminiKey: options.geminiKey ?? env.GEMINI_API_KEY,

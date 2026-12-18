@@ -127,12 +127,26 @@ export const IDEA_HISTORY_JSON_SCHEMA = {
   },
 };
 
+export const SAMPLE_CACHE_JSON_SCHEMA = {
+  bsonType: 'object',
+  required: ['_id', 'promptText', 'result', 'createdAt', 'updatedAt'],
+  additionalProperties: false,
+  properties: {
+    _id: { bsonType: 'string', minLength: 1, maxLength: 160 },
+    promptText: { bsonType: 'string', minLength: 1, maxLength: 4000 },
+    result: { bsonType: 'object' },
+    createdAt: { bsonType: 'date' },
+    updatedAt: { bsonType: 'date' },
+  },
+};
+
 export const COLLECTION_SCHEMAS = Object.freeze({
   users: USER_JSON_SCHEMA,
   sessions: SESSION_JSON_SCHEMA,
   workspaces: WORKSPACE_JSON_SCHEMA,
   drafts: DRAFT_JSON_SCHEMA,
   idea_history: IDEA_HISTORY_JSON_SCHEMA,
+  sample_cache: SAMPLE_CACHE_JSON_SCHEMA,
 });
 
 async function ensureCollectionValidator(db, name, schema) {
@@ -177,4 +191,5 @@ export async function ensureSchemasAndIndexes(db) {
   await db.collection('drafts').createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 });
 
   await db.collection('idea_history').createIndex({ userId: 1, updatedAt: -1 });
+  await db.collection('sample_cache').createIndex({ updatedAt: -1 });
 }

@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { ProjectTypeChips } from './ProjectTypeChips.jsx';
 import { ExplodeFocusPanel } from './ExplodeFocusPanel.jsx';
 import { AppRoutes } from '../../App.jsx';
-import { INTRO_STORAGE_KEY } from '../KineticIntro.jsx';
+import { markIntroSeen, resetIntroSeen } from '../KineticIntro.jsx';
 import fixture from '../../test/real-estate.json';
 
 beforeEach(() => {
@@ -23,6 +23,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetIntroSeen();
   vi.restoreAllMocks();
 });
 
@@ -147,7 +148,7 @@ describe('Custom Project Type & Logical Value Constraints', () => {
   });
 
   it('sends customProjectType to /api/analyze and renders LLM-suggested custom tiles in exploded view', async () => {
-    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+    markIntroSeen();
     const analyzeCalls = [];
     globalThis.fetch = vi.fn(async (url, init) => {
       const s = String(url);
@@ -224,7 +225,7 @@ describe('Custom Project Type & Logical Value Constraints', () => {
   });
 
   it('surfaces 422 non-actionable validation errors on Analyse instead of falling back locally', async () => {
-    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+    markIntroSeen();
     globalThis.fetch = vi.fn(async (url) => {
       const s = String(url);
       if (s.endsWith('/api/health')) {
@@ -265,7 +266,7 @@ describe('Custom Project Type & Logical Value Constraints', () => {
   });
 
   it('updates thumbnail cards, tooltip, HUD readout, and brief when editing an already-mentioned budget or any baseline card in exploded view', async () => {
-    sessionStorage.setItem(INTRO_STORAGE_KEY, '1');
+    markIntroSeen();
     const originalW = window.innerWidth;
     const originalH = window.innerHeight;
     Object.defineProperty(window, 'innerWidth', { value: 1440, writable: true, configurable: true });
@@ -358,6 +359,69 @@ describe('Custom Project Type & Logical Value Constraints', () => {
       const reqs = await screen.findByTestId('brief-grouped-requirements');
       expect(reqs.textContent).toContain('Rs 25,000');
       expect(reqs.textContent).not.toContain('budget 15000');
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: originalW, writable: true, configurable: true });
+      Object.defineProperty(window, 'innerHeight', { value: originalH, writable: true, configurable: true });
+    }
+  });
+
+  it('shows horizontal bottom scrollbar and pans canvas via mouse drag or scrollbar controls when card count grows', async () => {
+    markIntroSeen();
+    const originalW = window.innerWidth;
+    const originalH = window.innerHeight;
+    Object.defineProperty(window, 'innerWidth', { value: 1440, writable: true, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 900, writable: true, configurable: true });
+
+    globalThis.fetch = vi.fn(async (url) => {
+      const s = String(url);
+      if (s.endsWith('/api/health')) {
+        return { ok: true, json: async () => ({ ok: true, drafts: false }) };
+      }
+      if (s.endsWith('/api/auth/me')) {
+        return { ok: true, json: async () => ({ authenticated: false, user: null, storageMode: 'local' }) };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+
+    try {
+      render(
+        <MemoryRouter initialEntries={['/']}>
+          <AppRoutes />
+        </MemoryRouter>
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /analyse/i }));
+      await screen.findByTestId('explode-stage');
+
+      // 0, 1, or 2 project types -> stays on one screen without forcing scrollbar
+      fireEvent.click(document.querySelector('[data-project-type-chip="webapp"]'));
+      fireEvent.click(document.querySelector('[data-project-type-chip="ecommerce"]'));
+      expect(screen.queryByTestId('explode-canvas-scrollbar')).toBeNull();
+
+      // 3rd project type -> activates horizontal scrollable canvas + bottom scrollbar
+      fireEvent.click(document.querySelector('[data-project-type-chip="marketing"]'));
+
+      const scrollbar = await screen.findByTestId('explode-canvas-scrollbar');
+      const stage = screen.getByTestId('explode-stage');
+      expect(Number(stage.getAttribute('data-canvas-width'))).toBeGreaterThan(1440);
+      expect(Number(scrollbar.getAttribute('aria-valuenow'))).toBe(0);
+
+      // Keyboard ArrowRight on scrollbar -> pans canvas right
+      fireEvent.keyDown(scrollbar, { key: 'ArrowRight' });
+      expect(Number(scrollbar.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+      expect(stage.style.transform).toContain('translate');
+
+      // Click-and-drag on the canvas pans horizontally without opening FocusPanel
+      const prevVal = Number(scrollbar.getAttribute('aria-valuenow'));
+      fireEvent.mouseDown(stage, { button: 0, clientX: 700 });
+      fireEvent.mouseMove(window, { clientX: 520 });
+      fireEvent.mouseUp(window, { clientX: 520 });
+      expect(Number(scrollbar.getAttribute('aria-valuenow'))).toBeGreaterThan(prevVal);
+      expect(screen.queryByTestId('explode-focus-panel')).toBeNull();
+
+      // Scroll back to start with Home
+      fireEvent.keyDown(scrollbar, { key: 'Home' });
+      expect(Number(scrollbar.getAttribute('aria-valuenow'))).toBe(0);
     } finally {
       Object.defineProperty(window, 'innerWidth', { value: originalW, writable: true, configurable: true });
       Object.defineProperty(window, 'innerHeight', { value: originalH, writable: true, configurable: true });
