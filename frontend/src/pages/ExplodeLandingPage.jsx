@@ -2389,10 +2389,10 @@ export default function ExplodeLandingPage() {
       {phase === EXPLODE_STATES.IDLE && (
         <main className="fixed inset-0 z-20 flex flex-col items-center justify-center px-6 sm:px-8 pt-14 pb-6">
           <div className="w-full max-w-[780px]">
-            <h1 className="font-sans text-[28px] lg:text-[38px] leading-[1.12] font-bold tracking-[-0.028em] text-[#F5F2EB] mb-2.5 text-left">
+            <h1 className="font-sans text-[26px] lg:text-[32px] leading-[1.15] font-bold tracking-[-0.028em] text-[#F5F2EB] mb-2.5 text-left lg:whitespace-nowrap">
               Turn vague client requests into clear decisions.
             </h1>
-            <p className="text-[15px] sm:text-[16px] leading-relaxed text-[#C9C4BA] mb-5 text-left">
+            <p className="text-[14px] sm:text-[14.5px] leading-relaxed text-[#C9C4BA] mb-5 text-left lg:whitespace-nowrap">
               Paste any client brief to flag vague wording, uncover missing requirements, and export a source-verified brief.
             </p>
             <article className="relative explode-glass border border-[#F5F2EB]/[0.12] rounded-xl p-6 sm:p-7 text-left">

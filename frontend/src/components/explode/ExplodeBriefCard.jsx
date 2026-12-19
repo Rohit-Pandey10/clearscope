@@ -70,11 +70,11 @@ export function ExplodeBriefCard({
                   Checklist: {activeSummary} · Detected: {detectedSummary}
                 </span>
               </div>
-              <div className="text-right shrink-0">
-                <span className="font-sans text-[12px] font-medium uppercase tracking-wider text-[#969188] block">
+              <div className="shrink-0 flex flex-col items-end text-right">
+                <span className="font-sans text-[12px] font-medium uppercase tracking-wider text-[#969188]">
                   CLARITY
                 </span>
-                <span className="font-mono-stitch text-[24px] font-semibold text-[#FF4D2A] tabular-nums">
+                <span className="font-mono-stitch text-[24px] leading-tight font-semibold text-[#FF4D2A] tabular-nums">
                   {clarityScore}%
                 </span>
                 {clarityDiff && clarityDiff.delta > 0 && (

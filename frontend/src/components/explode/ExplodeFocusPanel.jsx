@@ -30,6 +30,13 @@ export function ExplodeFocusPanel({
     return () => clearTimeout(t);
   }, [part?.id, part?.answer, part?.effectiveAnswer]);
 
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(48, Math.min(el.scrollHeight, 160))}px`;
+  }, [draft, part?.id]);
+
   if (!part) return null;
 
   const display = getPartDisplay(part);
@@ -217,16 +224,22 @@ export function ExplodeFocusPanel({
             </div>
 
             {/* Free-text Answer Form */}
-            <form onSubmit={handleSubmit} className="flex items-center gap-3">
-              <input
+            <form onSubmit={handleSubmit} className="flex items-end gap-3">
+              <textarea
                 ref={inputRef}
                 id="explode-part-answer-input"
-                type="text"
+                rows={1}
                 value={draft}
                 aria-invalid={!liveConstraint.ok ? 'true' : undefined}
                 onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
+                    e.preventDefault();
+                    handleSubmit(e);
+                  }
+                }}
                 placeholder="Type client's answer to lock this part..."
-                className={`flex-1 h-12 bg-[#0C0C0E] border rounded px-4 text-[15px] text-[#F5F2EB] placeholder:text-[#969188] focus:outline-none ${
+                className={`flex-1 min-h-[48px] max-h-[160px] resize-none overflow-y-auto bg-[#0C0C0E] border rounded px-4 py-[11px] text-[15px] leading-[24px] text-[#F5F2EB] placeholder:text-[#969188] focus:outline-none ${
                   !liveConstraint.ok
                     ? 'border-[#FF4D2A] focus:border-[#FF4D2A]'
                     : 'border-[#F5F2EB]/[0.13] focus:border-[#FF4D2A]'

@@ -174,15 +174,26 @@ Full contract in [`backend/API.md`](backend/API.md). Key endpoints:
    - Print-ready light-paper PDF brief ([`PrintableBrief`](frontend/src/components/explode/PrintableBrief.jsx)) with readiness gate (*Ready to quote* vs. *Needs clarification*), open blockers, verbatim reply appendix, and client sign-off footer.
    - One-click Follow-Up Composer ([`FollowUpComposerModal`](frontend/src/components/explode/FollowUpComposerModal.jsx)) formatting only unresolved ranked questions for **WhatsApp**, **Slack**, and **Email** (`mailto:` with length guard).
 4. **Reliability, UX & Workspace Polish**
-   - Idea History & interactive clarification chat ([`/history`](frontend/src/pages/HistoryPage.jsx)), separate `10/min` + `100/day` Upstash/in-memory rate limiting ([`rateLimit.js`](backend/src/middleware/rateLimit.js)), overlap-free spatial layout ([`explodeLayout.js`](frontend/src/components/explode/explodeLayout.js)), portal tooltips, and responsive `<1280px` mobile flow.
+   - Multi-key Groq rotation pool ([`groqKeys.js`](backend/src/lib/groqKeys.js)) + MongoDB sample prompt caching ([`SampleCache.js`](backend/src/models/SampleCache.js)) + `15s` request timeout & double-apply guards.
+   - Idea History & interactive clarification chat ([`/history`](frontend/src/pages/HistoryPage.jsx)), separate `10/min` + `100/day` Upstash/in-memory rate limiting ([`rateLimit.js`](backend/src/middleware/rateLimit.js)), wide scrollable overlap-free canvas ([`explodeLayout.js`](frontend/src/components/explode/explodeLayout.js), [`ExplodeCanvasScrollbar.jsx`](frontend/src/components/explode/ExplodeCanvasScrollbar.jsx)), on-screen Readiness Gate, portal tooltips, and responsive `<1280px` mobile flow.
 
 ---
 
 ## Testing & Evaluation
 
-- **Backend Suite (`npm run test:backend`):** **92 passed** across 12 test files — Verbatim quote verification, adversarial prompt-injection/homoglyph/offset tests, provider failover (`Groq → Gemini → rules`), slot/constraint guards, multi-turn `rescan`, API validation & rate limiting (`400`/`422`/`429`), and Google OAuth/RBAC/MongoDB models.
-- **Frontend Suite (`npm run test:frontend`):** **57 passed** (`23` `node --test` unit tests + `34` Vitest component/router tests across 6 files) — Local analyzer & Hinglish rules, overlap-free layout geometry across desktop/tablet/mobile viewports, reply re-scan & provenance, custom project types & constraints, `422` validation surfacing, export/follow-up modals, and end-to-end router/UI flows.
+- **Backend Suite (`npm run test:backend`):** **96 passed** across 12 test files — Verbatim quote verification, adversarial prompt-injection/homoglyph/offset tests, multi-key Groq → Gemini → rules failover, DB sample cache, slot/constraint guards, multi-turn `rescan`, API validation & rate limiting (`400`/`422`/`429`), and Google OAuth/RBAC/MongoDB models.
+- **Frontend Suite (`npm run test:frontend`):** **61 passed** (`25` `node --test` unit tests + `36` Vitest component/router tests across 6 files) — Local analyzer & Hinglish rules, overlap-free & wide-canvas layout geometry across desktop/tablet/mobile viewports, live card/brief answer sync, reply re-scan & provenance, custom project types & constraints, `422` validation surfacing, export/follow-up modals, and end-to-end router/UI flows.
+- **Total Automated Coverage:** **157 / 157 passing** (0 failures).
 - **Evaluation Harness (`npm run eval`):** Evaluated across a 20-message synthetic English + Hinglish benchmark (`100` baseline decisions) in [`backend/eval/report-rules.md`](backend/eval/report-rules.md) — **0** unverified quotes, **0** false confirmations, **100%** real gaps flagged, and **0 / 126** orphan questions.
+
+---
+
+## Privacy, Security, Accessibility & Disclosures
+
+- **Privacy & Storage:** Works statelessly in local browser `localStorage` by default; server persistence is strictly opt-in via Google OAuth (`/auth`) or explicit draft saves (30-day TTL).
+- **Security:** Pasted client messages and replies are treated as untrusted text (rendered strictly as text nodes, never raw HTML), bounded to 4,000 characters, protected by Helmet, Origin CSRF checks, RBAC isolation, and per-IP `10/min` + `100/day` rate limiting.
+- **Accessibility & Human Control:** Status tags always pair explicit text labels (`CONFIRMED`, `UNCLEAR`, `MISSING`) with color, support full keyboard navigation (`Esc`, `←`/`→`, `Enter`) and `prefers-reduced-motion`, and ClearScope never sends messages to clients automatically.
+- **External APIs & Disclosures:** Uses Groq and Google Gemini APIs (optional, with automatic deterministic fallback), MongoDB (optional), and open-source libraries listed in `package.json`. AI coding assistants were used during development for UI prototyping, refactoring, automated test authoring, and synthetic evaluation cases; all architecture, verification logic, and tests were reviewed and verified by the team.
 
 ---
 

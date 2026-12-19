@@ -4,7 +4,7 @@ Base URL (local): `http://localhost:8080`. All bodies are JSON. Errors always lo
 `{ "error": { "code": "...", "message": "..." } }` and `message` is safe to show to the user.
 
 ## POST /api/analyze
-Request: `{ "text": "<client message>", "projectTypes": ["marketing"|"webapp"|"ecommerce"|"mobile"] }` (max 4000 chars; `projectTypes` optional)
+Request: `{ "text": "<client message>", "projectTypes": ["marketing"|"webapp"|"ecommerce"|"mobile"], "customProjectType": "<optional custom type>" }` (max 4000 chars; `projectTypes` and `customProjectType` optional)
 
 Response (see `fixtures/*.json` for complete real examples you can build the UI against):
 
@@ -24,6 +24,8 @@ Response (see `fixtures/*.json` for complete real examples you can build the UI 
     "vague": null                  // or { term, kind }
   }],
   "baseline": [{ "key": "scope", "label": "...", "status": "covered|unclear|missing", "itemIds": ["i1"] }],
+  "detectedTypes": ["marketing"],  // AI-classified project types (empty when offline/ambiguous)
+  "customSlots": [],               // optional LLM/fallback decision slots when customProjectType is supplied
   "questions": [{                  // already ranked, 1 = ask first
     "id": "q1", "text": "...", "priority": 1,
     "linkedTo": { "type": "unclear", "itemId": "i3" }   // or { "type": "missing", "key": "content" }
@@ -52,9 +54,15 @@ Error codes: `empty`, `not_actionable`, `invalid_input` (422), `too_long`, `bad_
 ## POST /api/rescan
 Multi-turn client-reply re-scan. Request: `{ "replyText": "<client reply>", "turn": 1, "projectTypes": [...], "openSlots": [...], "openWords": [...] }` (max 4000 chars). Separate 10/min + 100/day rate-limit bucket from `/api/analyze`. Returns verified `promotions`, `partial`, `rejected`, `unverified`, and `diff` (`beforeClarity`, `afterClarity`, `delta`).
 
+## GET/POST /api/history  /  GET/PATCH/DELETE /api/history/:id
+Authenticated user idea history and clarification chat threads (requires session cookie + `workspace:read`/`workspace:write` permission + Origin CSRF check on writes).
+
+## GET /api/auth/url  /  GET /api/auth/me  /  POST /api/auth/logout  /  GET/PUT/DELETE /api/workspace
+Optional Google OAuth 2.0 sign-in (`/auth/callback`) and per-user cloud workspace sync backed by MongoDB.
+
 ## POST /api/drafts  /  GET /api/drafts/:id
 Optional. `POST { "payload": { ... } }` -> `201 { "id" }`; `GET` -> `{ "payload" }`.
 Returns `503 drafts_disabled` when no `MONGODB_URI` is set. Drafts expire after 30 days.
 
 ## GET /api/health
-`{ "ok": true, "drafts": false }`
+`{ "ok": true, "drafts": false, "mongodb": false, "googleAuth": false }`
