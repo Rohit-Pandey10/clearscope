@@ -7,10 +7,15 @@
     <meta name="description" content="ClearScope turns vague client requests into clear decisions—tracing every requirement, open question, and scope boundary back to the exact words that started it." />
     <meta name="keywords" content="ClearScope, project scoping, client brief generator, requirement traceability, vague client requests, agency scoping tool, freelance scope clarity" />
     <meta name="author" content="ClearScope" />
+    <meta name="application-name" content="ClearScope" />
+    <meta name="apple-mobile-web-app-title" content="ClearScope" />
+    <meta name="format-detection" content="telephone=no" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta name="theme-color" content="#0C0C0E" />
     <meta name="color-scheme" content="dark" />
+    <meta name="thumbnail" content="__SITE_URL__/og-image.jpg" />
     <link rel="canonical" href="__SITE_URL__/" />
+    <link rel="image_src" href="__SITE_URL__/og-image.jpg" />
 
     <!-- Open Graph / Social Link Preview -->
     <meta property="og:type" content="website" />
@@ -19,23 +24,28 @@
     <meta property="og:url" content="__SITE_URL__/" />
     <meta property="og:title" content="ClearScope — Turn vague requests into clear decisions" />
     <meta property="og:description" content="Paste any client message to surface vague wording, uncover missing details, and export a source-traced project brief." />
-    <meta property="og:image" content="__SITE_URL__/og-image.png" />
-    <meta property="og:image:secure_url" content="__SITE_URL__/og-image.png" />
-    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image" content="__SITE_URL__/og-image.jpg" />
+    <meta property="og:image:url" content="__SITE_URL__/og-image.jpg" />
+    <meta property="og:image:secure_url" content="__SITE_URL__/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="ClearScope — Turn vague requests into clear decisions, with source-traced client message highlights." />
+    <meta property="og:image:alt" content="ClearScope — Turn vague requests into clear decisions, showing an exploded scope canvas with vague, clear, and missing client requirements." />
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="__SITE_URL__/" />
     <meta name="twitter:title" content="ClearScope — Turn vague requests into clear decisions" />
     <meta name="twitter:description" content="Paste any client message to surface vague wording, uncover missing details, and export a source-traced project brief." />
-    <meta name="twitter:image" content="__SITE_URL__/og-image.png" />
-    <meta name="twitter:image:alt" content="ClearScope — Turn vague requests into clear decisions, with source-traced client message highlights." />
+    <meta name="twitter:image" content="__SITE_URL__/og-image.jpg" />
+    <meta name="twitter:image:alt" content="ClearScope — Turn vague requests into clear decisions, showing an exploded scope canvas with vague, clear, and missing client requirements." />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <link rel="alternate" type="text/plain" title="LLMs.txt" href="/llms.txt" />
+    <link rel="alternate" type="text/plain" title="LLMs.txt" href="__SITE_URL__/llms.txt" />
+    <link rel="alternate" type="text/plain" title="LLMs Full Documentation" href="__SITE_URL__/llms-full.txt" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Luckiest+Guy&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -44,42 +54,118 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "ClearScope",
-        "applicationCategory": "BusinessApplication",
-        "applicationSubCategory": "Project Scoping & Requirements Clarity",
-        "operatingSystem": "Web",
-        "description": "ClearScope turns vague client requests into clear decisions—tracing every requirement, open question, and scope boundary back to the exact words that started it.",
-        "featureList": [
-          "Verbatim source-traced requirement extraction",
-          "Vague-word detection and baseline coverage checks",
-          "Ranked clarifying questions linked to client quotes",
-          "Editable project brief and deliverables checklist export",
-          "Groq, Gemini, and deterministic rule-based extractor failover"
-        ],
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        },
-        "image": "__SITE_URL__/og-image.png",
-        "url": "__SITE_URL__/"
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "ClearScope",
+            "url": "__SITE_URL__/",
+            "inLanguage": "en",
+            "description": "Turn vague client requests into clear decisions—tracing every requirement, open question, and scope boundary back to the exact words that started it."
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "ClearScope",
+            "applicationCategory": "BusinessApplication",
+            "applicationSubCategory": "Project Scoping & Requirements Clarity",
+            "operatingSystem": "Web",
+            "inLanguage": "en",
+            "license": "https://github.com/Rohit-Pandey10/clearscope/blob/main/LICENSE",
+            "description": "ClearScope turns vague client requests into clear decisions—tracing every requirement, open question, and scope boundary back to the exact words that started it.",
+            "featureList": [
+              "Verbatim source-traced requirement extraction (source.slice(start, end) === quote)",
+              "Vague-word detection, constraint guards, and adaptive/custom project-type checklists",
+              "Multi-turn client reply re-scan with verbatim quote provenance and clarity diffs",
+              "Ranked clarifying questions linked to exact client quotes",
+              "Editable project brief, Markdown/PDF export, and WhatsApp/Slack/Email follow-up drafts",
+              "Idea History chat workspace synced with the exploded scope canvas",
+              "Multi-key Groq, Gemini, and deterministic rule-based extractor failover"
+            ],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "image": "__SITE_URL__/og-image.jpg",
+            "screenshot": "__SITE_URL__/og-image.png",
+            "url": "__SITE_URL__/",
+            "sameAs": [
+              "https://github.com/Rohit-Pandey10/clearscope"
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How does ClearScope prevent AI hallucinations?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Every extracted requirement or vague phrase must pass verbatim quote verification (source.slice(start, end) === quote). Claims whose quotes cannot be matched to the exact original message are rejected before reaching the UI."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does ClearScope work without API keys or signing in?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. ClearScope runs in local guest mode using browser localStorage and falls back from multi-key Groq to Gemini to a deterministic rule-based extractor when LLM keys are unconfigured or unavailable."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What message formats and languages are supported?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "ClearScope analyses pasted emails, Slack notes, WhatsApp briefs, and mixed-language/Hinglish requests up to 4,000 characters, and supports multi-turn client reply re-scans with verbatim citations."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How are client messages protected?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Client messages are treated as untrusted text and rendered strictly as text nodes (never raw HTML), bounded to 4,000 characters, and protected by Helmet headers, Origin CSRF checks, RBAC isolation, and per-IP rate limiting."
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
   </head>
   <body class="bg-[#0C0C0E] text-[#F5F2EB] antialiased">
     <div id="root"></div>
     <noscript>
-      <main style="max-width:720px;margin:64px auto;padding:24px;font-family:system-ui,sans-serif;color:#F3EFE8;background:#0A0A0A;line-height:1.6;">
-        <h1>ClearScope — Turn vague requests into clear decisions</h1>
-        <p>ClearScope analyses raw client messages to separate confirmed requirements from vague wording and missing project details—tracing every finding back to the exact words that started it.</p>
-        <h2>How it works</h2>
+      <main style="max-width:760px;margin:48px auto;padding:24px;font-family:system-ui,sans-serif;color:#F5F2EB;background:#0C0C0E;line-height:1.6;">
+        <h1>ClearScope — Turn vague client requests into clear decisions</h1>
+        <p>ClearScope is an open-source (MIT) web app for freelancers, agencies, and product teams. It analyses raw client messages (emails, Slack notes, WhatsApp briefs, and Hinglish/mixed-language requests) and separates confirmed requirements, vague wording, and missing project details—tracing every finding back to the exact verbatim words that started it.</p>
+
+        <h2>Key capabilities</h2>
         <ul>
-          <li><strong>Paste any client message:</strong> Works with emails, Slack notes, or short briefs.</li>
-          <li><strong>Verbatim verification:</strong> Every extracted item maps to an exact character span in the original message—no hallucinated assumptions.</li>
-          <li><strong>Clarify &amp; export:</strong> Answer ranked questions for vague or missing details and export a structured project brief.</li>
+          <li><strong>Verbatim quote verification:</strong> Every extracted item is verified against the original message (<code>source.slice(start, end) === quote</code>). Unverified LLM claims are rejected before reaching the UI.</li>
+          <li><strong>Vague-word, baseline &amp; constraint guards:</strong> Flags subjective words (<code>modern</code>, <code>clean</code>, <code>fast</code>, <code>soon</code>), checks 5 universal baseline slots (<code>scope</code>, <code>timeline</code>, <code>content</code>, <code>acceptance</code>, <code>budget</code>) plus adaptive and custom project-type checklists, and blocks illogical values (negative budgets, past dates, vague deferrals).</li>
+          <li><strong>Multi-turn client reply re-scan:</strong> Paste follow-up replies (<code>POST /api/rescan</code>) to promote resolved items, measure clarity deltas, and inspect verbatim quote provenance.</li>
+          <li><strong>Export &amp; follow-up suite:</strong> Copy the brief, download Markdown, export a print-ready PDF, or draft WhatsApp, Slack, and Email follow-ups listing only unresolved questions.</li>
+          <li><strong>Idea History &amp; chat workspace (<code>/history</code>):</strong> Revisit saved requests, clarify open questions via chat, and switch seamlessly to the exploded canvas.</li>
+          <li><strong>Resilient extractor chain:</strong> Runs multi-key Groq &rarr; Gemini &rarr; deterministic rule-based fallback, working offline or without API keys in guest mode.</li>
         </ul>
-        <p>Enable JavaScript to launch the interactive ClearScope workspace, or read <a href="/llms.txt" style="color:#FF6A1A;">/llms.txt</a> for machine-readable documentation.</p>
+
+        <h2>Verification &amp; evaluation</h2>
+        <ul>
+          <li><strong>Automated test suite:</strong> 157 / 157 passing (96 backend <code>node --test</code> + 61 frontend tests: 25 unit + 36 Vitest component/router tests).</li>
+          <li><strong>Rules-mode synthetic benchmark:</strong> Across 20 synthetic English + Hinglish messages (100 baseline decisions): 0 unverified quotes, 0 false confirmations, 100% real gaps flagged, and 0 / 126 orphan questions.</li>
+        </ul>
+
+        <h2>Security, privacy &amp; accessibility</h2>
+        <p>Client messages are rendered strictly as text nodes (never raw HTML), capped at 4,000 characters, and protected by Helmet, Origin CSRF checks, RBAC isolation, and per-IP rate limiting (<code>10/min</code> + <code>100/day</code>). Guest mode stores data locally in <code>localStorage</code>; Google OAuth and MongoDB sync are strictly opt-in. Status indicators pair explicit text labels (<code>CONFIRMED</code>, <code>UNCLEAR</code>, <code>MISSING</code>) with color and support keyboard navigation and <code>prefers-reduced-motion</code>.</p>
+
+        <h2>Documentation &amp; links</h2>
+        <ul>
+          <li><a href="__SITE_URL__/llms.txt" style="color:#FF6A1A;">llms.txt (Concise overview for AI agents)</a></li>
+          <li><a href="__SITE_URL__/llms-full.txt" style="color:#FF6A1A;">llms-full.txt (Full technical reference)</a></li>
+          <li><a href="__SITE_URL__/sitemap.xml" style="color:#FF6A1A;">Sitemap</a></li>
+          <li><a href="https://github.com/Rohit-Pandey10/clearscope" style="color:#FF6A1A;">GitHub Repository (MIT License)</a></li>
+        </ul>
       </main>
     </noscript>
     <script type="module" src="/src/main.jsx"></script>

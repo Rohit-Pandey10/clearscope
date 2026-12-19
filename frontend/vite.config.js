@@ -1,14 +1,16 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+const DEFAULT_SITE_URL = 'https://clearscope-eight.vercel.app';
+
 function resolveSiteUrl() {
   const explicit = process.env.VITE_SITE_URL?.trim();
   if (explicit) return explicit.replace(/\/+$/, '');
   const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  if (vercelProd) return `https://${vercelProd.replace(/\/+$/, '')}`;
+  if (vercelProd) return `https://${vercelProd.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
   const vercelUrl = process.env.VERCEL_URL?.trim();
-  if (vercelUrl) return `https://${vercelUrl.replace(/\/+$/, '')}`;
-  return '';
+  if (vercelUrl) return `https://${vercelUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`;
+  return DEFAULT_SITE_URL;
 }
 
 function seoMetaPlugin() {
@@ -17,14 +19,7 @@ function seoMetaPlugin() {
     name: 'clearscope-seo-meta',
     enforce: 'pre',
     transformIndexHtml(html) {
-      let out = html.replace(/__SITE_URL__/g, siteUrl);
-      if (!siteUrl) {
-        out = out
-          .replace(/^\s*<link rel="canonical" href="\/"\s*\/>\r?\n/m, '')
-          .replace(/^\s*<meta property="og:url" content="\/"\s*\/>\r?\n/m, '')
-          .replace(/^\s*<meta property="og:image:secure_url" content="\/og-image\.png"\s*\/>\r?\n/m, '');
-      }
-      return out;
+      return html.replace(/__SITE_URL__/g, siteUrl);
     },
   };
 }

@@ -1,28 +1,49 @@
-# ClearScope — Full Documentation for AI Agents
+# ClearScope — Full Technical Reference for AI Agents
 
 > ClearScope turns vague client requests into clear decisions by tracing every requirement, assumption, and open question back to the exact words in the original client message.
 
+Canonical URL: https://clearscope-eight.vercel.app/
+Repository: https://github.com/Rohit-Pandey10/clearscope
+License: MIT (https://github.com/Rohit-Pandey10/clearscope/blob/main/LICENSE)
+
 ## Problem Solved
 
-Client requests often arrive as short, ambiguous messages like *"We need a modern website with a clean dashboard and Stripe checkout by Friday."* Teams either miss hidden ambiguities or invent assumptions that cause scope creep. ClearScope separates **what the client actually said** from **what is vague** and **what has not been mentioned yet**.
+Client requests often arrive as short, ambiguous messages like:
+*"We need a modern website with a clean dashboard and Stripe checkout by Friday."*
 
-## How the Pipeline Works
+Standard AI summaries silently guess what *"modern"* or *"clean"* means and invent missing scope. ClearScope separates **what the client actually said** from **what is vague** and **what has not been mentioned yet**, without ever presenting an assumption as a client fact.
 
-1. **Input Sanitization:** Normalizes and validates raw client messages (up to 4,000 characters).
-2. **Extractor Failover Chain:** Attempts structured extraction via Groq, falls back to Gemini on failure/timeout, and falls back to a deterministic rule-based extractor when offline or unconfigured.
-3. **Verbatim Quote Verification:** Every extracted item must match a verbatim substring in `source` with exact character offsets (`source.slice(start, end) === quote`). Unverified claims are rejected rather than shown as client facts.
-4. **Adaptive Baseline & Vague-Word Guards:** Evaluates 5 universal baseline dimensions (`scope`, `timeline`, `content`, `acceptance`, `budget`) plus project-type adaptive checklists (`marketing`, `webapp`, `ecommerce`, `mobile`), and flags subjective/vague wording with a human-readable reason.
-5. **Question Ranking, Multi-Turn Re-Scan & Export Suite:** Produces prioritized clarifying questions linked to each unclear item or missing slot, re-scans follow-up client replies (`POST /api/rescan`) with verbatim citations, and exports Markdown, print-ready PDF briefs, and channel-tailored follow-up drafts.
+## Verification Pipeline
+
+1. **Input Sanitization:** Normalizes and validates raw client messages (bounded to `MAX_CHARS = 4000`; returns `400 too_long` or `422 empty / not_actionable / invalid_input`).
+2. **Extractor Failover Chain:** Attempts structured extraction via Groq (multi-key failover with DB sample cache), falls back to Gemini on timeout or failure, and falls back to a deterministic rule-based extractor (including Hinglish / mixed-language patterns) when offline or unconfigured.
+3. **Verbatim Quote Verification:** Every extracted item must match an exact character span in the normalized source (`source.slice(start, end) === quote`). Claims that fail offset or quote matching are placed in `rejected[]` and never displayed as client facts.
+4. **Vague-Word, Baseline & Constraint Guards:**
+   - Flags subjective wording (e.g., `modern`, `clean`, `fast`, `soon`) with a plain-language reason.
+   - Evaluates 5 universal baseline slots (`scope`, `timeline`, `content`, `acceptance`, `budget`) plus adaptive project-type checklists (`marketing`, `webapp`, `ecommerce`, `mobile`) and optional `+ Custom` LLM-suggested slots.
+   - Blocks illogical inline or reply answers (negative budgets, past dates, vague deferrals such as "TBD" or "idk").
+5. **Question Ranking, Multi-Turn Re-Scan & Exports:** Generates prioritized clarifying questions linked to each unclear quote or open slot, re-scans follow-up client replies (`POST /api/rescan`) with verbatim provenance and clarity diffs, and exports Markdown (`.md`), print-ready PDF briefs, and channel-specific follow-up drafts (WhatsApp, Slack, Email).
+
+## Routes
+
+- `/` (also `/explode`) — Interactive Exploded Scope Workspace (desktop, tablet, portrait/landscape mobile).
+- `/history` (and `/history/:ideaId`) — Idea History & interactive clarification chat workspace (synced with the exploded canvas).
+- `/auth` — Optional Google OAuth sign-in and cloud workspace management.
 
 ## API Contract (`v1`)
 
+Full contract: https://github.com/Rohit-Pandey10/clearscope/blob/main/backend/API.md
+
+### `GET /api/health`
+Returns `{ "ok": true, "drafts": <boolean>, "mongodb": <boolean>, "googleAuth": <boolean> }`.
+
 ### `POST /api/analyze`
-- **Request:** `{ "text": "<client message>", "projectTypes": ["marketing"|"webapp"|"ecommerce"|"mobile"] }` (max 4,000 chars, 10 req/min + 100/day rate limit; `projectTypes` optional)
+- **Request:** `{ "text": "<client message>", "projectTypes"?: ["marketing"|"webapp"|"ecommerce"|"mobile"], "customProjectType"?: "<string>" }` (max 4,000 chars; per-IP `10/min` + `100/day` rate limit).
 - **Response:**
   - `source`: Normalized source text (all offsets refer to this string).
-  - `items[]`: `{ id, label, category, baseline, status ("confirmed" | "unclear"), quote, start, end, reason, vague }`
+  - `items[]`: `{ id, label, category, baseline, status ("confirmed" | "unclear"), quote, start, end, reason, vague }`.
   - `baseline[]`: Active universal + project-type checklist slots with `status ("covered" | "unclear" | "missing")` and linked `itemIds`.
-  - `detectedTypes[]` / `selectedTypes[]`: AI-assisted detected and active project types.
+  - `detectedTypes[]` / `selectedTypes[]`: AI-assisted detected and active project types (plus custom slots when requested).
   - `questions[]`: Ranked clarifying questions (`priority: 1..N`) with `linkedTo`.
   - `brief`: Structured sections + `otherConfirmed`.
   - `checklist[]`: Actionable deliverables and open-resolution tasks.
@@ -31,14 +52,32 @@ Client requests often arrive as short, ambiguous messages like *"We need a moder
 - **Errors:** `400` (`too_long`, `bad_json`), `422` (`empty`, `not_actionable`, `invalid_input`), `429` (`{ "error": { "code": "rate_limited", "message": "..." }, "retryAfter": <seconds> }`), `500` (`internal`).
 
 ### `POST /api/rescan`
-- **Request:** `{ "replyText": "<client reply>", "turn": 1, "projectTypes": [...], "openSlots": [...], "openWords": [...] }` (max 4,000 chars, separate 10 req/min + 100/day bucket).
+- **Request:** `{ "replyText": "<client reply>", "turn": 1, "projectTypes": [...], "openSlots": [...], "openWords": [...] }` (max 4,000 chars; separate `10/min` + `100/day` bucket).
 - **Response:** Verbatim-verified `promotions`, `partial`, `rejected`, `unverified`, and `diff` (`beforeClarity`, `afterClarity`, `delta`).
 
-### `GET /api/health`
-- Returns `{ "ok": true, "drafts": <boolean> }`.
+### Persistence & Auth Endpoints (Optional)
+- `GET/POST /api/history`, `GET/PATCH/DELETE /api/history/:id` — Authenticated idea history and chat threads.
+- `GET/PUT/DELETE /api/workspace` — Authenticated cloud workspace sync.
+- `POST /api/drafts`, `GET /api/drafts/:id` — 30-day TTL draft snapshots (when `MONGODB_URI` is configured).
+- `GET /api/auth/url`, `GET /api/auth/me`, `GET /api/auth/status`, `POST /api/auth/logout` — Optional Google OAuth session endpoints.
 
-## Tech Stack
+## Automated Testing & Evaluation
 
-- **Frontend:** React 18, Vite, Tailwind CSS, GSAP, React Router.
-- **Backend:** Node.js, Express, Helmet, rate limiting, Groq/Gemini REST extractors, deterministic fallback, MongoDB (optional).
-- **Testing & Evaluation:** `node --test` + `vitest` unit/integration tests, plus a 20-message evaluation harness (`npm run eval`).
+- **Backend Suite (`npm run test:backend`):** 96 passed across 12 test files (`node --test`) — Verbatim verifier, adversarial prompt-injection/homoglyph/offset tests, multi-key Groq -> Gemini -> rules failover, DB sample cache, slot/constraint guards, multi-turn `rescan`, API validation & rate limiting, and Google OAuth/RBAC/MongoDB models.
+- **Frontend Suite (`npm run test:frontend`):** 61 passed (25 `node --test` unit tests + 36 Vitest component/router tests across 6 files) — Local/Hinglish analyzer, overlap-free & wide-canvas layout geometry across desktop/tablet/mobile, live answer sync, reply re-scan provenance, custom project types & constraints, `422` error surfacing, export/follow-up modals, and router/UI flows.
+- **Total:** 157 / 157 passing (0 failures).
+- **Rules-Mode Evaluation Benchmark (`backend/eval/report-rules.md`):** Evaluated on 20 **synthetic** English + Hinglish messages (100 baseline decisions):
+  - Confirmed items whose quote is NOT in the message: **0**
+  - Fields wrongly marked confirmed: **0** in 0 messages
+  - Real gaps flagged (missing or unclear): **100%**
+  - Stated decisions failed to confirm: **0** missing, **0** unclear
+  - Questions not linked to a quote or gap: **0 / 126**
+  - *Caveat:* Synthetic dataset modeled on r/forhire-style briefs; replace or extend with anonymized real messages before quoting as real-world performance.
+
+## Security, Privacy, Accessibility & Transparency
+
+- **Security:** Untrusted client messages and replies are rendered strictly as text nodes (never raw HTML), bounded to 4,000 chars, and protected by Helmet, Origin CSRF checks, RBAC isolation, and Upstash/in-memory rate limiting.
+- **Privacy:** Local guest mode (`localStorage`) by default; server storage is strictly opt-in via Google OAuth or explicit draft saves (30-day TTL).
+- **Accessibility:** Explicit text labels (`CONFIRMED`, `UNCLEAR`, `MISSING`) paired with color, keyboard navigation (`Esc`, arrows, `Enter`), `role="alert"` validation surfacing, and `prefers-reduced-motion` support.
+- **Tech Stack:** React 18, Vite, Tailwind CSS, GSAP, React Router, Node.js, Express, Helmet, Groq/Gemini REST APIs, MongoDB (optional), Upstash Redis (optional).
+- **AI-Use Disclosure:** AI coding assistants were used during development for UI prototyping, refactoring, automated test authoring, and synthetic evaluation cases; architecture, verification logic, and tests were reviewed and verified by the team.

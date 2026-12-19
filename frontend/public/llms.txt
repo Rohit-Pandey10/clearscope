@@ -2,28 +2,44 @@
 
 > Turn vague client requests into clear decisions — tracing every requirement, open question, and scope boundary back to the exact words that started it.
 
-ClearScope is a web application for freelancers, agencies, and product teams. Paste any raw client message (email, Slack note, WhatsApp message, or Hinglish/mixed-language brief) and ClearScope breaks it into **Clear**, **Vague**, and **Open / Missing** items, verifies every extracted quote verbatim against the original text, generates ranked clarifying questions, and exports a source-traced project brief.
+Live app: https://clearscope-eight.vercel.app/
+Source code: https://github.com/Rohit-Pandey10/clearscope
+License: MIT (https://github.com/Rohit-Pandey10/clearscope/blob/main/LICENSE)
+
+ClearScope is an open-source web application for freelancers, agencies, and product teams. Paste any raw client message (email, Slack note, WhatsApp brief, or mixed-language/Hinglish request) and ClearScope separates **confirmed requirements**, **vague wording**, and **missing project details** — rejecting any LLM claim whose quote does not appear verbatim in the original text.
+
+## Why It Stands Out
+
+- **Zero hallucinated requirements:** Every confirmed or vague item must pass exact verbatim substring verification (`source.slice(start, end) === quote`). Claims failing verification are rejected before reaching the UI.
+- **Works out of the box:** Runs in guest mode with local `localStorage` and falls back through **Groq (multi-key failover) -> Gemini -> deterministic rule-based extractor**, so it stays reliable offline or without API keys.
+- **Constraint & vague-word guards:** Flags subjective terms (`modern`, `clean`, `fast`, `soon`), checks 5 universal baseline dimensions (`scope`, `timeline`, `content`, `acceptance`, `budget`) plus adaptive/custom project-type slots, and rejects illogical answers (negative budgets, past dates, vague deferrals).
+- **Human-in-the-loop control:** Status indicators always pair explicit text labels (`CONFIRMED`, `UNCLEAR`, `MISSING`) with color, support keyboard navigation (`Esc`, arrows, `Enter`) and `prefers-reduced-motion`, and never auto-send messages to clients.
 
 ## Key Capabilities
 
-- **Source-Traced Extraction:** Every confirmed or vague item is verified against the exact character span (`source.slice(start, end) === quote`) in the client's message — zero hallucinated requirements.
-- **Vague-Word & Adaptive Baseline Guards:** Automatically flags subjective terms (e.g., "modern", "clean", "fast", "soon") and checks 5 universal baseline slots (`scope`, `timeline`, `content`, `acceptance`, `budget`) plus AI-assisted project-type checklists (`marketing`, `webapp`, `ecommerce`, `mobile`).
-- **Multi-Turn Client-Reply Re-Scan & Follow-Up Suite:** Paste follow-up replies (`POST /api/rescan`) with verbatim quote provenance and clarity diffs, export print-ready PDF briefs, or draft WhatsApp/Slack/Email follow-ups from unresolved questions.
-- **Ranked Clarifying Questions:** Generates prioritized questions linked directly to each vague phrase or missing baseline slot.
-- **Interactive Exploded Workspace:** Inspect each phrase visually, answer clarifying questions inline, and watch the project brief update in real time.
-- **Resilient Extractor Chain:** Uses Groq → Gemini → deterministic rule-based fallback, so analysis works reliably even without LLM API keys.
-- **Optional Cloud Sync:** Google OAuth + MongoDB persistence for saving and resuming workspace state across devices.
+- **Exploded Scope Workspace (`/`):** Paste a client message or pick a sample, explode it into overlap-free interactive requirement tiles, inspect items in the focus panel, answer inline, and update the brief in real time across desktop, tablet, and portrait/landscape mobile.
+- **Adaptive & Custom Project Types:** Auto-detects `Marketing Site`, `Web App`, `E-commerce`, and `Mobile App`, supports multi-select overrides, and offers `+ Custom` LLM-suggested decision tiles.
+- **Multi-Turn Client Reply Re-Scan (`POST /api/rescan`):** Paste follow-up replies to promote newly confirmed slots, view before/after clarity diffs, edit saved replies, and verify verbatim quote provenance.
+- **Export & Follow-Up Suite:** Copy the structured brief, download `.md`, export a print-ready PDF, or generate ready-to-send WhatsApp, Slack, and Email follow-ups listing only unresolved questions.
+- **Idea History & Chat Workspace (`/history`):** Revisit past requests, clarify open items via chat, and switch seamlessly between chat and the exploded canvas.
+- **Optional Google OAuth & Cloud Sync (`/auth`):** Opt-in sign-in with MongoDB-backed workspace sync, idea history, and 30-day TTL draft snapshots.
 
-## Routes & Endpoints
+## Verification & Quality Snapshot
 
-- `/` — Interactive ClearScope workspace (paste a client message, pick a sample, analyse, clarify, and export a brief).
-- `/auth` — Google OAuth sign-in and account management.
-- `GET /api/health` — Service health check.
-- `POST /api/analyze` — Analyze a client message (`{ "text": "...", "projectTypes": [...] }`, max 4,000 chars, 10 req/min) into verified items, baseline coverage, ranked questions, brief, and checklist.
-- `POST /api/rescan` — Re-scan a client follow-up reply (`{ "replyText": "...", ... }`, max 4,000 chars, separate 10 req/min bucket) with verbatim provenance citations and clarity diff.
-- `POST /api/drafts`, `GET /api/drafts/:id` — Save and retrieve shareable draft snapshots (when MongoDB is configured).
+- **Automated tests:** 157 / 157 passing (96 backend `node --test` across 12 files + 61 frontend tests: 25 `node --test` unit tests and 36 Vitest component/router tests).
+- **Evaluation benchmark (rules mode, synthetic dataset):** Across 20 synthetic English + Hinglish messages (100 baseline decisions): **0** unverified quotes, **0** false confirmations, **100%** real gaps flagged, and **0 / 126** orphan questions. *(Synthetic benchmark modeled on r/forhire-style briefs — see full report in the repository.)*
 
-## More Information
+## Privacy & Security
 
-- [Full Agent Documentation](/llms-full.txt)
-- [Sitemap](/sitemap.xml)
+- Client messages and replies are treated as untrusted text and rendered strictly as text nodes (never raw HTML), capped at 4,000 characters.
+- Protected by Helmet headers, Origin CSRF checks, session/RBAC isolation, and per-IP rate limiting (`10/min` + `100/day`, Upstash Redis or in-memory fallback).
+- Stateless local browser storage by default; server persistence is strictly opt-in.
+
+## Routes & Documentation
+
+- [Live Workspace](https://clearscope-eight.vercel.app/)
+- [Full Technical Reference for AI Agents](https://clearscope-eight.vercel.app/llms-full.txt)
+- [Sitemap](https://clearscope-eight.vercel.app/sitemap.xml)
+- [API Contract (v1)](https://github.com/Rohit-Pandey10/clearscope/blob/main/backend/API.md)
+- [Evaluation Report (Rules Mode)](https://github.com/Rohit-Pandey10/clearscope/blob/main/backend/eval/report-rules.md)
+- [GitHub Repository](https://github.com/Rohit-Pandey10/clearscope)

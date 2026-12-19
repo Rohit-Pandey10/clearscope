@@ -361,7 +361,7 @@ export default function ExplodeLandingPage() {
 
   // Document title & audio lifecycle
   useEffect(() => {
-    document.title = 'ClearScope — The Exploded Prompt';
+    document.title = 'ClearScope — Turn vague client requests into clear decisions';
     audioRef.current = new ExplodeTelemetryAudio();
     return () => {
       analyseRunIdRef.current += 1;
