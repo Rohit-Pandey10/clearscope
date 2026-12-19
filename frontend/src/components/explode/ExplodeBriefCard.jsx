@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { PROJECT_TYPE_LABELS } from '../../lib/slots.js';
 
 /**
@@ -7,6 +8,7 @@ import { PROJECT_TYPE_LABELS } from '../../lib/slots.js';
 export function ExplodeBriefCard({
   model,
   feedbackMsg,
+  inlineLayout = false,
   onCopyBrief,
   onDownloadMd,
   onExportPdf,
@@ -18,6 +20,7 @@ export function ExplodeBriefCard({
 }) {
   const { brief, clarityScore, detectedTypes = [], selectedTypes = [], customProjectType = '', replies = [] } = model;
   const clarityDiff = brief.clarityDiff || null;
+  const backdropDownRef = useRef(null);
 
   const statusLabel = (status) => {
     if (status === 'CLEAR') return 'CONFIRMED';
@@ -52,16 +55,61 @@ export function ExplodeBriefCard({
   const activeSummary = activeLabels.length ? activeLabels.join(' + ') : 'Universal';
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center px-4 sm:px-8 pt-20 pb-6 pointer-events-none">
-      <div className="pointer-events-auto relative w-full max-w-[780px]">
+    <div
+      data-testid="explode-brief-backdrop"
+      onPointerDown={
+        inlineLayout
+          ? undefined
+          : (e) => {
+              backdropDownRef.current = e.target === e.currentTarget;
+            }
+      }
+      onClick={
+        inlineLayout
+          ? undefined
+          : (e) => {
+              const startedOnBackdrop = backdropDownRef.current !== false;
+              backdropDownRef.current = null;
+              if (startedOnBackdrop && e.target === e.currentTarget) {
+                onBackToExploded?.();
+              }
+            }
+      }
+      className={
+        inlineLayout
+          ? 'relative z-10 w-full flex-1 pt-3 pb-6'
+          : 'relative z-10 w-full flex-1 pt-4 pb-6 sm:fixed sm:inset-0 sm:z-30 sm:flex sm:items-center sm:justify-center sm:px-8 sm:pt-20 sm:pb-6 sm:cursor-pointer'
+      }
+    >
+      <div
+        className={
+          inlineLayout
+            ? 'relative w-full'
+            : 'relative w-full sm:cursor-default sm:pointer-events-auto sm:max-w-[780px]'
+        }
+      >
         <article
           role="region"
           aria-label="Generated Project Brief"
           data-testid="explode-brief-card"
-          className="explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col max-h-[78dvh] text-left overflow-hidden"
+          className={
+            inlineLayout
+              ? 'flex flex-col text-left bg-transparent'
+              : 'flex flex-col text-left bg-transparent sm:bg-[#141417]/95 sm:backdrop-blur-[14px] sm:border sm:border-[#F5F2EB]/[0.13] sm:rounded-md sm:max-h-[78dvh] sm:overflow-hidden'
+          }
         >
-          <div className="overflow-y-auto overflow-x-hidden px-5 sm:px-6 pt-5 pb-4">
-            <header className="flex items-start justify-between gap-4 pb-3.5 mb-4 border-b border-[#F5F2EB]/[0.13]">
+          <div
+            className={
+              inlineLayout
+                ? 'contents'
+                : 'contents sm:block sm:overflow-y-auto sm:overflow-x-hidden sm:px-6 sm:pt-5 sm:pb-4'
+            }
+          >
+            <header
+              className={`${
+                inlineLayout ? 'order-1 mb-3.5' : 'order-1 sm:order-none mb-3.5 sm:mb-4'
+              } flex items-start justify-between gap-4 pb-3.5 border-b border-[#F5F2EB]/[0.13]`}
+            >
               <div className="min-w-0">
                 <h2 className="font-sans text-[22px] sm:text-[25px] leading-tight font-semibold text-[#F5F2EB] tracking-[-0.02em]">
                   Project Brief
@@ -89,6 +137,7 @@ export function ExplodeBriefCard({
               </div>
             </header>
 
+            <div className={inlineLayout ? 'order-3' : 'order-3 sm:order-none'}>
             {/* Readiness Gate Banner */}
             <div
               data-testid="brief-readiness-gate"
@@ -244,16 +293,23 @@ export function ExplodeBriefCard({
                 </p>
               )}
             </section>
+            </div>
           </div>
 
-          {/* Pinned Actions Footer */}
-          <footer className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 px-5 sm:px-6 py-3.5 border-t border-[#F5F2EB]/[0.13] bg-[#141417]">
+          {/* Actions bar: sits below header & above content on mobile/tablet/landscape; pinned bottom footer on desktop */}
+          <footer
+            className={
+              inlineLayout
+                ? 'order-2 shrink-0 flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-[#F5F2EB]/[0.13]'
+                : 'order-2 sm:order-none shrink-0 flex flex-wrap items-center justify-between gap-2 pb-4 mb-4 border-b border-[#F5F2EB]/[0.13] sm:gap-2.5 sm:mb-0 sm:px-6 sm:py-3.5 sm:border-b-0 sm:border-t sm:bg-[#141417]'
+            }
+          >
             <div className="flex flex-wrap items-center gap-2">
               <button
                 id="explode-back-exploded-btn"
                 type="button"
                 onClick={onBackToExploded}
-                className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.16] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.32] transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 min-h-[36px] text-[13px] sm:px-4 sm:py-2 sm:min-h-[40px] sm:text-[14px] rounded border border-[#F5F2EB]/[0.16] bg-[#1C1C21] font-sans font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.32] transition-colors whitespace-nowrap"
               >
                 ← Back to canvas
               </button>
@@ -261,7 +317,7 @@ export function ExplodeBriefCard({
                 id="explode-new-prompt-btn"
                 type="button"
                 onClick={onStartOver}
-                className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.13] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 min-h-[36px] text-[13px] sm:px-4 sm:py-2 sm:min-h-[40px] sm:text-[14px] rounded border border-[#F5F2EB]/[0.13] font-sans font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
               >
                 Edit message
               </button>
@@ -271,7 +327,7 @@ export function ExplodeBriefCard({
                   data-testid="brief-paste-reply-btn"
                   type="button"
                   onClick={onOpenReplyModal}
-                  className="px-4 py-2 min-h-[40px] rounded border border-[#FF4D2A]/55 bg-[#1C1C21] font-sans text-[14px] font-medium text-[#FF4D2A] hover:border-[#FF4D2A] transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 min-h-[36px] text-[13px] sm:px-4 sm:py-2 sm:min-h-[40px] sm:text-[14px] rounded border border-[#FF4D2A]/55 bg-[#1C1C21] font-sans font-medium text-[#FF4D2A] hover:border-[#FF4D2A] transition-colors whitespace-nowrap"
                 >
                   Paste client reply
                 </button>
@@ -293,7 +349,7 @@ export function ExplodeBriefCard({
                   data-testid="brief-draft-followup-btn"
                   type="button"
                   onClick={onOpenFollowUp}
-                  className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.18] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 min-h-[36px] text-[13px] sm:px-4 sm:py-2 sm:min-h-[40px] sm:text-[14px] rounded border border-[#F5F2EB]/[0.18] bg-[#1C1C21] font-sans font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors whitespace-nowrap"
                 >
                   Draft follow-up
                 </button>
@@ -302,7 +358,7 @@ export function ExplodeBriefCard({
                 id="explode-copy-brief-btn"
                 type="button"
                 onClick={onCopyBrief}
-                className="px-4 py-2 min-h-[40px] rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.18] font-sans text-[14px] font-semibold text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 min-h-[36px] text-[13px] sm:px-4 sm:py-2 sm:min-h-[40px] sm:text-[14px] rounded bg-[#1C1C21] border border-[#F5F2EB]/[0.18] font-sans font-semibold text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors whitespace-nowrap"
               >
                 Copy Brief
               </button>
@@ -310,7 +366,7 @@ export function ExplodeBriefCard({
                 id="explode-download-md-btn"
                 type="button"
                 onClick={onDownloadMd}
-                className="px-4 py-2 min-h-[40px] rounded border border-[#F5F2EB]/[0.18] bg-[#1C1C21] font-sans text-[14px] font-semibold text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors whitespace-nowrap"
+                className="px-3 py-1.5 min-h-[36px] text-[13px] sm:px-4 sm:py-2 sm:min-h-[40px] sm:text-[14px] rounded border border-[#F5F2EB]/[0.18] bg-[#1C1C21] font-sans font-semibold text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors whitespace-nowrap"
               >
                 Download .md
               </button>
@@ -320,7 +376,7 @@ export function ExplodeBriefCard({
                   data-testid="brief-export-pdf-btn"
                   type="button"
                   onClick={onExportPdf}
-                  className="px-5 py-2 min-h-[40px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[14px] font-semibold hover:bg-[#FF6647] transition-colors whitespace-nowrap"
+                  className="px-3.5 py-1.5 min-h-[36px] text-[13px] sm:px-5 sm:py-2 sm:min-h-[40px] sm:text-[14px] rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans font-semibold hover:bg-[#FF6647] transition-colors whitespace-nowrap"
                 >
                   Export PDF
                 </button>

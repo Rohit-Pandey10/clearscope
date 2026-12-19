@@ -30,6 +30,19 @@ export default function HistoryPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [mobileShowChat, setMobileShowChat] = useState(Boolean(routeIdeaId));
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }));
+
+  useEffect(() => {
+    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const isShortLandscape = viewport.h < 560;
+  const isSinglePane = viewport.w < 768 || isShortLandscape;
 
   const authLabel =
     authenticated && user
@@ -96,21 +109,31 @@ export default function HistoryPage() {
   };
 
   return (
-    <div className="explode-root relative h-dvh w-full overflow-hidden flex flex-col selection:bg-primary selection:text-on-primary">
+    <div
+      className={`explode-root relative w-full flex flex-col selection:bg-primary selection:text-on-primary ${
+        isShortLandscape ? 'min-h-dvh overflow-x-clip' : 'h-dvh overflow-hidden'
+      }`}
+    >
       {/* Same black & orange 3D particle wave background + vignette as Home & Auth */}
       <ParticleWaveBackground />
       <div aria-hidden="true" className="fixed inset-0 explode-vignette pointer-events-none z-[1]" />
 
       {/* Desktop viewfinder corner brackets matching Home & Auth */}
-      <div aria-hidden="true" className="hidden md:block fixed inset-4 pointer-events-none z-20">
-        <span className="absolute top-0 left-0 w-5 h-5 border-t border-l border-[#F5F2EB]/25" />
-        <span className="absolute top-0 right-0 w-5 h-5 border-t border-r border-[#F5F2EB]/25" />
-        <span className="absolute bottom-0 left-0 w-5 h-5 border-b border-l border-[#F5F2EB]/25" />
-        <span className="absolute bottom-0 right-0 w-5 h-5 border-b border-r border-[#F5F2EB]/25" />
-      </div>
+      {!isShortLandscape && (
+        <div aria-hidden="true" className="hidden md:block fixed inset-4 pointer-events-none z-20">
+          <span className="absolute top-0 left-0 w-5 h-5 border-t border-l border-[#F5F2EB]/25" />
+          <span className="absolute top-0 right-0 w-5 h-5 border-t border-r border-[#F5F2EB]/25" />
+          <span className="absolute bottom-0 left-0 w-5 h-5 border-b border-l border-[#F5F2EB]/25" />
+          <span className="absolute bottom-0 right-0 w-5 h-5 border-b border-r border-[#F5F2EB]/25" />
+        </div>
+      )}
 
       {/* Minimal HUD Header matching Home & Auth */}
-      <header className="relative z-30 shrink-0 flex items-center justify-between gap-3 px-4 sm:px-8 pt-5 sm:pt-7 pb-4">
+      <header
+        className={`relative z-30 shrink-0 flex items-center justify-between gap-3 ${
+          isShortLandscape ? 'px-4 py-2.5' : 'px-4 sm:px-8 pt-5 sm:pt-7 pb-4'
+        }`}
+      >
         <Link
           to="/"
           className="inline-flex items-center gap-2.5 rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D2A] whitespace-nowrap shrink-0"
@@ -141,7 +164,11 @@ export default function HistoryPage() {
       </header>
 
       {/* Main Workspace — open live particle wave mesh with floating glass panels */}
-      <main className="relative z-20 flex-1 min-h-0 px-4 sm:px-10 pb-5 sm:pb-8 flex flex-col">
+      <main
+        className={`relative z-20 flex-1 min-h-0 flex flex-col ${
+          isShortLandscape ? 'px-4 pb-4' : 'px-4 sm:px-8 lg:px-10 pb-5 sm:pb-8'
+        }`}
+      >
         {error && (
           <div
             role="alert"
@@ -200,12 +227,22 @@ export default function HistoryPage() {
             </article>
           </section>
         ) : (
-          <div className="mx-auto flex h-full w-full max-w-[1280px] min-h-0 flex-1 gap-4">
+          <div
+            className={`mx-auto flex w-full max-w-[1280px] min-h-0 flex-1 gap-4 ${
+              isShortLandscape ? 'h-auto' : 'h-full'
+            }`}
+          >
             {/* Left Column: Warm Dark Ideas List */}
             <div
               className={`${
-                mobileShowChat && selectedIdea ? 'hidden md:flex' : 'flex'
-              } h-full w-full md:w-auto overflow-hidden rounded-md border border-[#F5F2EB]/[0.13] bg-[#141417]/95 backdrop-blur-[8px]`}
+                isSinglePane
+                  ? mobileShowChat && selectedIdea
+                    ? 'hidden'
+                    : 'flex w-full'
+                  : 'flex w-auto'
+              } ${
+                isShortLandscape ? 'h-auto' : 'h-full overflow-hidden'
+              } rounded-md border border-[#F5F2EB]/[0.13] bg-[#141417]/95 backdrop-blur-[8px]`}
             >
               <IdeaListSidebar
                 ideas={filteredIdeas}
@@ -218,14 +255,21 @@ export default function HistoryPage() {
                 onSelectIdea={handleSelectIdea}
                 onDeleteIdea={handleDeleteIdea}
                 loading={loading}
+                compact={isShortLandscape}
               />
             </div>
 
             {/* Right Column: Chat Thread Canvas */}
             <div
               className={`${
-                mobileShowChat && selectedIdea ? 'flex' : 'hidden md:flex'
-              } h-full min-w-0 flex-1 overflow-hidden rounded-md border border-[#F5F2EB]/[0.13] bg-[#0C0C0E]/80`}
+                isSinglePane
+                  ? mobileShowChat && selectedIdea
+                    ? 'flex w-full'
+                    : 'hidden'
+                  : 'flex'
+              } ${
+                isShortLandscape ? 'h-auto' : 'h-full overflow-hidden'
+              } min-w-0 flex-1 rounded-md border border-[#F5F2EB]/[0.13] bg-[#0C0C0E]/80`}
             >
               {selectedIdea ? (
                 <IdeaChatPanel
@@ -233,6 +277,8 @@ export default function HistoryPage() {
                   onSendMessage={sendChatMessage}
                   onGenerateBrief={appendBriefMessage}
                   onBackToList={() => setMobileShowChat(false)}
+                  showBackButton={isSinglePane}
+                  compact={isShortLandscape}
                 />
               ) : (
                 <section

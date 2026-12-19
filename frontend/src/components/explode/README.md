@@ -1,6 +1,6 @@
 # ClearScope — "The Exploded Prompt" (`/`)
 
-Unified responsive prompt explorer (`/` with mobile `<1280px` fallback and desktop `>= 1280px` spatial canvas). Reuses `frontend/src/lib/landingAnalyzer.js`, `frontend/src/lib/slots.js`, and `frontend/src/lib/rescanLocal.js` for dynamic word extraction, `VAGUE`/`CLEAR` + category classification, adaptive universal + project-type checklist tracking, multi-turn client-reply re-scanning, Hinglish support, printable PDF briefs, and one-click follow-up drafts.
+Unified responsive prompt explorer (`/` with full-page scrollable layout on mobile, landscape phones, and tablets `< 900px` wide or `< 600px` tall, and an interactive spatial canvas on desktop `>= 900×600`). Reuses `frontend/src/lib/landingAnalyzer.js`, `frontend/src/lib/slots.js`, and `frontend/src/lib/rescanLocal.js` for dynamic word extraction, `VAGUE`/`CLEAR` + category classification, adaptive universal + project-type checklist tracking, multi-turn client-reply re-scanning, Hinglish support, printable PDF briefs, and one-click follow-up drafts.
 
 ## 1. State Machine
 
@@ -32,7 +32,7 @@ reassembling ──► idle       │      (Click / Enter)  │
 
 - **Input locking:** `isExplodeTransitioning(phase)` blocks all click and keyboard transition triggers during `exploding`, `zooming`, `zoomingOut`, `collapsing`, and `reassembling` so animations can never double-trigger.
 - **Hover** is purely cosmetic inside `exploded`: scales the hovered part (`1.08`), tightens its corner brackets, dims other parts to `35%`, draws an SVG leader line to a smart-placed callout card, and updates the bottom-left HUD telemetry readout.
-- **Keyboard:** `Tab` navigates parts, `Enter` zooms in, `Esc` zooms out (or returns from Brief), `ArrowLeft` / `ArrowRight` hops neighbors while focused, and `Ctrl/Cmd + Enter` triggers `Analyse` from the start bar.
+- **Keyboard & Backdrop:** `Tab` navigates parts, `Enter` zooms in, `Esc` or clicking/tapping blank space outside the Focus panel (or desktop Brief modal) returns to the exploded view, `ArrowLeft` / `ArrowRight` hops neighbors while focused, and `Ctrl/Cmd + Enter` triggers `Analyse` from the start bar.
 - **`prefers-reduced-motion`:** skips part flights and camera zoom sweeps, cross-fades cleanly between states, and disables idle floating drift.
 
 ## 2. Timing & Easing Constants

@@ -26,16 +26,23 @@ export function IdeaListSidebar({
   onSelectIdea,
   onDeleteIdea,
   loading,
+  compact = false,
 }) {
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   return (
     <aside
       aria-label="Previous ideas"
-      className="flex h-full w-full flex-col md:w-[320px] lg:w-[340px] md:shrink-0 min-w-0 bg-transparent"
+      className={`flex w-full flex-col min-w-0 bg-transparent ${
+        compact ? 'h-auto' : 'h-full md:w-[260px] lg:w-[320px] xl:w-[340px] md:shrink-0'
+      }`}
     >
       {/* Sidebar Header */}
-      <div className="shrink-0 border-b border-[#F5F2EB]/[0.13] px-4 pt-4 pb-3.5 sm:px-5">
+      <div
+        className={`shrink-0 border-b border-[#F5F2EB]/[0.13] ${
+          compact ? 'px-4 py-3' : 'px-4 pt-4 pb-3.5 sm:px-5'
+        }`}
+      >
         <div className="flex items-center justify-between gap-2 mb-3">
           <h2 className="text-[16px] sm:text-[17px] font-semibold tracking-[-0.01em] text-[#F5F2EB]">
             Previous Ideas
@@ -102,7 +109,12 @@ export function IdeaListSidebar({
       </div>
 
       {/* Ideas Scroll List */}
-      <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 py-3 space-y-1.5" data-testid="history-idea-list">
+      <div
+        className={`flex-1 overflow-x-hidden px-3 py-3 space-y-1.5 ${
+          compact ? 'overflow-y-visible' : 'overflow-y-auto'
+        }`}
+        data-testid="history-idea-list"
+      >
         {loading ? (
           <div className="space-y-2 p-2" aria-label="Loading previous ideas">
             {[1, 2, 3].map((n) => (

@@ -42,7 +42,7 @@ Standard AI summaries silently guess what *"modern"* or *"clean"* means and inve
 
 ## Key Features
 
-- **Exploded Scope Workspace (`/`)** — Paste any client message or pick a sample, explode it into overlap-free interactive phrase and requirement tiles, inspect items in the focus panel, answer inline, and generate a structured brief.
+- **Exploded Scope Workspace (`/`)** — Paste any client message or pick a sample, explode it into overlap-free interactive phrase and requirement tiles, inspect items in the focus panel (tap/click outside or press `Esc` to return), answer inline, and generate a structured brief — with full responsive support across desktop, tablet, and portrait/landscape mobile.
 - **Adaptive & Custom Project-Type Checklists** — Auto-detects project types (`Marketing Site`, `Web App`, `E-commerce`, `Mobile App`), supports multi-select overrides, and lets you add a custom project type (`+ Custom`) for tailored LLM-suggested decision tiles.
 - **Client Reply Re-Scan & Provenance Citations** — Paste client follow-up messages across multiple turns to promote newly answered slots, track clarity deltas, edit saved replies, and inspect verbatim quote provenance.
 - **Export & Follow-Up Suite** — Copy the brief, download `.md`, export a print-ready PDF, or draft ready-to-send WhatsApp, Slack, and Email follow-ups listing only unresolved questions.

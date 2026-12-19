@@ -129,6 +129,8 @@ export function IdeaChatPanel({
   onSendMessage,
   onGenerateBrief,
   onBackToList,
+  showBackButton = false,
+  compact = false,
 }) {
   const [draft, setDraft] = useState('');
   const [copiedId, setCopiedId] = useState(null);
@@ -235,17 +237,23 @@ export function IdeaChatPanel({
     <section
       aria-label={`Chat for ${idea.title}`}
       data-testid="history-chat-panel"
-      className="flex h-full min-w-0 flex-1 flex-col bg-transparent"
+      className={`flex min-w-0 flex-1 flex-col bg-transparent ${compact ? 'h-auto' : 'h-full'}`}
     >
       {/* Chat Header — Schibsted Grotesk + IBM Plex Mono numeric stats */}
-      <header className="shrink-0 border-b border-[#F5F2EB]/[0.13] bg-[#141417]/85 backdrop-blur-[10px] px-4 py-4 sm:px-6">
-        <div className="flex items-center justify-between gap-3">
+      <header
+        className={`shrink-0 border-b border-[#F5F2EB]/[0.13] bg-[#141417]/85 backdrop-blur-[10px] ${
+          compact ? 'px-4 py-2.5' : 'px-4 py-4 sm:px-6'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={onBackToList}
               aria-label="Back to previous ideas"
-              className="md:hidden inline-flex items-center gap-1.5 rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] px-3 py-2 min-h-[38px] text-[13px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] shrink-0"
+              className={`${
+                showBackButton ? 'inline-flex' : 'md:hidden inline-flex'
+              } items-center gap-1.5 rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] px-3 py-1.5 min-h-[36px] text-[13px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] shrink-0`}
             >
               <ArrowLeft className="h-4 w-4 text-[#FF4D2A]" aria-hidden="true" />
               <span>Ideas</span>
@@ -253,7 +261,9 @@ export function IdeaChatPanel({
 
             <h1
               data-testid="chat-idea-title"
-              className="text-[20px] sm:text-[25px] font-semibold leading-snug tracking-[-0.02em] text-[#F5F2EB] truncate min-w-0"
+              className={`${
+                compact ? 'text-[17px]' : 'text-[20px] sm:text-[23px] lg:text-[25px]'
+              } font-semibold leading-snug tracking-[-0.02em] text-[#F5F2EB] truncate min-w-0`}
             >
               {idea.title}
             </h1>
@@ -263,7 +273,7 @@ export function IdeaChatPanel({
             <button
               type="button"
               onClick={() => onGenerateBrief(idea.id)}
-              className="explode-hud-chip inline-flex items-center gap-1.5 rounded px-3.5 py-2 min-h-[38px] text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
+              className="explode-hud-chip inline-flex items-center gap-1.5 rounded px-3 py-1.5 min-h-[36px] sm:px-3.5 sm:py-2 sm:min-h-[38px] text-[13px] sm:text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
             >
               <FileText className="h-4 w-4 text-[#FF4D2A]" aria-hidden="true" />
               <span>Brief</span>
@@ -271,7 +281,7 @@ export function IdeaChatPanel({
             <Link
               to="/"
               state={{ openIdeaId: idea.id }}
-              className="explode-hud-chip hidden sm:inline-flex items-center gap-1.5 rounded px-3.5 py-2 min-h-[38px] text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
+              className="explode-hud-chip hidden sm:inline-flex items-center gap-1.5 rounded px-3 py-1.5 min-h-[36px] sm:px-3.5 sm:py-2 sm:min-h-[38px] text-[13px] sm:text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
             >
               <span>Explode view</span>
               <ArrowUpRight className="h-4 w-4 text-[#FF4D2A]" aria-hidden="true" />
@@ -279,7 +289,7 @@ export function IdeaChatPanel({
           </div>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[14px] text-[#C9C4BA]">
+        <div className={`${compact ? 'mt-1.5 text-[13px]' : 'mt-2 text-[14px]'} flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[#C9C4BA]`}>
           <span
             data-testid="chat-clarity-score"
             className={`font-medium ${idea.clarityScore >= 80 ? 'text-[#F5F2EB]' : 'text-[#FF4D2A]'}`}
@@ -305,7 +315,11 @@ export function IdeaChatPanel({
       <div
         ref={scrollContainerRef}
         data-testid="chat-message-list"
-        className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6 space-y-5"
+        className={`flex-1 overflow-x-hidden space-y-5 ${
+          compact
+            ? 'min-h-[220px] overflow-y-visible px-4 py-4'
+            : 'overflow-y-auto px-4 py-5 sm:px-6 sm:py-6'
+        }`}
       >
         {messages.map((msg) => {
           const isUser = msg.role === 'user';
@@ -425,8 +439,12 @@ export function IdeaChatPanel({
       </div>
 
       {/* Chat Composer */}
-      <footer className="shrink-0 border-t border-[#F5F2EB]/[0.13] px-4 py-4 sm:px-6 bg-[#141417]/88 backdrop-blur-[10px]">
-        <form onSubmit={handleSubmit} className="flex items-end gap-3">
+      <footer
+        className={`shrink-0 border-t border-[#F5F2EB]/[0.13] bg-[#141417]/88 backdrop-blur-[10px] ${
+          compact ? 'px-4 py-3' : 'px-4 py-4 sm:px-6'
+        }`}
+      >
+        <form onSubmit={handleSubmit} className="flex items-end gap-2.5 sm:gap-3">
           <label htmlFor="history-chat-input" className="sr-only">
             Message ClearScope about this idea
           </label>
@@ -448,7 +466,7 @@ export function IdeaChatPanel({
                 ? `Reply about ${nextOpenPart.label.toLowerCase()}...`
                 : 'Write a message...'
             }
-            className="flex-1 min-h-[48px] resize-none rounded border border-[#F5F2EB]/[0.13] bg-[#0C0C0E]/90 px-4 py-3 text-[15px] leading-snug text-[#F5F2EB] placeholder:text-[#969188] focus:border-[#FF4D2A] focus:outline-none"
+            className="flex-1 min-w-0 min-h-[48px] resize-none rounded border border-[#F5F2EB]/[0.13] bg-[#0C0C0E]/90 px-4 py-3 text-[15px] leading-snug text-[#F5F2EB] placeholder:text-[#969188] focus:border-[#FF4D2A] focus:outline-none"
           />
           <button
             type="submit"

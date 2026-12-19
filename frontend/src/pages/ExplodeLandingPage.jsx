@@ -17,6 +17,7 @@ import {
   EXPLODE_STATES,
   EXPLODE_TIME,
   isExplodeTransitioning,
+  MIN_DESKTOP_HEIGHT,
   MIN_DESKTOP_WIDTH,
   REASSEMBLE_TIME,
   STAGGER_TIME,
@@ -264,7 +265,7 @@ export default function ExplodeLandingPage() {
   scrollXRef.current = scrollX;
   transitionCurtainActiveRef.current = transitionCurtain.active;
 
-  const isDesktopWide = viewport.w >= MIN_DESKTOP_WIDTH;
+  const isDesktopWide = viewport.w >= MIN_DESKTOP_WIDTH && viewport.h >= MIN_DESKTOP_HEIGHT;
   const isTransitioning = isExplodeTransitioning(phase);
   const anyModalOrIntroOpen =
     showIntro || transitionCurtain.active || replyModalOpen || followUpModalOpen || Boolean(activeCitation);
@@ -2230,6 +2231,7 @@ export default function ExplodeLandingPage() {
 
         {phase === EXPLODE_STATES.BRIEF && (
           <ExplodeBriefCard
+            inlineLayout
             model={model}
             feedbackMsg={feedbackMsg}
             onCopyBrief={handleCopyBrief}

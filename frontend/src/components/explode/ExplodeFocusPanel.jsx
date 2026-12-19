@@ -21,6 +21,7 @@ export function ExplodeFocusPanel({
   const existingAnswer = part?.answer || part?.effectiveAnswer || '';
   const [draft, setDraft] = useState(existingAnswer);
   const inputRef = useRef(null);
+  const backdropDownRef = useRef(null);
 
   useEffect(() => {
     setDraft(part?.answer || part?.effectiveAnswer || '');
@@ -71,7 +72,7 @@ export function ExplodeFocusPanel({
   return (
     <>
       {/* Top-Right Controls: Prev/Next neighbor arrows + Zoom out button */}
-      <div className="fixed top-5 right-4 sm:top-6 sm:right-8 z-40 flex items-center gap-2.5">
+      <div className="fixed top-3 right-3 sm:top-5 sm:right-6 lg:top-6 lg:right-8 z-40 flex items-center gap-2 sm:gap-2.5">
         <div className="explode-hud-chip rounded flex items-center overflow-hidden min-h-[40px]">
           <button
             id="explode-prev-part-btn"
@@ -137,13 +138,26 @@ export function ExplodeFocusPanel({
         </button>
       </div>
 
-      {/* Centered Expanded Detail Panel */}
-      <div className="fixed inset-0 z-30 flex items-center justify-center pointer-events-none px-4 sm:px-8 pt-20 pb-6">
+      {/* Centered Expanded Detail Panel — clicking/tapping blank space zooms back out */}
+      <div
+        data-testid="explode-focus-backdrop"
+        onPointerDown={(e) => {
+          backdropDownRef.current = e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          const startedOnBackdrop = backdropDownRef.current !== false;
+          backdropDownRef.current = null;
+          if (!disabled && startedOnBackdrop && e.target === e.currentTarget) {
+            onZoomOut?.();
+          }
+        }}
+        className="fixed inset-0 z-30 flex items-center justify-center cursor-pointer px-3 sm:px-6 lg:px-8 pt-16 pb-3 lg:pt-20 lg:pb-6"
+      >
         <article
           role="dialog"
           aria-label={`Inspecting ${part.kind === 'word' ? display.title : display.fullTitle}`}
           data-testid="explode-focus-panel"
-          className="pointer-events-auto relative w-full max-w-[580px] max-h-[76dvh] overflow-y-auto explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-5 sm:p-6 text-left"
+          className="cursor-default pointer-events-auto relative w-full max-w-[580px] max-h-[calc(100dvh-4.75rem)] lg:max-h-[76dvh] overflow-y-auto overflow-x-hidden explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-4 sm:p-5 lg:p-6 text-left"
         >
           {/* Header row: Category + Ruled Status */}
           <header className="flex items-center justify-between gap-3 mb-5 pb-3.5 border-b border-[#F5F2EB]/[0.13]">
@@ -224,7 +238,7 @@ export function ExplodeFocusPanel({
             </div>
 
             {/* Free-text Answer Form */}
-            <form onSubmit={handleSubmit} className="flex items-end gap-3">
+            <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row sm:items-end gap-2.5 sm:gap-3">
               <textarea
                 ref={inputRef}
                 id="explode-part-answer-input"
@@ -239,7 +253,7 @@ export function ExplodeFocusPanel({
                   }
                 }}
                 placeholder="Type client's answer to lock this part..."
-                className={`flex-1 min-h-[48px] max-h-[160px] resize-none overflow-y-auto bg-[#0C0C0E] border rounded px-4 py-[11px] text-[15px] leading-[24px] text-[#F5F2EB] placeholder:text-[#969188] focus:outline-none ${
+                className={`w-full sm:flex-1 min-w-0 min-h-[48px] max-h-[160px] resize-none overflow-y-auto bg-[#0C0C0E] border rounded px-4 py-[11px] text-[15px] leading-[24px] text-[#F5F2EB] placeholder:text-[#969188] focus:outline-none ${
                   !liveConstraint.ok
                     ? 'border-[#FF4D2A] focus:border-[#FF4D2A]'
                     : 'border-[#F5F2EB]/[0.13] focus:border-[#FF4D2A]'
@@ -249,7 +263,7 @@ export function ExplodeFocusPanel({
                 id="explode-save-answer-btn"
                 type="submit"
                 disabled={!draft.trim() || !liveConstraint.ok}
-                className="h-12 px-5 rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
+                className="w-full sm:w-auto h-11 sm:h-12 px-5 rounded bg-[#FF4D2A] text-[#0C0C0E] font-sans text-[15px] font-semibold hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
               >
                 Confirm
               </button>

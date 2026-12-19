@@ -145,6 +145,12 @@ describe('Custom Project Type & Logical Value Constraints', () => {
     fireEvent.change(input, { target: { value: 'Jan 10, 2020' } });
     expect(screen.getByTestId('focus-constraint-error').textContent).toMatch(/in the past/i);
     expect(confirmBtn.disabled).toBe(true);
+
+    // Clicking inside the dialog does not zoom out; clicking blank backdrop space zooms out
+    fireEvent.click(screen.getByTestId('explode-focus-panel'));
+    expect(onZoomOut).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('explode-focus-backdrop'));
+    expect(onZoomOut).toHaveBeenCalledTimes(2);
   });
 
   it('sends customProjectType to /api/analyze and renders LLM-suggested custom tiles in exploded view', async () => {

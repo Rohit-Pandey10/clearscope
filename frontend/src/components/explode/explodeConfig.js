@@ -18,6 +18,7 @@ export const EASE_REASSEMBLE = 'power3.inOut';
 
 export const MAX_TOTAL_PARTS = 12; // cap total exploded parts (word parts + 5 baseline parts)
 export const MIN_DESKTOP_WIDTH = 900;
+export const MIN_DESKTOP_HEIGHT = 600;
 
 export const EXPLODE_STATES = {
   IDLE: 'idle',
