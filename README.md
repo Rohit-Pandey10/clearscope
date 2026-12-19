@@ -162,23 +162,6 @@ Full contract in [`backend/API.md`](backend/API.md). Key endpoints:
 
 ---
 
-## Round 2 → Round 3 Improvements
-
-1. **AI-Assisted Adaptive & Custom Project-Type Checklists**
-   - Automatic server-side project-type classification (`Marketing Site`, `Web App`, `E-commerce`, `Mobile App`) with multi-select overrides and `Auto` reset.
-   - `+ Custom` project-type support ([`suggestCustomSlots.js`](backend/src/lib/suggestCustomSlots.js)) generating tailored decision tiles with deterministic fallback and logical value constraints ([`answerCheck.js`](backend/src/lib/answerCheck.js)) that reject negative budgets, past dates, reversed ranges, and invalid counts.
-2. **Multi-Turn Client Reply Re-Scan & Verbatim Provenance**
-   - Dedicated [`POST /api/rescan`](backend/src/rescan.js) pipeline and [`ClientReplyModal`](frontend/src/components/explode/ClientReplyModal.jsx) to paste follow-up client replies across turns, promote resolved items, reject vague deferrals/negated sign-offs, and track before/after clarity deltas.
-   - Clickable provenance citations ([`ReplyProvenanceModal`](frontend/src/components/explode/ReplyProvenanceModal.jsx)) highlighting exact `[start, end]` spans in the original reply, plus inline reply editing.
-3. **Client-Ready Export & Follow-Up Suite**
-   - Print-ready light-paper PDF brief ([`PrintableBrief`](frontend/src/components/explode/PrintableBrief.jsx)) with readiness gate (*Ready to quote* vs. *Needs clarification*), open blockers, verbatim reply appendix, and client sign-off footer.
-   - One-click Follow-Up Composer ([`FollowUpComposerModal`](frontend/src/components/explode/FollowUpComposerModal.jsx)) formatting only unresolved ranked questions for **WhatsApp**, **Slack**, and **Email** (`mailto:` with length guard).
-4. **Reliability, UX & Workspace Polish**
-   - Multi-key Groq rotation pool ([`groqKeys.js`](backend/src/lib/groqKeys.js)) + MongoDB sample prompt caching ([`SampleCache.js`](backend/src/models/SampleCache.js)) + `15s` request timeout & double-apply guards.
-   - Idea History & interactive clarification chat ([`/history`](frontend/src/pages/HistoryPage.jsx)), separate `10/min` + `100/day` Upstash/in-memory rate limiting ([`rateLimit.js`](backend/src/middleware/rateLimit.js)), wide scrollable overlap-free canvas ([`explodeLayout.js`](frontend/src/components/explode/explodeLayout.js), [`ExplodeCanvasScrollbar.jsx`](frontend/src/components/explode/ExplodeCanvasScrollbar.jsx)), on-screen Readiness Gate, portal tooltips, and responsive `<1280px` mobile flow.
-
----
-
 ## Testing & Evaluation
 
 - **Backend Suite (`npm run test:backend`):** **96 passed** across 12 test files — Verbatim quote verification, adversarial prompt-injection/homoglyph/offset tests, multi-key Groq → Gemini → rules failover, DB sample cache, slot/constraint guards, multi-turn `rescan`, API validation & rate limiting (`400`/`422`/`429`), and Google OAuth/RBAC/MongoDB models.
