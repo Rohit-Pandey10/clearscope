@@ -130,35 +130,39 @@ export default function HistoryPage() {
 
       {/* Minimal HUD Header matching Home & Auth */}
       <header
-        className={`relative z-30 shrink-0 flex items-center justify-between gap-3 ${
-          isShortLandscape ? 'px-4 py-2.5' : 'px-4 sm:px-8 pt-5 sm:pt-7 pb-4'
+        className={`relative z-30 shrink-0 flex items-center justify-between gap-2 min-w-0 ${
+          isShortLandscape
+            ? 'pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]'
+            : 'pt-[max(0.875rem,env(safe-area-inset-top))] pb-3.5 pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))] sm:px-8 sm:pt-7 sm:pb-4'
         }`}
       >
         <Link
           to="/"
-          className="inline-flex items-center gap-2.5 rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D2A] whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 min-w-0 shrink rounded px-0.5 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D2A] whitespace-nowrap"
         >
-          <BrandGlyph className="h-6 w-6" />
-          <span className="font-sans text-[18px] sm:text-[19px] font-semibold tracking-tight text-[#F5F2EB]">
+          <BrandGlyph className="h-5 w-5 min-[380px]:h-6 min-[380px]:w-6 shrink-0" />
+          <span className="font-sans text-[16px] min-[380px]:text-[18px] sm:text-[19px] font-semibold tracking-tight text-[#F5F2EB] truncate">
             ClearScope
           </span>
         </Link>
 
-        <nav aria-label="Primary actions" className="flex items-center gap-2.5 shrink-0">
+        <nav aria-label="Primary actions" className="flex items-center gap-1.5 min-[380px]:gap-2.5 shrink-0">
           <Link
             to="/"
             state={{ startFresh: true }}
-            className="explode-hud-chip inline-flex items-center justify-center gap-1.5 rounded px-3.5 py-2 min-h-[38px] sm:px-4 sm:min-h-[40px] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
+            aria-label="New Idea"
+            className="explode-hud-chip inline-flex items-center justify-center gap-1.5 rounded px-2.5 min-[380px]:px-3.5 py-2 min-h-[38px] sm:px-4 sm:min-h-[40px] font-sans text-[13px] min-[380px]:text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
           >
-            <Plus className="h-4 w-4 text-[#FF4D2A]" aria-hidden="true" />
-            <span>New Idea</span>
+            <Plus className="h-4 w-4 text-[#FF4D2A] shrink-0" aria-hidden="true" />
+            <span className="hidden min-[380px]:inline">New Idea</span>
+            <span className="min-[380px]:hidden">New</span>
           </Link>
           <Link
             to="/auth"
             data-testid="history-auth-btn"
-            className="explode-hud-chip inline-flex items-center justify-center rounded px-3.5 py-2 min-h-[38px] sm:px-4 sm:min-h-[40px] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
+            className="explode-hud-chip inline-flex items-center justify-center rounded px-2.5 min-[380px]:px-3.5 py-2 min-h-[38px] sm:px-4 sm:min-h-[40px] max-w-[92px] min-[380px]:max-w-none font-sans text-[13px] min-[380px]:text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
           >
-            {authLabel}
+            <span className="truncate">{authLabel}</span>
           </Link>
         </nav>
       </header>
@@ -166,7 +170,9 @@ export default function HistoryPage() {
       {/* Main Workspace — open live particle wave mesh with floating glass panels */}
       <main
         className={`relative z-20 flex-1 min-h-0 flex flex-col ${
-          isShortLandscape ? 'px-4 pb-4' : 'px-4 sm:px-8 lg:px-10 pb-5 sm:pb-8'
+          isShortLandscape
+            ? 'pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]'
+            : 'pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))] sm:px-8 lg:px-10 sm:pb-8'
         }`}
       >
         {error && (

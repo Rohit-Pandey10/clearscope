@@ -68,7 +68,7 @@ export default function AuthPage() {
       <div aria-hidden="true" className="fixed inset-0 explode-vignette pointer-events-none z-[1]" />
 
       {/* Desktop viewfinder corner brackets matching the main view */}
-      <div aria-hidden="true" className="hidden md:block fixed inset-4 pointer-events-none z-20">
+      <div aria-hidden="true" className="hidden md:block [@media(max-height:560px)]:hidden fixed inset-4 pointer-events-none z-20">
         <span className="absolute top-0 left-0 w-5 h-5 border-t border-l border-[#F5F2EB]/25" />
         <span className="absolute top-0 right-0 w-5 h-5 border-t border-r border-[#F5F2EB]/25" />
         <span className="absolute bottom-0 left-0 w-5 h-5 border-b border-l border-[#F5F2EB]/25" />
@@ -76,36 +76,36 @@ export default function AuthPage() {
       </div>
 
       {/* Minimal HUD Header */}
-      <header className="relative z-30 flex items-center justify-between px-4 sm:px-8 pt-5 sm:pt-7">
+      <header className="relative z-30 flex items-center justify-between gap-2 min-w-0 pt-[max(0.875rem,env(safe-area-inset-top))] pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))] sm:px-8 sm:pt-7">
         <Link
           to="/"
-          className="inline-flex items-center gap-2.5 rounded px-1 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D2A]"
+          className="inline-flex items-center gap-2 min-w-0 shrink rounded px-0.5 py-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4D2A]"
         >
-          <BrandGlyph className="h-6 w-6" />
-          <span className="font-sans text-[18px] sm:text-[19px] font-semibold tracking-tight text-[#F5F2EB]">
+          <BrandGlyph className="h-5 w-5 min-[380px]:h-6 min-[380px]:w-6 shrink-0" />
+          <span className="font-sans text-[16px] min-[380px]:text-[18px] sm:text-[19px] font-semibold tracking-tight text-[#F5F2EB] truncate">
             ClearScope
           </span>
         </Link>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 min-[380px]:gap-2.5 shrink-0">
           <Link
             to="/history"
-            className="explode-hud-chip inline-flex items-center justify-center gap-1.5 rounded px-3.5 py-2 min-h-[38px] sm:px-4 sm:min-h-[40px] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
+            className="explode-hud-chip inline-flex items-center justify-center gap-1.5 rounded px-2.5 min-[380px]:px-3.5 py-2 min-h-[38px] sm:px-4 sm:min-h-[40px] font-sans text-[13px] min-[380px]:text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
           >
             <span>History</span>
           </Link>
           <Link
             to="/"
-            className="explode-hud-chip inline-flex items-center justify-center gap-1.5 rounded px-3.5 py-2 min-h-[38px] sm:px-4 sm:min-h-[40px] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
+            className="explode-hud-chip inline-flex items-center justify-center gap-1.5 rounded px-2.5 min-[380px]:px-3.5 py-2 min-h-[38px] sm:px-4 sm:min-h-[40px] font-sans text-[13px] min-[380px]:text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors whitespace-nowrap"
           >
-            <ArrowLeft className="h-4 w-4 text-[#FF4D2A]" aria-hidden="true" />
+            <ArrowLeft className="h-3.5 w-3.5 min-[380px]:h-4 min-[380px]:w-4 text-[#FF4D2A] shrink-0" aria-hidden="true" />
             <span>Home</span>
           </Link>
         </div>
       </header>
 
       {/* Centered Card */}
-      <main className="relative z-20 flex flex-1 items-center justify-center px-4 py-8">
+      <main className="relative z-20 flex flex-1 items-center justify-center px-3.5 sm:px-4 py-4 sm:py-8">
         <section
           aria-label={authenticated ? 'Account sign out' : 'Sign in or guest mode'}
           className="liquid-glass-panel explode-glass relative w-full max-w-[450px] rounded-md border border-[#F5F2EB]/[0.13] p-6 sm:p-8"
@@ -181,7 +181,7 @@ export default function AuthPage() {
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={connecting}
-                  className="liquid-glass-google inline-flex h-12 w-full items-center justify-center gap-2.5 rounded px-5 text-[15px] sm:text-[16px] font-semibold whitespace-nowrap disabled:bg-[#232328] disabled:text-[#8A857C] disabled:border-[#232328]"
+                  className="liquid-glass-google inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded px-4 sm:px-5 py-2.5 text-[14px] min-[380px]:text-[15px] sm:text-[16px] font-semibold whitespace-nowrap disabled:bg-[#232328] disabled:text-[#8A857C] disabled:border-[#232328]"
                 >
                   <GoogleLogo className="h-[18px] w-[18px] shrink-0" />
                   <span>{connecting ? 'Connecting to Google...' : 'Continue with Google'}</span>

@@ -430,7 +430,7 @@ export function KineticIntro({
       </div>
 
       <div aria-hidden="true" className="relative z-10 overflow-hidden pt-[0.5em] pb-[0.22em] px-[0.18em]">
-        <span className="block font-intro uppercase tracking-[0.03em] leading-none text-[#F4F3EE] text-[clamp(2.75rem,11vw,9.5rem)] whitespace-nowrap">
+        <span className="block font-intro uppercase tracking-[0.03em] leading-none text-[#F4F3EE] text-[clamp(2rem,10.5vw,9.5rem)] whitespace-nowrap">
           {INTRO_WORDMARK.split('').map((char, index) => (
             <span
               key={`${char}-${index}`}

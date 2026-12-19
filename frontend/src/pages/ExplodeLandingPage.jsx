@@ -610,14 +610,38 @@ export default function ExplodeLandingPage() {
     }
   }, [location.key, location.state, ideas]);
 
-  // Resize listener (recomputes layout & keeps camera centered if focused)
+  // Resize & orientation listener (recomputes layout & keeps camera centered if focused)
   useEffect(() => {
     const onResize = () => {
       setViewport({ w: window.innerWidth, h: window.innerHeight });
     };
     window.addEventListener('resize', onResize, { passive: true });
-    return () => window.removeEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize, { passive: true });
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
   }, []);
+
+  // Prevent blank screen if user rotates/resizes from desktop canvas to mobile/landscape mid-transition
+  useEffect(() => {
+    if (isDesktopWide) return;
+    if (isExplodeTransitioning(phase)) {
+      activeTlRef.current?.kill();
+      activeTlRef.current = null;
+      if (phase === EXPLODE_STATES.EXPLODING || phase === EXPLODE_STATES.ZOOMING_OUT) {
+        setPhase(EXPLODE_STATES.EXPLODED);
+      } else if (phase === EXPLODE_STATES.ZOOMING) {
+        setPhase(focusedPartId ? EXPLODE_STATES.FOCUSED : EXPLODE_STATES.EXPLODED);
+      } else if (phase === EXPLODE_STATES.COLLAPSING) {
+        setPhase(EXPLODE_STATES.BRIEF);
+      } else if (phase === EXPLODE_STATES.REASSEMBLING) {
+        setPhase(EXPLODE_STATES.IDLE);
+      }
+    } else if (phase === EXPLODE_STATES.FOCUSED && !focusedPart) {
+      setPhase(EXPLODE_STATES.EXPLODED);
+    }
+  }, [isDesktopWide, phase, focusedPartId, focusedPart]);
 
   // Respect prefers-reduced-motion
   useEffect(() => {
@@ -1781,7 +1805,7 @@ export default function ExplodeLandingPage() {
     return (
       <div
         data-explode-phase={phase}
-        className="explode-root relative min-h-dvh flex flex-col justify-between p-4 sm:p-6 overflow-x-clip"
+        className="explode-root relative min-h-dvh w-full max-w-full flex flex-col justify-between overflow-x-clip pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.875rem,env(safe-area-inset-left))] pr-[max(0.875rem,env(safe-area-inset-right))] sm:pt-[max(1.25rem,env(safe-area-inset-top))] sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))]"
       >
         {showIntro && (
           <KineticIntro
@@ -1801,49 +1825,51 @@ export default function ExplodeLandingPage() {
         <ParticleWaveBackground />
         <div aria-hidden="true" className="fixed inset-0 explode-vignette pointer-events-none z-[1]" />
 
-        <header className="relative z-20 flex items-center justify-between gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              setFocusedPartId(null);
-              setPhase(EXPLODE_STATES.IDLE);
-            }}
-            className="inline-flex items-center gap-2.5 shrink-0 text-left"
-          >
-            <BrandGlyph className="h-6 w-6" />
-            <span className="font-sans text-[18px] font-semibold tracking-tight text-[#F5F2EB]">
-              ClearScope
-            </span>
-          </button>
+        {phase !== EXPLODE_STATES.FOCUSED && (
+          <header className="relative z-20 flex items-center justify-between gap-2 pt-0.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => {
+                setFocusedPartId(null);
+                setPhase(EXPLODE_STATES.IDLE);
+              }}
+              className="inline-flex items-center gap-2 min-w-0 shrink text-left"
+            >
+              <BrandGlyph className="h-5 w-5 min-[380px]:h-6 min-[380px]:w-6 shrink-0" />
+              <span className="font-sans text-[16px] min-[380px]:text-[18px] font-semibold tracking-tight text-[#F5F2EB] truncate">
+                ClearScope
+              </span>
+            </button>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              to="/history"
-              data-testid="home-history-btn"
-              className="explode-hud-chip inline-flex items-center justify-center rounded px-3.5 py-2 min-h-[38px] font-sans text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors shrink-0 whitespace-nowrap"
-            >
-              History
-            </Link>
-            <Link
-              to="/auth"
-              data-testid="home-auth-btn"
-              className="explode-hud-chip inline-flex items-center justify-center rounded px-3.5 py-2 min-h-[38px] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors shrink-0 whitespace-nowrap"
-            >
-              {mobileAuthLabel}
-            </Link>
-          </div>
-        </header>
+            <div className="flex items-center gap-1.5 min-[380px]:gap-2 shrink-0">
+              <Link
+                to="/history"
+                data-testid="home-history-btn"
+                className="explode-hud-chip inline-flex items-center justify-center rounded px-2.5 min-[380px]:px-3.5 py-2 min-h-[38px] font-sans text-[13px] min-[380px]:text-[14px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors shrink-0 whitespace-nowrap"
+              >
+                History
+              </Link>
+              <Link
+                to="/auth"
+                data-testid="home-auth-btn"
+                className="explode-hud-chip inline-flex items-center justify-center rounded px-2.5 min-[380px]:px-3.5 py-2 min-h-[38px] max-w-[92px] min-[380px]:max-w-none font-sans text-[13px] min-[380px]:text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors shrink-0 whitespace-nowrap"
+              >
+                <span className="truncate">{mobileAuthLabel}</span>
+              </Link>
+            </div>
+          </header>
+        )}
 
         {phase === EXPLODE_STATES.IDLE && (
-          <main className="relative z-10 my-auto py-4">
-            <h1 className="font-sans text-[26px] leading-[1.16] font-bold tracking-[-0.025em] text-[#F5F2EB] mb-2 text-left">
+          <main className="relative z-10 my-auto py-3 sm:py-4 [@media(max-height:520px)]:py-2">
+            <h1 className="font-sans text-[23px] min-[380px]:text-[26px] [@media(max-height:500px)]:text-[21px] leading-[1.16] font-bold tracking-[-0.025em] text-[#F5F2EB] mb-1.5 sm:mb-2 text-left">
               Turn vague client requests into clear decisions.
             </h1>
-            <p className="text-[14.5px] leading-relaxed text-[#C9C4BA] mb-5 text-left">
+            <p className="text-[14px] sm:text-[14.5px] leading-relaxed text-[#C9C4BA] mb-3.5 sm:mb-5 [@media(max-height:500px)]:mb-3 text-left">
               Paste any brief to flag vague wording, uncover missing requirements, and export a source-verified brief.
             </p>
-            <article className="relative explode-glass border border-[#F5F2EB]/[0.12] rounded-xl p-5 sm:p-6 text-left">
-              <header className="flex items-center justify-between mb-3">
+            <article className="relative explode-glass border border-[#F5F2EB]/[0.12] rounded-xl p-4 min-[380px]:p-5 sm:p-6 [@media(max-height:500px)]:p-3.5 text-left">
+              <header className="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
                 <span className="font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-[#969188]">
                   ORIGINAL CLIENT MESSAGE
                 </span>
@@ -1875,7 +1901,7 @@ export default function ExplodeLandingPage() {
                   }
                 }}
                 placeholder="Paste any client message to analyse it..."
-                className="w-full min-h-[112px] resize-none bg-transparent border-0 p-0 mb-5 text-[20px] font-medium leading-snug tracking-[-0.015em] text-[#F5F2EB] focus:ring-0 focus:outline-none placeholder:text-[#969188]"
+                className="w-full min-h-[96px] [@media(max-height:500px)]:min-h-[68px] sm:min-h-[112px] resize-none bg-transparent border-0 p-0 mb-3.5 sm:mb-5 text-[18px] min-[380px]:text-[20px] font-medium leading-snug tracking-[-0.015em] text-[#F5F2EB] focus:ring-0 focus:outline-none placeholder:text-[#969188]"
               />
 
               <div className="space-y-4 pt-4 border-t border-[#F5F2EB]/[0.12]">
@@ -1998,7 +2024,7 @@ export default function ExplodeLandingPage() {
                   <h2 className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#969188] px-0.5">
                     From message
                   </h2>
-                  <div className="space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {model.wordParts.map((part) => {
                       const isVague = part.status === 'VAGUE';
                       const isClear = part.status === 'CLEAR';
@@ -2082,7 +2108,7 @@ export default function ExplodeLandingPage() {
                       {grp.slots.length} {grp.slots.length === 1 ? 'item' : 'items'}
                     </span>
                   </div>
-                  <div className="space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {grp.slots.map((part) => {
                       const isVague = part.status === 'VAGUE';
                       const isClear = part.status === 'CLEAR';
@@ -2156,14 +2182,14 @@ export default function ExplodeLandingPage() {
             </div>
 
             <div className="flex flex-col gap-2.5 pt-1">
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {replies.length > 0 && (
                   <button
                     id="explode-view-replies-btn"
                     data-testid="explode-view-replies-btn"
                     type="button"
                     onClick={handleViewReplies}
-                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded border border-[#F5F2EB]/[0.20] bg-[#141417] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors"
+                    className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded border border-[#F5F2EB]/[0.20] bg-[#141417] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.35] transition-colors whitespace-nowrap"
                   >
                     <span>Replies</span>
                     <span className="font-mono-stitch text-[12px] px-1.5 py-0.5 rounded bg-[#1C1C21] text-[#F5F2EB] tabular-nums">
@@ -2176,7 +2202,7 @@ export default function ExplodeLandingPage() {
                   data-testid="explode-paste-reply-btn"
                   type="button"
                   onClick={handleOpenNewReplyModal}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded border border-[#F5F2EB]/[0.20] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#FF4D2A]/80 transition-colors"
+                  className="flex-1 min-w-[150px] inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded border border-[#F5F2EB]/[0.20] bg-[#1C1C21] font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#FF4D2A]/80 transition-colors whitespace-nowrap"
                 >
                   <span>Paste client reply</span>
                 </button>
@@ -2217,6 +2243,7 @@ export default function ExplodeLandingPage() {
             part={focusedPart}
             partIndex={focusedPartIndex >= 0 ? focusedPartIndex : 0}
             totalParts={inspectableParts.length}
+            compactChrome
             onSaveAnswer={handleSaveAnswer}
             onInspectCitation={(cite) => setActiveCitation(cite)}
             onZoomOut={() => {
@@ -2322,7 +2349,7 @@ export default function ExplodeLandingPage() {
             ? 'grab'
             : undefined,
       }}
-      className="explode-root fixed inset-0 w-screen h-dvh overflow-hidden selection:bg-primary selection:text-on-primary"
+      className="explode-root fixed inset-0 w-full h-dvh overflow-hidden selection:bg-primary selection:text-on-primary"
     >
       {showIntro && (
         <KineticIntro

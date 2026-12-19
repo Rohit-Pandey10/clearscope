@@ -114,7 +114,7 @@ export function ExplodeBriefCard({
                 <h2 className="font-sans text-[22px] sm:text-[25px] leading-tight font-semibold text-[#F5F2EB] tracking-[-0.02em]">
                   Project Brief
                 </h2>
-                <span className="text-[14px] text-[#C9C4BA] block mt-1.5">
+                <span className="text-[14px] text-[#C9C4BA] block mt-1.5 break-words">
                   Checklist: {activeSummary} · Detected: {detectedSummary}
                 </span>
               </div>

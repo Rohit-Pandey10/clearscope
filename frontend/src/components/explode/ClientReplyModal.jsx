@@ -181,7 +181,7 @@ export function ClientReplyModal({
 
   return (
     <div
-      className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/70 backdrop-blur-sm pt-[max(0.625rem,env(safe-area-inset-top))] pb-[max(0.625rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -191,18 +191,18 @@ export function ClientReplyModal({
         aria-modal="true"
         aria-label="Paste client reply to re-scan"
         data-testid="client-reply-modal"
-        className="relative w-full max-w-[580px] max-h-[80dvh] explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col text-left overflow-hidden"
+        className="relative w-full max-w-[580px] max-h-full sm:max-h-[86dvh] explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col text-left overflow-hidden"
       >
         {/* Header */}
-        <header className="shrink-0 flex items-start justify-between gap-4 px-6 pt-5 pb-3.5 border-b border-[#F5F2EB]/[0.13]">
-          <div>
-            <span className="font-sans text-[12px] font-medium tracking-[0.12em] uppercase text-[#FF4D2A] block mb-1">
+        <header className="shrink-0 flex items-start justify-between gap-3 px-4 sm:px-6 pt-3.5 sm:pt-5 pb-2.5 sm:pb-3.5 border-b border-[#F5F2EB]/[0.13]">
+          <div className="min-w-0">
+            <span className="font-sans text-[11px] sm:text-[12px] font-medium tracking-[0.12em] uppercase text-[#FF4D2A] block mb-0.5 sm:mb-1">
               {isEditing ? `Edit client reply #${effectiveTurn}` : `Client reply #${effectiveTurn}`}
             </span>
-            <h2 className="font-sans text-[24px] leading-tight font-semibold text-[#F5F2EB] tracking-[-0.02em]">
+            <h2 className="font-sans text-[19px] sm:text-[24px] leading-tight font-semibold text-[#F5F2EB] tracking-[-0.02em]">
               {isEditing ? `Edit client reply #${effectiveTurn}` : 'Paste client follow-up reply'}
             </h2>
-            <p className="mt-1.5 text-[15px] leading-relaxed text-[#C9C4BA]">
+            <p className="mt-1 sm:mt-1.5 text-[13.5px] sm:text-[15px] leading-relaxed text-[#C9C4BA] [@media(max-height:520px)]:hidden">
               {isEditing
                 ? 'Update the reply text and re-scan to refresh verified quotes and citations. Empty replies cannot be saved.'
                 : 'Paste a WhatsApp, Slack, or email reply. ClearScope verifies quotes verbatim and confirms only concrete answers.'}
@@ -214,12 +214,13 @@ export function ClientReplyModal({
             aria-label="Close reply modal"
             className="shrink-0 px-3 py-1.5 min-h-[36px] rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] font-sans text-[13px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors"
           >
-            Esc
+            <span className="hidden sm:inline">Esc</span>
+            <span className="sm:hidden">Close</span>
           </button>
         </header>
 
         {/* Scrollable body */}
-        <div className="overflow-y-auto px-7 py-5 space-y-4">
+        <div className="overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-3.5 sm:py-5 space-y-4">
           {/* Input box */}
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
@@ -493,7 +494,7 @@ export function ClientReplyModal({
         </div>
 
         {/* Footer Actions */}
-        <footer className="shrink-0 flex flex-wrap items-center justify-between gap-3 px-7 py-4 border-t border-[#F5F2EB]/[0.13] bg-[#141417]">
+        <footer className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-t border-[#F5F2EB]/[0.13] bg-[#141417]">
           <div className="flex items-center gap-2">
             {result ? (
               <button
@@ -514,7 +515,7 @@ export function ClientReplyModal({
             )}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
             {!result ? (
               <button
                 id="client-reply-scan-btn"

@@ -20,7 +20,7 @@ function BriefBubbleCard({ meta, onCopy, onDownload, copiedId, msgId }) {
 
   return (
     <div className="mt-3.5 rounded-md border border-[#F5F2EB]/[0.13] bg-[#0C0C0E] p-4 sm:p-5 space-y-4">
-      <div className="flex items-center justify-between gap-3 border-b border-[#F5F2EB]/[0.13] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#F5F2EB]/[0.13] pb-3">
         <div>
           <span className="font-sans text-[12px] font-semibold uppercase tracking-[0.12em] text-[#FF4D2A] block">
             Project Brief
@@ -472,9 +472,9 @@ export function IdeaChatPanel({
             type="submit"
             disabled={!draft.trim() || sending}
             aria-label="Send message"
-            className="inline-flex h-12 items-center justify-center gap-2 rounded bg-[#FF4D2A] px-5 font-sans text-[15px] font-semibold text-[#0C0C0E] hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
+            className="inline-flex h-12 items-center justify-center gap-2 rounded bg-[#FF4D2A] px-3.5 min-[380px]:px-5 font-sans text-[15px] font-semibold text-[#0C0C0E] hover:bg-[#FF6647] disabled:bg-[#232328] disabled:text-[#8A857C] disabled:cursor-not-allowed transition-colors shrink-0"
           >
-            <span>Send</span>
+            <span className="hidden min-[380px]:inline">Send</span>
             <Send className="h-4 w-4" aria-hidden="true" />
           </button>
         </form>

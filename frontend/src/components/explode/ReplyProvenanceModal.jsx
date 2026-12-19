@@ -109,7 +109,7 @@ export function ReplyProvenanceModal({
 
   return (
     <div
-      className="fixed inset-0 z-[10050] flex items-center justify-center p-3 sm:p-6 bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/70 backdrop-blur-sm pt-[max(0.625rem,env(safe-area-inset-top))] pb-[max(0.625rem,env(safe-area-inset-bottom))] pl-[max(0.625rem,env(safe-area-inset-left))] pr-[max(0.625rem,env(safe-area-inset-right))] sm:p-6"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
@@ -119,14 +119,14 @@ export function ReplyProvenanceModal({
         aria-modal="true"
         aria-label={`Source citation from ${headerLabel}`}
         data-testid="reply-provenance-modal"
-        className="relative w-full max-w-[580px] max-h-[78dvh] explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col text-left overflow-hidden"
+        className="relative w-full max-w-[580px] max-h-full sm:max-h-[84dvh] explode-glass border border-[#F5F2EB]/[0.13] rounded-md flex flex-col text-left overflow-hidden"
       >
-        <header className="shrink-0 flex items-start justify-between gap-4 px-6 pt-5 pb-3.5 border-b border-[#F5F2EB]/[0.13]">
-          <div>
-            <span className="font-sans text-[12px] font-medium tracking-[0.12em] uppercase text-[#FF4D2A] block mb-1">
+        <header className="shrink-0 flex items-start justify-between gap-3 px-4 sm:px-6 pt-3.5 sm:pt-5 pb-2.5 sm:pb-3.5 border-b border-[#F5F2EB]/[0.13]">
+          <div className="min-w-0">
+            <span className="font-sans text-[11px] sm:text-[12px] font-medium tracking-[0.12em] uppercase text-[#FF4D2A] block mb-0.5 sm:mb-1">
               From {headerLabel}
             </span>
-            <h3 className="font-sans text-[22px] font-semibold text-[#F5F2EB] tracking-[-0.015em]">
+            <h3 className="font-sans text-[19px] sm:text-[22px] font-semibold text-[#F5F2EB] tracking-[-0.015em]">
               Quoted from reply
             </h3>
           </div>
@@ -134,13 +134,14 @@ export function ReplyProvenanceModal({
             type="button"
             onClick={onClose}
             aria-label="Close citation viewer"
-            className="px-3 py-1.5 min-h-[36px] rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] font-sans text-[13px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors"
+            className="shrink-0 px-3 py-1.5 min-h-[36px] rounded border border-[#F5F2EB]/[0.13] bg-[#1C1C21] font-sans text-[13px] font-medium text-[#C9C4BA] hover:text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] transition-colors"
           >
-            Esc
+            <span className="hidden sm:inline">Esc</span>
+            <span className="sm:hidden">Close</span>
           </button>
         </header>
 
-        <div className="overflow-y-auto px-7 py-5 space-y-4">
+        <div className="overflow-y-auto overflow-x-hidden px-4 sm:px-6 py-3.5 sm:py-5 space-y-4">
           {replies.length > 1 && (
             <div className="flex flex-wrap items-center gap-2">
               {replies.map((r) => {
@@ -233,7 +234,7 @@ export function ReplyProvenanceModal({
           )}
         </div>
 
-        <footer className="shrink-0 flex items-center justify-between gap-2 px-7 py-4 border-t border-[#F5F2EB]/[0.13] bg-[#141417]">
+        <footer className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 border-t border-[#F5F2EB]/[0.13] bg-[#141417]">
           {matchedReply && onEditReply ? (
             <button
               type="button"

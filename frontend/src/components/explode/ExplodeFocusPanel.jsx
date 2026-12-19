@@ -11,6 +11,7 @@ export function ExplodeFocusPanel({
   part,
   partIndex,
   totalParts,
+  compactChrome = false,
   onSaveAnswer,
   onInspectCitation,
   onZoomOut,
@@ -69,96 +70,85 @@ export function ExplodeFocusPanel({
     onZoomOut?.();
   };
 
-  return (
-    <>
-      {/* Top-Right Controls: Prev/Next neighbor arrows + Zoom out button */}
-      <div className="fixed top-3 right-3 sm:top-5 sm:right-6 lg:top-6 lg:right-8 z-40 flex items-center gap-2 sm:gap-2.5">
-        <div className="explode-hud-chip rounded flex items-center overflow-hidden min-h-[40px]">
-          <button
-            id="explode-prev-part-btn"
-            type="button"
-            disabled={disabled}
-            onClick={onPrevPart}
-            aria-label="Previous part"
-            className="px-3 py-2 text-[#C9C4BA] hover:text-[#F5F2EB] hover:bg-[#1C1C21] disabled:opacity-40 transition-colors"
-          >
-            <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
-              <path
-                d="M12.5 5.5L8 10L12.5 14.5"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          <span className="font-mono-stitch text-[13px] px-3 text-[#C9C4BA] tabular-nums border-x border-[#F5F2EB]/[0.13]">
-            {String(partIndex + 1).padStart(2, '0')} / {String(totalParts).padStart(2, '0')}
-          </span>
-          <button
-            id="explode-next-part-btn"
-            type="button"
-            disabled={disabled}
-            onClick={onNextPart}
-            aria-label="Next part"
-            className="px-3 py-2 text-[#C9C4BA] hover:text-[#F5F2EB] hover:bg-[#1C1C21] disabled:opacity-40 transition-colors"
-          >
-            <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
-              <path
-                d="M7.5 5.5L12 10L7.5 14.5"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-        </div>
-
-        <button
-          id="explode-zoom-out-btn"
-          type="button"
-          disabled={disabled}
-          onClick={onZoomOut}
-          className="explode-hud-chip inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded font-sans text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] disabled:opacity-45 transition-colors"
-        >
-          <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4 text-[#FF4D2A]" aria-hidden="true">
-            <path
-              d="M15.5 10H4.5M4.5 10L9 5.5M4.5 10L9 14.5"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span>Zoom out</span>
-          <kbd className="font-sans text-[12px] text-[#969188] border border-[#F5F2EB]/[0.16] px-1.5 py-0.5 rounded">
-            Esc
-          </kbd>
-        </button>
-      </div>
-
-      {/* Centered Expanded Detail Panel — clicking/tapping blank space zooms back out */}
-      <div
-        data-testid="explode-focus-backdrop"
-        onPointerDown={(e) => {
-          backdropDownRef.current = e.target === e.currentTarget;
-        }}
-        onClick={(e) => {
-          const startedOnBackdrop = backdropDownRef.current !== false;
-          backdropDownRef.current = null;
-          if (!disabled && startedOnBackdrop && e.target === e.currentTarget) {
-            onZoomOut?.();
-          }
-        }}
-        className="fixed inset-0 z-30 flex items-center justify-center cursor-pointer px-3 sm:px-6 lg:px-8 pt-16 pb-3 lg:pt-20 lg:pb-6"
+  const navControls = (
+    <div className="explode-hud-chip rounded flex items-center overflow-hidden min-h-[38px] sm:min-h-[40px] shrink-0">
+      <button
+        id="explode-prev-part-btn"
+        type="button"
+        disabled={disabled}
+        onClick={onPrevPart}
+        aria-label="Previous part"
+        className="px-2.5 sm:px-3 py-2 text-[#C9C4BA] hover:text-[#F5F2EB] hover:bg-[#1C1C21] disabled:opacity-40 transition-colors"
       >
-        <article
-          role="dialog"
-          aria-label={`Inspecting ${part.kind === 'word' ? display.title : display.fullTitle}`}
-          data-testid="explode-focus-panel"
-          className="cursor-default pointer-events-auto relative w-full max-w-[580px] max-h-[calc(100dvh-4.75rem)] lg:max-h-[76dvh] overflow-y-auto overflow-x-hidden explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-4 sm:p-5 lg:p-6 text-left"
-        >
+        <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
+          <path
+            d="M12.5 5.5L8 10L12.5 14.5"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+      <span className="font-mono-stitch text-[12px] sm:text-[13px] px-2 sm:px-3 text-[#C9C4BA] tabular-nums border-x border-[#F5F2EB]/[0.13] whitespace-nowrap">
+        {String(partIndex + 1).padStart(2, '0')} / {String(totalParts).padStart(2, '0')}
+      </span>
+      <button
+        id="explode-next-part-btn"
+        type="button"
+        disabled={disabled}
+        onClick={onNextPart}
+        aria-label="Next part"
+        className="px-2.5 sm:px-3 py-2 text-[#C9C4BA] hover:text-[#F5F2EB] hover:bg-[#1C1C21] disabled:opacity-40 transition-colors"
+      >
+        <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4" aria-hidden="true">
+          <path
+            d="M7.5 5.5L12 10L7.5 14.5"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+    </div>
+  );
+
+  const zoomOutBtn = (
+    <button
+      id="explode-zoom-out-btn"
+      type="button"
+      disabled={disabled}
+      onClick={onZoomOut}
+      className="explode-hud-chip inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[38px] sm:min-h-[40px] rounded font-sans text-[13px] sm:text-[14px] font-medium text-[#F5F2EB] hover:border-[#F5F2EB]/[0.26] disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
+    >
+      <svg viewBox="0 0 20 20" fill="none" className="w-4 h-4 text-[#FF4D2A] shrink-0" aria-hidden="true">
+        <path
+          d="M15.5 10H4.5M4.5 10L9 5.5M4.5 10L9 14.5"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span>Zoom out</span>
+      <kbd className="hidden sm:inline-block font-sans text-[12px] text-[#969188] border border-[#F5F2EB]/[0.16] px-1.5 py-0.5 rounded">
+        Esc
+      </kbd>
+    </button>
+  );
+
+  const dialogCard = (
+    <article
+      role="dialog"
+      aria-label={`Inspecting ${part.kind === 'word' ? display.title : display.fullTitle}`}
+      data-testid="explode-focus-panel"
+      className={`cursor-default pointer-events-auto relative w-full max-w-[580px] ${
+        compactChrome
+          ? 'my-auto max-h-full'
+          : 'max-h-[calc(100dvh-4.75rem)] lg:max-h-[76dvh]'
+      } overflow-y-auto overflow-x-hidden explode-glass border border-[#F5F2EB]/[0.13] rounded-md p-4 sm:p-5 lg:p-6 text-left`}
+    >
           {/* Header row: Category + Ruled Status */}
           <header className="flex items-center justify-between gap-3 mb-5 pb-3.5 border-b border-[#F5F2EB]/[0.13]">
             <div className="flex items-center gap-2.5">
@@ -331,6 +321,62 @@ export function ExplodeFocusPanel({
             ) : null}
           </div>
         </article>
+  );
+
+  if (compactChrome) {
+    return (
+      <div className="fixed inset-0 z-40 flex flex-col bg-[#0C0C0E]/82 backdrop-blur-[6px]">
+        <div
+          className="shrink-0 flex items-center justify-between gap-2 border-b border-[#F5F2EB]/[0.10] bg-[#0C0C0E]/92 backdrop-blur-md pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]"
+        >
+          {zoomOutBtn}
+          {navControls}
+        </div>
+
+        <div
+          data-testid="explode-focus-backdrop"
+          onPointerDown={(e) => {
+            backdropDownRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            const startedOnBackdrop = backdropDownRef.current !== false;
+            backdropDownRef.current = null;
+            if (!disabled && startedOnBackdrop && e.target === e.currentTarget) {
+              onZoomOut?.();
+            }
+          }}
+          className="flex-1 min-h-0 flex items-center justify-center cursor-pointer overflow-y-auto pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))]"
+        >
+          {dialogCard}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {/* Top-Right Controls: Prev/Next neighbor arrows + Zoom out button */}
+      <div className="fixed top-3 right-3 sm:top-5 sm:right-6 lg:top-6 lg:right-8 z-40 flex items-center gap-2 sm:gap-2.5">
+        {navControls}
+        {zoomOutBtn}
+      </div>
+
+      {/* Centered Expanded Detail Panel — clicking/tapping blank space zooms back out */}
+      <div
+        data-testid="explode-focus-backdrop"
+        onPointerDown={(e) => {
+          backdropDownRef.current = e.target === e.currentTarget;
+        }}
+        onClick={(e) => {
+          const startedOnBackdrop = backdropDownRef.current !== false;
+          backdropDownRef.current = null;
+          if (!disabled && startedOnBackdrop && e.target === e.currentTarget) {
+            onZoomOut?.();
+          }
+        }}
+        className="fixed inset-0 z-30 flex items-center justify-center cursor-pointer px-3 sm:px-6 lg:px-8 pt-16 pb-3 lg:pt-20 lg:pb-6"
+      >
+        {dialogCard}
       </div>
     </>
   );
